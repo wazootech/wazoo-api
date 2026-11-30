@@ -82,17 +82,13 @@ describe("MCP world scoping (wazoo-api#159)", () => {
   it("searches an owned world with a namespace-bound credential", async () => {
     const { worldId, userUid } = await setup();
     const dataPlane: { path: string; auth: string }[] = [];
-    const mints: { namespace: string; worldId: string }[] = [];
+    const mints: unknown[] = [];
     const revocations: string[] = [];
     h.worldsApiMock.mockImplementation(async (input, init) => {
       const req = requestFromCall(input, init);
       const url = new URL(req.url);
       if (url.pathname === "/api-keys" && req.method === "POST") {
-        const body = JSON.parse(await req.text()) as {
-          namespace: string;
-          worldId: string;
-        };
-        mints.push(body);
+        mints.push(JSON.parse(await req.text()));
         return new Response(
           JSON.stringify({ uid: "key-mcp-1", token: "wzw_scoped-key" }),
           { status: 201, headers: { "content-type": "application/json" } },
@@ -114,12 +110,20 @@ describe("MCP world scoping (wazoo-api#159)", () => {
         { status: 500 },
       );
     });
-    const result = (await runSearchWorlds(depsFor(h.env, userUid), {
+    const pending: Promise<unknown>[] = [];
+    const deps: McpDeps = {
+      ...depsFor(h.env, userUid),
+      waitUntil: (promise) => void pending.push(promise),
+    };
+    const result = (await runSearchWorlds(deps, {
       worldId,
       query: "hello",
     })) as { hits: unknown[] };
+    await Promise.all(pending);
     expect(result.hits).toEqual([]);
-    expect(mints).toEqual([{ namespace: userUid, worldId, name: "mcp" }]);
+    expect(mints).toEqual([
+      { namespace: userUid, worldId, name: "mcp", scopes: ["data:read"] },
+    ]);
     expect(dataPlane).toEqual([
       { path: `/worlds/${worldId}/search`, auth: "Bearer wzw_scoped-key" },
     ]);

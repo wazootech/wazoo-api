@@ -38,34 +38,70 @@ async function ownedWorld(
 }
 
 /**
- * scopedWorldCredential mints a one-time data-plane key bound to the
- * caller's namespace and the (already ownership-checked) world, and
- * schedules its revocation after the call completes.
+ * scopedWorldCredential mints a one-time, read-only data-plane key bound to the
+ * caller's namespace and the (already ownership-checked) world. The tools only
+ * read, and /mcp asks for no more than `worlds.read`, so the key must not be
+ * able to write.
  */
 async function scopedWorldCredential(
   deps: McpDeps,
   worldId: string,
-): Promise<string> {
+): Promise<{ token: string; uid?: string }> {
   const res = await createApiKey({
     client: worldsAdminClient(deps.env),
-    body: { namespace: deps.userUid, worldId, name: "mcp" },
+    body: {
+      namespace: deps.userUid,
+      worldId,
+      name: "mcp",
+      scopes: ["data:read"],
+    },
   });
   if (res.error || !res.data?.token) {
     throw worldsApiToolError(res, "Failed to mint a world-scoped credential");
   }
-  const keyUid = res.data.uid;
-  if (keyUid) {
-    deps.waitUntil(
-      deleteApiKey({
-        client: worldsAdminClient(deps.env),
-        path: { keyId: keyUid },
-      }).then(
-        () => undefined,
-        () => undefined,
-      ),
+  return { token: res.data.token, uid: res.data.uid };
+}
+
+function revoke(deps: McpDeps, keyUid: string) {
+  return deleteApiKey({
+    client: worldsAdminClient(deps.env),
+    path: { keyId: keyUid },
+  }).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+/** Runs one data-plane call, then revokes its key whether or not it worked. */
+async function callWorld(
+  deps: McpDeps,
+  worldId: string,
+  route: "search" | "sparql",
+  body: unknown,
+): Promise<unknown> {
+  const key = await scopedWorldCredential(deps, worldId);
+  try {
+    const res = await fetch(
+      `${deps.env.WORLDS_API_URL.replace(/\/+$/, "")}/worlds/${worldId}/${route}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${key.token}`,
+        },
+        body: JSON.stringify(body),
+      },
     );
+    if (!res.ok) {
+      throw worldsApiToolError(
+        { error: await res.json().catch(() => null), response: res },
+        "Query failed",
+      );
+    }
+    return await res.json();
+  } finally {
+    if (key.uid) deps.waitUntil(revoke(deps, key.uid));
   }
-  return res.data.token;
 }
 
 interface WorldsApiFailure {
@@ -84,19 +120,10 @@ export async function runSearchWorlds(
 ): Promise<unknown> {
   const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
   if (!world) throw new Error("World not found");
-  const token = await scopedWorldCredential(deps, world.world_id);
-  const res = await fetch(
-    `${deps.env.WORLDS_API_URL.replace(/\/+$/, "")}/worlds/${world.world_id}/search`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ query: args.query, limit: args.limit ?? 10 }),
-    },
-  );
-  return res.json();
+  return callWorld(deps, world.world_id, "search", {
+    query: args.query,
+    limit: args.limit ?? 10,
+  });
 }
 
 export async function runSparqlQuery(
@@ -105,19 +132,7 @@ export async function runSparqlQuery(
 ): Promise<unknown> {
   const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
   if (!world) throw new Error("World not found");
-  const token = await scopedWorldCredential(deps, world.world_id);
-  const res = await fetch(
-    `${deps.env.WORLDS_API_URL.replace(/\/+$/, "")}/worlds/${world.world_id}/sparql`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ query: args.query }),
-    },
-  );
-  return res.json();
+  return callWorld(deps, world.world_id, "sparql", { query: args.query });
 }
 
 export async function runListWorlds(deps: McpDeps): Promise<unknown> {
