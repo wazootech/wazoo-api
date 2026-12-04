@@ -29,8 +29,8 @@
     "@hono/zod-openapi": "^1.5.1",
     "@modelcontextprotocol/hono": "^2.0.0",
     "@modelcontextprotocol/server": "^2.0.0",
+    "@wazootech/worlds-client": "^0.8.3",
     "@workos-inc/node": "^10.8.0",
-    "@worlds/client": "npm:@jsr/worlds__client@^0.8.0",
     "hono": "^4.10.3",
     "resend": "^6.17.2",
     "zod": "^4.4.3"

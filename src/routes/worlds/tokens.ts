@@ -2,7 +2,11 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../../env";
 import { requireScope, respond } from "../../lib/http";
-import { createApiKey, deleteApiKey, listApiKeys } from "@worlds/client";
+import {
+  createApiKey,
+  deleteApiKey,
+  listApiKeys,
+} from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import {
   createTokenRoute,

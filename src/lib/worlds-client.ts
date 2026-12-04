@@ -1,4 +1,4 @@
-import { createClient } from "@worlds/client";
+import { createClient } from "@wazootech/worlds-client";
 import type { AppEnv } from "../env";
 
 /** worldsApiBase returns the worlds-api base URL without a trailing slash. */
@@ -7,7 +7,7 @@ export function worldsApiBase(env: AppEnv["Bindings"]): string {
 }
 
 /**
- * worldsAdminClient returns a `@worlds/client` instance configured for the
+ * worldsAdminClient returns a `@wazootech/worlds-client` instance configured for the
  * worlds-api admin surface, authenticated with the service admin key.
  */
 export function worldsAdminClient(env: AppEnv["Bindings"]) {

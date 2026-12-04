@@ -1,7 +1,7 @@
 import {
   getNamespaceWriteBudget,
   setNamespaceWriteBudget,
-} from "@worlds/client";
+} from "@wazootech/worlds-client";
 import type { Bindings } from "../env";
 import { db, first } from "./db";
 import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";

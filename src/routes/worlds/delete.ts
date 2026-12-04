@@ -3,7 +3,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { requireScope, respond } from "../../lib/http";
-import { deleteWorld } from "@worlds/client";
+import { deleteWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import { WorldSingleSchema, worldIdParam, emailQuery } from "../../lib/schemas";
 import {

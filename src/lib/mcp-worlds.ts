@@ -1,6 +1,6 @@
 import type { AppEnv } from "../env";
 import { db, first } from "./db";
-import { createApiKey, deleteApiKey } from "@worlds/client";
+import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
 

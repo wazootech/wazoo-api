@@ -1,4 +1,4 @@
-import { deleteApiKey, deleteWorld } from "@worlds/client";
+import { deleteApiKey, deleteWorld } from "@wazootech/worlds-client";
 import type { Bindings } from "../../env";
 import { worldsAdminClient } from "../../lib/worlds-client";
 

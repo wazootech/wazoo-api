@@ -8,7 +8,7 @@ import {
   privateBetaQuota,
   quotaError,
 } from "../../lib/quota";
-import { undeleteWorld } from "@worlds/client";
+import { undeleteWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import { WorldSingleSchema, worldIdParam, emailQuery } from "../../lib/schemas";
 import {
