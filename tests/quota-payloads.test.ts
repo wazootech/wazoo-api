@@ -115,6 +115,18 @@ describe("quota payloads on usage and billing surfaces (wazoo-api#34)", () => {
     for (let i = 0; i < 92; i++)
       usage.run(`usage_${i}`, userUid, "w_00000000000000000000000010", ts);
     seed.close();
+
+    // worlds-api has counted nothing for these worlds.
+    const none = {
+      requests: 0,
+      sparqlRuns: 0,
+      quadsImported: 0,
+      quadsExported: 0,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ total: none, days: [] })),
+    );
   });
 
   afterAll(() => {

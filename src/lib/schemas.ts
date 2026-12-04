@@ -301,13 +301,23 @@ export const usageRangeQuery = z.object({
     .string()
     .optional()
     .openapi({
-      param: { name: "from", in: "query" },
+      param: {
+        name: "from",
+        in: "query",
+        description:
+          "Start of the range: a UTC date or timestamp, such as 2026-12-04 or 2026-12-04T10:00:00Z. Recorded events count from this moment. REQUESTS, SPARQL_RUNS, QUADS_IMPORTED and QUADS_EXPORTED are kept per UTC day for 400 days, so they include the whole day.",
+      },
     }),
   to: z
     .string()
     .optional()
     .openapi({
-      param: { name: "to", in: "query" },
+      param: {
+        name: "to",
+        in: "query",
+        description:
+          "End of the range, in the same form as `from`. Recorded events count up to this moment (a date means its start); the four counts kept per day include the whole day.",
+      },
     }),
 });
 

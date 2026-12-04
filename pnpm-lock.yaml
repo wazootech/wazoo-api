@@ -179,8 +179,8 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0
       '@wazootech/worlds-client':
-        specifier: ^0.8.3
-        version: 0.8.3
+        specifier: ^0.8.4
+        version: 0.8.4
       '@workos-inc/node':
         specifier: ^10.8.0
         version: 10.8.0
@@ -995,8 +995,8 @@ packages:
   '@vitest/utils@4.1.10':
     resolution: {integrity: sha512-fy9am/HWxbaGt/Sawrp90vt6Y6jQwf1RX77cz3uwoJwJVMli/e1IEwRPnMNJ7vKfPTwo0diXifkpPvwH9v7nGA==}
 
-  '@wazootech/worlds-client@0.8.3':
-    resolution: {integrity: sha512-nwMUo8JCf2D3CKqh/+KZ6xXaWHdI/489ZvTU2cA7RWLZt3CWO/LDfs9F2h6hn45wiQHNYLLkcSSJopgD6AZhLg==}
+  '@wazootech/worlds-client@0.8.4':
+    resolution: {integrity: sha512-XzHrVx2gCqHXuOzxxpcDmxOQM44445qe98YEZ5zZ1nnNvcJ38d2QtDB2r0Zp7lQLI0gtuzmX8bjUfgN0K9+fRg==}
     engines: {node: '>=22'}
 
   '@workos-inc/node@10.8.0':
@@ -2287,7 +2287,7 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.0
 
-  '@wazootech/worlds-client@0.8.3': {}
+  '@wazootech/worlds-client@0.8.4': {}
 
   '@workos-inc/node@10.8.0': {}
 
