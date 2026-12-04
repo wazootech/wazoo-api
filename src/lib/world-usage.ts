@@ -1,9 +1,9 @@
 import { z } from "@hono/zod-openapi";
-import { getWorldUsage } from "@wazootech/worlds-client";
+import { getNamespaceUsage, getWorldUsage } from "@wazootech/worlds-client";
 import type { Context } from "hono";
 import type { AppEnv, Bindings } from "../env";
 import { respond } from "./http";
-import type { UsageDays } from "./usage-window";
+import { keptDays, type UsageDays } from "./usage-window";
 import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
 
 const TIMEOUT_MS = 5000;
@@ -103,6 +103,31 @@ export async function readWorldTotals(
   );
   if (!usage) return null;
   return usage.days.length ? metrics(usage.total) : [];
+}
+
+/**
+ * What worlds-api counted for a user's worlds together, deleted ones included
+ * until they are purged: one row per day and count, oldest day first, without
+ * zeros. Null when worlds-api can't say.
+ */
+export async function readUserDailyCounts(
+  env: Bindings,
+  userUid: string,
+): Promise<Array<MetricTotal & { day: string }> | null> {
+  const usage = await readUsage((signal) =>
+    getNamespaceUsage({
+      client: worldsAdminClient(env),
+      path: { namespace: userUid },
+      query: keptDays(),
+      signal,
+    }),
+  );
+  if (!usage) return null;
+  return usage.days.flatMap(({ day, ...counts }) =>
+    metrics(counts)
+      .filter(({ quantity }) => quantity > 0)
+      .map((total) => ({ ...total, day })),
+  );
 }
 
 /**
