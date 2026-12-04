@@ -3087,6 +3087,7 @@
         ],
         "operationId": "getWorldUsage",
         "summary": "Get world usage",
+        "description": "`usage.total` has the recorded events per metric, and what the world's data API counted: REQUESTS, SPARQL_RUNS, QUADS_IMPORTED and QUADS_EXPORTED. Without any counted usage in the range, those four are left out. They can be slightly too low, and the newest calls can be missing for about a minute. `quota` compares each limit with all recorded events, whatever the range.",
         "x-mint": {
           "metadata": {
             "title": "Get world usage"
@@ -3124,7 +3125,8 @@
             },
             "required": false,
             "name": "from",
-            "in": "query"
+            "in": "query",
+            "description": "Start of the range: a UTC date or timestamp, such as 2026-12-04 or 2026-12-04T10:00:00Z. Recorded events count from this moment. REQUESTS, SPARQL_RUNS, QUADS_IMPORTED and QUADS_EXPORTED are kept per UTC day for 400 days, so they include the whole day."
           },
           {
             "schema": {
@@ -3132,7 +3134,8 @@
             },
             "required": false,
             "name": "to",
-            "in": "query"
+            "in": "query",
+            "description": "End of the range, in the same form as `from`. Recorded events count up to this moment (a date means its start); the four counts kept per day include the whole day."
           }
         ],
         "responses": {
@@ -3188,6 +3191,26 @@
                     "usage",
                     "quota"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`from` or `to` can't be read as a date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The world's data API didn't say how much was used (USAGE_UNAVAILABLE). Try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

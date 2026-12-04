@@ -17,7 +17,7 @@ Control-plane API for Wazoo. This repo owns the `api.wazoo.dev` Cloudflare Worke
 - Users: `GET /v1/users/me`
 - Worlds: `/v1/worlds`, `/v1/worlds/:worldId`
 - World API keys: `/v1/worlds/:worldId/auth/tokens`
-- Usage: `/v1/worlds/:worldId/usage`
+- Usage: `/v1/worlds/:worldId/usage` (asks `worlds-api` for its counts on each call)
 - Limits: `/v1/worlds/:worldId/limits`
 - Billing stubs: `/v1/worlds/:worldId/billing`, `/v1/worlds/:worldId/billing/openPortal`, `/v1/stripe/webhook`
 

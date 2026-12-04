@@ -78,7 +78,8 @@ export {
 } from "./quota-summary";
 /**
  * Per-metric quota summary for a single world (used by the usage endpoint).
- * `totals` is the summed usage per metric for the requested window.
+ * `totals` is all recorded usage per metric, whatever range the caller shows:
+ * recording usage checks a limit against all of it.
  */
 export async function worldUsageQuota(
   c: Context<AppEnv>,
