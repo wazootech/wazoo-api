@@ -7,6 +7,7 @@ import app from "../src/index";
 import type { Bindings } from "../src/env";
 
 import { createTestD1, type TestD1 } from "./helpers/d1-test-adapter";
+import { usageReply } from "./helpers/usage-harness";
 
 const ADMIN_TOKEN = "wzp_test-admin-token";
 const TEST_EMAIL = "delete-me@example.com";
@@ -100,12 +101,13 @@ describe("account deletion and data export (wazoo-api#26)", () => {
       .run("u_del_1", userUid, TEST_WORLD_ID, ts);
     seed.close();
 
-    // Stub the worlds-api namespace-delete call.
-    worldsApiFetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ deletedWorlds: 1, revokedKeys: 0 }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
+    // Stub the worlds-api namespace calls: usage for the export, and delete.
+    worldsApiFetch = vi.fn(async (input: Request) =>
+      Response.json(
+        input.url.includes("/usage")
+          ? usageReply([])
+          : { deletedWorlds: 1, revokedKeys: 0 },
+      ),
     );
     vi.stubGlobal("fetch", worldsApiFetch);
   });

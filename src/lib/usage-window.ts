@@ -31,7 +31,19 @@ function utcDay(name: "from" | "to", text: string): number {
   return Math.floor(instant / DAY_MS);
 }
 
+/** Today as a UTC day, and the oldest one that can have counts. */
+function keptRange() {
+  const today = Math.floor(Date.now() / DAY_MS);
+  return { oldest: today - (KEPT_DAYS - 1), today };
+}
+
 export type UsageDays = { from: string; to: string };
+
+/** All days that can have counts. */
+export function keptDays(): UsageDays {
+  const { oldest, today } = keptRange();
+  return { from: formatDay(oldest), to: formatDay(today) };
+}
 
 /**
  * usageDays returns the UTC days that the asked range touches, first and last
@@ -42,8 +54,7 @@ export function usageDays(asked: {
   from?: string;
   to?: string;
 }): UsageDays | null {
-  const today = Math.floor(Date.now() / DAY_MS);
-  const oldest = today - (KEPT_DAYS - 1);
+  const { oldest, today } = keptRange();
   const from = asked.from ? utcDay("from", asked.from) : oldest;
   const to = asked.to ? utcDay("to", asked.to) : today;
   const first = Math.max(from, oldest);

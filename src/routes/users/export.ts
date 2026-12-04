@@ -2,6 +2,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db } from "@/lib/db";
 import { requireScope, respond } from "@/lib/http";
+import { readUserDailyCounts, usageUnavailable } from "@/lib/world-usage";
 import { requireUserToken, userResource, type UserRow } from "./shared";
 
 import { exportRoute } from "./export-route";
@@ -63,6 +64,10 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
         create_time: string;
       }>();
 
+    // An export without the counts would look complete, so it fails instead.
+    const dailyCounts = await readUserDailyCounts(c.env, userUid);
+    if (!dailyCounts) return usageUnavailable(c);
+
     return respond(c, {
       user: userResource(user),
       worlds: (worlds.results ?? []).map((w) => ({
@@ -78,12 +83,20 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
         scope: t.scope,
         createTime: t.create_time,
       })),
-      usageEvents: (usageEvents.results ?? []).map((e) => ({
-        metric: e.metric,
-        quantity: e.quantity,
-        unit: e.unit,
-        createTime: e.create_time,
-      })),
+      usageEvents: [
+        ...(usageEvents.results ?? []).map((e) => ({
+          metric: e.metric,
+          quantity: e.quantity,
+          unit: e.unit,
+          createTime: e.create_time,
+        })),
+        ...dailyCounts.map(({ metric, quantity, day }) => ({
+          metric,
+          quantity,
+          unit: "count",
+          createTime: `${day}T00:00:00.000Z`,
+        })),
+      ],
     });
   });
 }

@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { UserSchema } from "../../lib/schemas";
+import { ErrorResponseSchema, UserSchema } from "../../lib/schemas";
 
 export const exportRoute = createRoute({
   method: "get",
@@ -7,6 +7,8 @@ export const exportRoute = createRoute({
   tags: ["Users"],
   operationId: "exportUserMe",
   summary: "Export the data Wazoo holds on the authenticated user",
+  description:
+    "`usageEvents` has the recorded events, and what the worlds data API counted for all worlds together in the last 400 days: one entry per UTC day for each of REQUESTS, SPARQL_RUNS, QUADS_IMPORTED and QUADS_EXPORTED that isn't zero, with the start of the day as `createTime`.",
   "x-mint": { metadata: { title: "Export user data" } },
   security: [{ bearerPlatformToken: [] }],
   responses: {
@@ -54,6 +56,11 @@ export const exportRoute = createRoute({
           }),
         },
       },
+    },
+    502: {
+      description:
+        "The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), so there is no export. Try again.",
+      content: { "application/json": { schema: ErrorResponseSchema } },
     },
   },
 });
