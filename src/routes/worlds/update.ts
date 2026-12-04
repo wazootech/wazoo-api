@@ -4,7 +4,7 @@ import { z } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { requireScope, respond } from "../../lib/http";
-import { updateWorld } from "@worlds/client";
+import { updateWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import {
   UpdateWorldBodySchema,

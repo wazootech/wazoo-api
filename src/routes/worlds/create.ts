@@ -6,7 +6,7 @@ import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { privateBetaQuota, quotaError, quotaStatus } from "../../lib/quota";
 import { syncPlanBudget, userPlan } from "../../lib/plans";
-import { createApiKey, createWorld } from "@worlds/client";
+import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import {
   worldsAdminClient,
   worldsApiError,

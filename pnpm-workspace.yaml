@@ -5,8 +5,7 @@ allowBuilds:
   # Prebuilt @img/sharp-* binaries cover every platform we run on; the
   # install script only matters for building libvips from source.
   sharp: false
-# pnpm 12 skips releases younger than a day. Our own JSR packages are
+# pnpm 12 skips releases younger than a day. Our own packages are
 # consumed right after they publish, so they bypass that delay.
 minimumReleaseAgeExclude:
-  - '@jsr/wazoo__*'
-  - '@jsr/worlds__*'
+  - '@wazootech/*'

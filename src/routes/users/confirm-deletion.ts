@@ -4,7 +4,7 @@ import { sha256Hex } from "../../lib/crypto";
 import { db } from "@/lib/db";
 import { requireScope, respond } from "@/lib/http";
 import { stripeDelete } from "@/lib/stripe";
-import { deleteNamespaceWorlds } from "@worlds/client";
+import { deleteNamespaceWorlds } from "@wazootech/worlds-client";
 import { worldsAdminClient } from "@/lib/worlds-client";
 import { requireUserToken } from "./shared";
 
