@@ -2,7 +2,7 @@
 -- budget in worlds-api (applied when a world is created and by
 -- PUT /v1/admin/users/{userUid}/plan).
 --
--- Precondition: none. Run once per database (QA first, then prod). SQLite has
+-- Precondition: none. Run once per database (preview first, then prod). SQLite has
 -- no ADD COLUMN IF NOT EXISTS: if this fails with "duplicate column name:
 -- plan", it was already applied. Existing users become 'free'.
 --

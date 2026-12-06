@@ -6,7 +6,7 @@ const versionPreview = "https://a1b2c3d4.preview.console.wazoo.dev";
 
 describe("corsOrigin", () => {
   it("allows wazoo.dev subdomains and localhost in every env", () => {
-    for (const env of ["prod", "qa", "preview", undefined]) {
+    for (const env of ["prod", "preview", undefined]) {
       expect(corsOrigin("https://console.wazoo.dev", env)).toBe(
         "https://console.wazoo.dev",
       );
@@ -21,8 +21,8 @@ describe("corsOrigin", () => {
       "https://api.wazoo.dev",
     );
     expect(corsOrigin("http://console.wazoo.dev", "prod")).toBeNull();
-    expect(corsOrigin("http://x.wazoo.dev", "qa")).toBeNull();
-    expect(corsOrigin("ftp://x.wazoo.dev", "qa")).toBeNull();
+    expect(corsOrigin("http://x.wazoo.dev", "preview")).toBeNull();
+    expect(corsOrigin("ftp://x.wazoo.dev", "preview")).toBeNull();
   });
 
   it("still trusts nested wazoo.dev hosts until the allowlist lands", () => {
@@ -84,16 +84,15 @@ describe("corsOrigin", () => {
     }
   });
 
-  it("allows console preview origins on preview and QA only", () => {
-    for (const env of ["preview", "qa"]) {
-      expect(corsOrigin(preview, env)).toBe(preview);
-      expect(corsOrigin(versionPreview, env)).toBe(versionPreview);
-    }
+  it("allows console preview origins on preview only", () => {
+    expect(corsOrigin(preview, "preview")).toBe(preview);
+    expect(corsOrigin(versionPreview, "preview")).toBe(versionPreview);
   });
 
   it("denies console preview origins on prod, unknown envs, and when unset", () => {
-    // The blanket .wazoo.dev rule would otherwise let these through.
-    for (const env of ["prod", "test", "Preview", "", undefined]) {
+    // The blanket .wazoo.dev rule would otherwise let these through. "qa" is
+    // the retired QA environment's label and is now an unknown env.
+    for (const env of ["prod", "qa", "test", "Preview", "", undefined]) {
       expect(corsOrigin(preview, env)).toBeNull();
       expect(corsOrigin(versionPreview, env)).toBeNull();
     }
@@ -110,7 +109,7 @@ describe("corsOrigin", () => {
       "https://preview.console.wazoo.dev",
       "https://wazoo-console-preview.ethan-r-davidson.workers.dev",
     ]) {
-      for (const env of ["qa", "preview"]) {
+      for (const env of ["prod", "preview"]) {
         expect(corsOrigin(origin, env)).toBeNull();
       }
     }

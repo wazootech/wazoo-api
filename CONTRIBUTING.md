@@ -44,16 +44,15 @@
 ## Health checks
 
 - Local: `pnpm run health:local`
-- QA: `pnpm run health:beta`
+- Full flow: `pnpm run health:beta` (targets `API_BASE_URL` and `WORLDS_API_URL`)
 
 Both require `WAZOO_PLATFORM_ADMIN_TOKEN` to be set.
 
 ## Environment files
 
 - `.dev.vars` — local development secrets (gitignored).
-- `.env.qa` — QA reference values (gitignored).
 - `.env.production` — production reference values (gitignored).
-- `.dev.vars.example`, `.env.qa.example`, `.env.production.example` — committed templates.
+- `.dev.vars.example`, `.env.production.example` — committed templates.
 
 ## Pull request workflow
 

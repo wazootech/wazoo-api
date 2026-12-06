@@ -43,7 +43,7 @@ Required runtime variables:
 - `WORLDS_API_URL`: data-plane API base URL.
 - `WORLDS_API_ADMIN_KEY`: admin key accepted by `worlds-api`.
 - `API_BASE_URL`: public base URL for this service.
-- `WAZOO_ENV`: deployment environment label (`prod`, `preview`, `qa`, `dev`, `test`).
+- `WAZOO_ENV`: deployment environment label (`prod`, `preview`, `dev`, `test`).
 - `WAZOO_PLATFORM_ADMIN_TOKEN`: global admin token used by health checks and
   server-to-server admin calls. Must be seeded in the control-plane database.
   See [CONTRIBUTING.md](CONTRIBUTING.md) for how to generate and seed it. For D1, use `pnpm run launch:seed-admin-d1` with the Cloudflare credentials and target database ID.
@@ -65,30 +65,15 @@ Optional Stripe variables:
 ## Health checks
 
 - Local: `pnpm run health:local`
-- QA: `pnpm run health:beta`
+- Full flow: `pnpm run health:beta` (targets `API_BASE_URL`, default
+  `http://localhost:8787`, and `WORLDS_API_URL`)
 
 Both require `WAZOO_PLATFORM_ADMIN_TOKEN` to be set. They check `/ready` before
-any world writes; the QA script checks readiness on both API services. `/health`
+any world writes; `health:beta` checks readiness on both API services. `/health`
 remains a liveness check and does not certify the schema. The scripts then
 exercise the full private-beta flow: user provisioning, world CRUD, token
 lifecycle, chunk and quad import, search, SPARQL, usage/billing/limits, and soft
 delete. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions.
-
-### World-identity round trip
-
-`pnpm run roundtrip:qa` (`scripts/qa-roundtrip.mjs`) exercises the world
-lifecycle end to end against `api-qa` / `data-qa` and writes evidence JSON to an
-optional path argument. It requires `WAZOO_PLATFORM_ADMIN_TOKEN`.
-
-Set `WAZOO_EMBEDDINGS_ACCEPTANCE=1` to additionally run the bring-your-own-key
-embeddings acceptance (worlds-api#1): it also needs `WORLDS_API_ADMIN_KEY` and
-`WAZOO_EMBEDDINGS_PROVIDER_KEY` (a personal ephemeral provider key exported for
-the run, or the capped QA-only key from the vault folder `/ci`). Set
-`WAZOO_EMBEDDINGS_PROVIDER` to `openai` (default) or `openrouter` to match the key. It sets and then
-revokes a namespace embedding credential and asserts hybrid search, paraphrase
-retrieval, and cross-world vector isolation. It is skipped by default because
-it needs a provider key and the target worlds-api needs `EMBEDDING_KEK_V1`;
-without them hosted search is keyword-only.
 
 ## Development
 
@@ -113,6 +98,15 @@ Cloudflare Worker:
 pnpm run deploy:dry
 pnpm run deploy
 ```
+
+### Environments
+
+Production (`wazoo-api`, `api.wazoo.dev`) is the only deployed environment
+besides PR previews. The QA environment was retired on 2026-12-06: its
+`wazoo-api-qa` Worker (`api-qa.wazoo.dev`) and the console's QA Worker were
+deleted. Previews still use resources left from it: the D1 database
+`wazoo-api-qa`, the data plane `data-qa.wazoo.dev`, and the Infisical `qa`
+environment, which holds the preview vault folders.
 
 ### Production
 
@@ -140,14 +134,14 @@ pnpm exec wrangler versions upload -c wrangler.preview.toml --preview-alias <ali
 Wrangler prints the preview's `workers.dev` address. The `*.preview.*.wazoo.dev`
 hostnames do not serve previews yet. The intended automated design follows: previews come from Cloudflare Workers Builds, using
 `wrangler.preview.toml`. The credential stays in Cloudflare and is scoped to a
-separate `wazoo-api-preview` Worker, so it can't deploy QA or prod. Every
+separate `wazoo-api-preview` Worker, so it can't deploy prod. Every
 branch pushed to this repo gets a `<alias>.preview.api.wazoo.dev` URL
 (`WAZOO_ENV=preview`), and Cloudflare comments it on the PR. Previews share the
-QA D1 database (`wazoo-api-qa`) and its data. Schema changes are never applied
+D1 database `wazoo-api-qa`, left from the retired QA environment, and its data. Schema changes are never applied
 by a preview deploy: apply the migration to that database by hand before
 exercising a PR that needs it, and note that every other open preview sees it.
 Console previews (`*.preview.console.wazoo.dev`) are allowed by CORS on the
-`preview` and `qa` environments only, never prod. Branch code runs with the
+`preview` environment only, never prod. Branch code runs with the
 preview Worker's secrets, so treat write access to this repo as access to them.
 
 Workers Builds settings for the `wazoo-api-preview` Worker (Settings, Builds):
@@ -160,7 +154,7 @@ Workers Builds settings for the `wazoo-api-preview` Worker (Settings, Builds):
 | Deploy command (production branch) | `npx wrangler deploy -c wrangler.preview.toml` |
 | Non-production branch deploy command | `npx wrangler versions upload -c wrangler.preview.toml` |
 | Build variables | none |
-| Runtime secrets (Variables and Secrets) | the QA values of `WORLDS_API_ADMIN_KEY`, `WAZOO_PLATFORM_ADMIN_TOKEN`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, plus `RESEND_API_KEY` and `GOOGLE_SERVICE_ACCOUNT_KEY` if sign-in is exercised |
+| Runtime secrets (Variables and Secrets) | the values from the vault folder `/wazoo-api-preview` (Infisical `qa` environment, left from the retired QA environment) of `WORLDS_API_ADMIN_KEY`, `WAZOO_PLATFORM_ADMIN_TOKEN`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, plus `RESEND_API_KEY` and `GOOGLE_SERVICE_ACCOUNT_KEY` if sign-in is exercised |
 | Previews (Settings, Domains and Routes) | `preview.api.wazoo.dev` custom domain with Previews enabled, so `<alias>.preview.api.wazoo.dev` resolves |
 
 Check the config with `pnpm run preview:dry`.

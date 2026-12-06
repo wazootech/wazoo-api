@@ -20,16 +20,13 @@ try {
     !(
       url.protocol === "http:" &&
       (url.hostname === "localhost" || url.hostname === "127.0.0.1")
-    ) &&
-    !(url.protocol === "https:" && url.hostname === "api-qa.wazoo.dev")
+    )
   ) {
-    throw new Error(
-      `BASE_URL must be http://localhost, http://127.0.0.1, or https://api-qa.wazoo.dev`,
-    );
+    throw new Error(`BASE_URL must be http://localhost or http://127.0.0.1`);
   }
 } catch (err) {
   throw new Error(
-    `BASE_URL must be http://localhost, http://127.0.0.1, or https://api-qa.wazoo.dev`,
+    `BASE_URL must be http://localhost or http://127.0.0.1`,
     { cause: err },
   );
 }

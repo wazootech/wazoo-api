@@ -19,24 +19,6 @@ WORLDS_API_URL = "https://data.wazoo.dev"
 WAZOO_ENV = "prod"
 OTP_FROM_ADDRESS = "Wazoo <noreply@mail.wazoo.dev>"
 
-[env.qa]
-name = "wazoo-api-qa"
-routes = [
-  { pattern = "api-qa.wazoo.dev", custom_domain = true }
-]
-
-[[env.qa.d1_databases]]
-binding = "DB"
-database_name = "wazoo-api-qa"
-database_id = "54648bbf-c775-4c89-96b0-d1eb00dd2e43"
-
-[env.qa.vars]
-API_BASE_URL = "https://api-qa.wazoo.dev"
-CONSOLE_URL = "https://console-qa.wazoo.dev"
-WORLDS_API_URL = "https://data-qa.wazoo.dev"
-WAZOO_ENV = "qa"
-OTP_FROM_ADDRESS = "Wazoo <noreply@mail.wazoo.dev>"
-
 [observability]
 enabled = true
 head_sampling_rate = 1
