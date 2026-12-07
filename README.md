@@ -105,8 +105,8 @@ Production (`wazoo-api`, `api.wazoo.dev`) is the only deployed environment
 besides PR previews. The QA environment was retired on 2026-12-06: its
 `wazoo-api-qa` Worker (`api-qa.wazoo.dev`) and the console's QA Worker were
 deleted, and the rest of it (the `wazoo-api-qa` database and the `data-qa`
-data plane) followed the same day. Previews borrowed those, so they have no
-database until wazootech/workspace#99.
+data plane) followed the same day. Previews now have their own resources
+(wazootech/workspace#99).
 
 ### Production
 
@@ -121,41 +121,50 @@ Deployments page. When the `Workers Builds: wazoo-api` check passes,
 
 ### PR previews
 
-The `wazoo-api-preview` Worker exists and its secrets come from the vault folder of the
-same name, but nothing builds pull requests: preview builds would run unmerged
-code with a build token that can reach other Workers. Upload a preview by hand
-from the branch, signed in to the Wazoo Cloudflare account with `wrangler login`:
+Previews run on the `wazoo-api-preview` Worker (`wrangler.preview.toml`), with
+`WAZOO_ENV=preview`. It has its own D1 database, `wazoo-api-preview`, holding
+`schema.sql` (the migrations in `migrations/` are folded into it), and calls
+the data-plane preview at `https://preview.data.wazoo.dev`, never prod's. Every
+preview shares that database: apply a new migration to it by hand before
+exercising a PR that needs it, and note that every other preview sees it.
+Branch code runs with the preview secrets, so treat write access to this repo
+as access to them.
+
+Nothing builds previews: a build would run unmerged code with a token that can
+reach other Workers. Upload by hand, signed in to the Wazoo Cloudflare account
+with `wrangler login`. Workers Previews need Wrangler 4.135 or newer, so these
+use `npx wrangler@4`:
+
+- **Main**, from an up-to-date `main`:
+  `npx wrangler@4 deploy -c wrangler.preview.toml`. It serves
+  `https://preview.api.wazoo.dev`, the API that console previews fall back to.
+- **A branch**: `npx wrangler@4 preview -c wrangler.preview.toml --name <name>`.
+  It prints `https://<slug>.preview.api.wazoo.dev`; Cloudflare picks the slug
+  (the `main` Preview is `main-ould`).
+
+A Worker can't fetch another Worker's Preview (the request fails at Cloudflare
+before it reaches the Worker), so every API preview calls the data plane's main
+deployment, and a console preview's server code reaches only
+`preview.api.wazoo.dev`. Browsers can reach any Preview. Console previews
+(`*.preview.console.wazoo.dev`) are allowed by CORS on the `preview`
+environment only, never prod. `CONSOLE_URL` is unset, which turns Stripe
+checkout off.
+
+Secrets live in the Infisical `preview` environment, folder
+`/wazoo-api-preview`: `WORLDS_API_ADMIN_KEY` (preview-only, shared with
+`worlds-api-preview`) and `WAZOO_PLATFORM_ADMIN_TOKEN` (its SHA-256 hash is
+seeded in the preview database). Sign-in also needs WorkOS staging keys
+(`WORKOS_API_KEY`, `WORKOS_CLIENT_ID`), and `RESEND_API_KEY` and
+`GOOGLE_SERVICE_ACCOUNT_KEY` if the email flow is exercised; add those to the
+folder, never prod's values. The Infisical sync of the same name puts the
+folder on the Worker (the main deployment). A Preview reads the Preview base
+config instead, so after changing a value, copy it there too without printing
+it:
 
 ```sh
-pnpm exec wrangler versions upload -c wrangler.preview.toml --preview-alias <alias> \
-  --define "BUILD_GIT_SHA:\"$(git rev-parse HEAD)\""
+infisical run --env=preview --path=/wazoo-api-preview --   node -e "process.stdout.write(process.env.WAZOO_PLATFORM_ADMIN_TOKEN)" |
+  npx wrangler@4 preview base-config secret put WAZOO_PLATFORM_ADMIN_TOKEN -c wrangler.preview.toml
 ```
-
-Wrangler prints the preview's `workers.dev` address. The `*.preview.*.wazoo.dev`
-hostnames do not serve previews yet. The intended automated design follows: previews come from Cloudflare Workers Builds, using
-`wrangler.preview.toml`. The credential stays in Cloudflare and is scoped to a
-separate `wazoo-api-preview` Worker, so it can't deploy prod. Every
-branch pushed to this repo gets a `<alias>.preview.api.wazoo.dev` URL
-(`WAZOO_ENV=preview`), and Cloudflare comments it on the PR. Schema changes are
-never applied by a preview deploy: apply the migration to the preview database
-by hand before exercising a PR that needs it, and note that every other open
-preview sees it.
-Console previews (`*.preview.console.wazoo.dev`) are allowed by CORS on the
-`preview` environment only, never prod. Branch code runs with the
-preview Worker's secrets, so treat write access to this repo as access to them.
-
-Workers Builds settings for the `wazoo-api-preview` Worker (Settings, Builds):
-
-| Setting | Value |
-| --- | --- |
-| Git repository | `wazootech/wazoo-api` |
-| Root directory | `/` |
-| Build command | empty (wrangler bundles `src/index.ts`) |
-| Deploy command (production branch) | `npx wrangler deploy -c wrangler.preview.toml` |
-| Non-production branch deploy command | `npx wrangler versions upload -c wrangler.preview.toml` |
-| Build variables | none |
-| Runtime secrets (Variables and Secrets) | the values from the vault folder `/wazoo-api-preview` (Infisical `qa` environment, left from the retired QA environment) of `WORLDS_API_ADMIN_KEY`, `WAZOO_PLATFORM_ADMIN_TOKEN`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, plus `RESEND_API_KEY` and `GOOGLE_SERVICE_ACCOUNT_KEY` if sign-in is exercised |
-| Previews (Settings, Domains and Routes) | `preview.api.wazoo.dev` custom domain with Previews enabled, so `<alias>.preview.api.wazoo.dev` resolves |
 
 Check the config with `pnpm run preview:dry`.
 

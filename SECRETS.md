@@ -13,9 +13,10 @@ records only how wazoo-api consumes it.
   resources: a gitignored `.dev.vars` copied from `.dev.vars.example`, holding
   values you choose yourself (see `CONTRIBUTING.md`). Vault values are never
   copied into local files.
-- The QA environment was retired and deleted on 2026-12-06. The Infisical `qa`
-  environment is left from it, holding the preview vault folders (such as
-  `/wazoo-api-preview`); previews get their own in wazootech/workspace#99.
+- The vault's environments are `prod` and `preview` (PR previews, folder
+  `/wazoo-api-preview`; wazootech/workspace#99). The QA environment was retired
+  and deleted on 2026-12-06; the Infisical `qa` environment left from it is
+  being removed and no sync reads it for previews.
 - This repo has **no** `.infisical.json`, so `infisical` cannot resolve the
   project from `repos/wazoo-api` on its own. For `infisical run` commands, run from a
   checkout that carries the link (`repos/worlds-api` does), or pass the project
@@ -32,12 +33,12 @@ records only how wazoo-api consumes it.
 
 | Secret | Infisical env | Prod Worker | Local dev | Notes |
 | --- |---|---|---|---|
-| `WORLDS_API_ADMIN_KEY` | qa, prod | via sync | own value | Platform→data-plane admin key (`wzw_` prefix). Sent **as a bearer token** by `src/lib/worlds-client.ts:16` when wazoo-api calls worlds-api. worlds-api's `authorize()` accepts it, bypassing `api_keys`. |
-| `WAZOO_PLATFORM_ADMIN_TOKEN` | qa, prod | via sync | own value | Platform→platform admin credential (`wzp_` prefix). Authenticated **into** wazoo-api via `src/routes/auth/workos.ts` — the `Authorization: Bearer` token checked for admin route access. |
-| `WORKOS_API_KEY` | qa, prod | via sync | own value | WorkOS SSO API key (`sk_` prefix). Used in `src/routes/auth/login.ts` and `src/routes/auth/verify.ts` to exchange auth codes and refresh sessions. |
-| `WORKOS_CLIENT_ID` | qa, prod | via sync | own value | WorkOS OIDC client identifier. Used alongside `WORKOS_API_KEY` in `src/routes/auth/verify.ts`. |
-| `GOOGLE_SERVICE_ACCOUNT_KEY` | qa, prod | via sync | n/a | GCP service-account key (JSON). Used in `src/lib/beta-allowlist.ts:49` to verify allowlisted beta testers and `src/routes/auth/login.ts`. |
-| `RESEND_API_KEY` | qa (`/wazoo-api`) | ⚠️ see provenance gap | n/a | Resend API key (`re_` prefix). Used in `src/lib/email.ts:14` for transactional email. **The prod binding has no vault source** (see §5). |
+| `WORLDS_API_ADMIN_KEY` | prod, preview | via sync | own value | Platform→data-plane admin key (`wzw_` prefix). Sent **as a bearer token** by `src/lib/worlds-client.ts:16` when wazoo-api calls worlds-api. worlds-api's `authorize()` accepts it, bypassing `api_keys`. |
+| `WAZOO_PLATFORM_ADMIN_TOKEN` | prod, preview | via sync | own value | Platform→platform admin credential (`wzp_` prefix). Authenticated **into** wazoo-api via `src/routes/auth/workos.ts` — the `Authorization: Bearer` token checked for admin route access. |
+| `WORKOS_API_KEY` | prod (preview: pending staging keys) | via sync | own value | WorkOS SSO API key (`sk_` prefix). Used in `src/routes/auth/login.ts` and `src/routes/auth/verify.ts` to exchange auth codes and refresh sessions. |
+| `WORKOS_CLIENT_ID` | prod (preview: pending staging keys) | via sync | own value | WorkOS OIDC client identifier. Used alongside `WORKOS_API_KEY` in `src/routes/auth/verify.ts`. |
+| `GOOGLE_SERVICE_ACCOUNT_KEY` | prod | via sync | n/a | GCP service-account key (JSON). Used in `src/lib/beta-allowlist.ts:49` to verify allowlisted beta testers and `src/routes/auth/login.ts`. |
+| `RESEND_API_KEY` | prod (`/wazoo-api`) | ⚠️ see provenance gap | n/a | Resend API key (`re_` prefix). Used in `src/lib/email.ts:14` for transactional email. **The prod binding has no vault source** (see §5). |
 | `OTP_FROM_ADDRESS` | **not a secret** | `[vars]` | optional | "From" address for OTP emails. Read in `src/lib/email.ts`; set in `wrangler.toml` to `Wazoo <noreply@mail.wazoo.dev>` (the code default). Not in the vault. |
 
 ### Non-secret configuration
@@ -52,6 +53,7 @@ shell, and are deliberately **not** in the vault.
 | --- | --- |
 | Local dev | `pnpm run dev` → `wrangler dev`, reading your own gitignored `.dev.vars`. No vault involvement. |
 | Prod Worker | Infisical Secret Sync (project `wazoo-n-jx-j`, source `/wazoo-api`, env `prod`) → script `wazoo-api`. Deletion protection **on**. |
+| Preview Worker | Infisical Secret Sync `wazoo-api-preview` (source `/wazoo-api-preview`, env `preview`) → script `wazoo-api-preview`, its main deployment. Workers Previews read the Preview base config, set from the same folder by hand (README, "PR previews"). |
 | Production deploys | Cloudflare Workers Builds, with a build token held by Cloudflare. GitHub Actions reads no vault secret and deploys nothing. `wrangler deploy` sets no Worker secrets; the Worker copies belong to the sync. |
 
 The Infisical Secret Sync that targeted the deleted `wazoo-api-qa` script
@@ -70,7 +72,8 @@ dashboard.
   names in the table above on the prod Worker.
 
 - **Rotation** is a vault edit: change the value in Infisical and let the sync
-  push it. The `qa` and `prod` values must differ by design.
+  push it. The `preview` and `prod` values must differ by design. For
+  previews, also copy the new value into the Preview base config.
 
 - **Deletion protection is on for the prod sync.** It will not remove a secret
   from the Worker when it disappears from `/wazoo-api`.
