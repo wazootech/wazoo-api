@@ -130,12 +130,18 @@ exercising a PR that needs it, and note that every other preview sees it.
 Branch code runs with the preview secrets, so treat write access to this repo
 as access to them.
 
-Nothing builds previews: a build would run unmerged code with a token that can
-reach other Workers. Upload by hand, signed in to the Wazoo Cloudflare account
+Cloudflare Workers Builds deploys `main` to the `wazoo-api-preview` Worker on every
+push. Only the production branch builds: builds for other branches would run
+unmerged code with a token that can reach other Workers, so they stay off. Its
+settings (the Worker's Settings, Builds): production branch `main`, root
+directory `/`, build command empty (Wrangler bundles `src/index.ts`), deploy command
+`npx wrangler@4 deploy -c wrangler.preview.toml`, non-production branch builds off.
+
+A branch preview is uploaded by hand, signed in to the Wazoo Cloudflare account
 with `wrangler login`. Workers Previews need Wrangler 4.135 or newer, so these
 use `npx wrangler@4`:
 
-- **Main**, from an up-to-date `main`:
+- **Main** deploys itself. To redeploy it by hand, from an up-to-date `main`:
   `npx wrangler@4 deploy -c wrangler.preview.toml`. It serves
   `https://preview.api.wazoo.dev`, the API that console previews fall back to.
 - **A branch**: `npx wrangler@4 preview -c wrangler.preview.toml --name <name>`.

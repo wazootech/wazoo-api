@@ -1,6 +1,7 @@
 # Preview Worker for the API: a separate Worker from wazoo-api (prod), with
-# preview-only resources. Nothing builds it; it is uploaded by hand (see README,
-# "PR previews"), so no PR workflow holds a deploy credential.
+# preview-only resources. Workers Builds deploys `main` to it; branch previews
+# are uploaded by hand (see README, "PR previews"), so no PR build or workflow
+# holds a deploy credential.
 #
 #   Main (from main):  npx wrangler@4 deploy -c wrangler.preview.toml
 #                      serves preview.api.wazoo.dev, the console previews' API.
