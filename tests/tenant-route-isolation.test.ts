@@ -226,12 +226,13 @@ describe("tenant route isolation", () => {
     expect(failures).toEqual([]);
   });
 
-  it("keeps every tenant route to the caller's own data", async () => {
-    const failures: string[] = [];
-    for (const op of swept) {
+  // One test per route, so each gets its own timeout and failure report.
+  for (const op of swept) {
+    it(`keeps ${key(op)} to the caller's own data`, async () => {
       env = await seed();
       const setup = SETUP[key(op)];
       if (setup) await env.DB.exec(setup);
+      const failures: string[] = [];
       for (const caller of FOREIGN_CALLERS) {
         failures.push(...(await foreignViolations(op, caller)));
       }
@@ -239,7 +240,7 @@ describe("tenant route isolation", () => {
       const expected = OWNER_EXPECTED[key(op)]?.status;
       const ok = expected ? own.status === expected : own.ok;
       if (!ok) failures.push(`${key(op)}: the owner got ${own.status}`);
-    }
-    expect(failures).toEqual([]);
-  });
+      expect(failures).toEqual([]);
+    });
+  }
 });
