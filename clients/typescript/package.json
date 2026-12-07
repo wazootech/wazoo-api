@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/client",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Call the Wazoo Platform API from TypeScript: manage worlds, access tokens, usage and billing. Works on Node.js, Bun and Deno.",
   "keywords": [
     "wazoo",
