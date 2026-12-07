@@ -1,14 +1,17 @@
-# PR preview Worker for the API, built by Cloudflare Workers Builds (not GitHub
-# Actions, so no PR workflow holds a deploy credential; contract-lint R5).
+# Preview Worker for the API: a separate Worker from wazoo-api (prod), with
+# preview-only resources. Workers Builds deploys `main` to it; branch previews
+# are uploaded by hand (see README, "PR previews"), so no PR build or workflow
+# holds a deploy credential.
 #
-#   Build command:   (none; wrangler bundles src/index.ts)
-#   Deploy (main):   npx wrangler deploy -c wrangler.preview.toml
-#   Preview (PRs):   npx wrangler versions upload -c wrangler.preview.toml
+#   Main (from main):  npx wrangler@4 deploy -c wrangler.preview.toml
+#                      serves preview.api.wazoo.dev, the console previews' API.
+#   PR (a branch):     npx wrangler@4 preview -c wrangler.preview.toml
+#                      serves <slug>.preview.api.wazoo.dev. Cloudflare picks
+#                      the slug (`main` -> `main-ould`).
 #
-# It is a separate Worker from wazoo-api, with a build token
-# scoped to this Worker only. Previews are served at
-# <alias>.preview.api.wazoo.dev (wildcard DNS + cert, as for the console).
-# Secrets are set on this Worker in the dashboard, never in this file.
+# Secrets are never in this file: the Infisical sync `wazoo-api-preview` (env
+# `preview`, folder /wazoo-api-preview) sets them on the Worker, and Previews
+# take theirs from the Preview base config. See README.
 name = "wazoo-api-preview"
 main = "src/index.ts"
 compatibility_date = "2026-07-18"
@@ -17,21 +20,44 @@ workers_dev = true
 preview_urls = true
 
 routes = [
-  { pattern = "preview.api.wazoo.dev", custom_domain = true, previews_enabled = true, enabled = false }
+  { pattern = "preview.api.wazoo.dev", custom_domain = true, previews_enabled = true }
 ]
 
-# NO DATABASE YET. Previews borrowed the QA D1 database wazoo-api-qa, which
-# was deleted with QA on 2026-12-06. Until previews get their own
-# (wazootech/workspace#99), this config binds no DB and a preview can't run.
+# PREVIEWS SHARE ONE PREVIEW DATABASE (wazootech/workspace#99), never prod's.
+# Every preview writes to it, and branch code runs with write access to it.
+# It holds schema.sql; apply a new migration here by hand before exercising a
+# PR that needs it, and note that every other preview sees it.
+[[d1_databases]]
+binding = "DB"
+database_name = "wazoo-api-preview"
+database_id = "d3f40ea8-e0df-4213-bc94-ff97a7b3bd75"
 
 # CONSOLE_URL is deliberately unset: that turns Stripe checkout off on previews.
 [vars]
 API_BASE_URL = "https://preview.api.wazoo.dev"
-# The data-plane preview; it has no database yet either (wazootech/workspace#99).
-WORLDS_API_URL = "https://main.preview.data.wazoo.dev"
+# The data-plane preview Worker's own deployment, built from main. Not a
+# Preview host: a Worker can't fetch another Worker's Preview (the request
+# fails at Cloudflare before it reaches the Worker), so every API preview
+# shares this one data plane.
+WORLDS_API_URL = "https://preview.data.wazoo.dev"
 WAZOO_ENV = "preview"
 OTP_FROM_ADDRESS = "Wazoo <noreply@mail.wazoo.dev>"
 
 [observability]
 enabled = true
 head_sampling_rate = 1
+
+# Workers Previews (`wrangler preview`, open beta) serve
+# <slug>.preview.api.wazoo.dev. They inherit none of the settings above, so
+# this block repeats them. Secrets come from the Preview base config
+# (`wrangler preview base-config secret put`); see README.
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "wazoo-api-preview"
+database_id = "d3f40ea8-e0df-4213-bc94-ff97a7b3bd75"
+
+[previews.vars]
+API_BASE_URL = "https://preview.api.wazoo.dev"
+WORLDS_API_URL = "https://preview.data.wazoo.dev"
+WAZOO_ENV = "preview"
+OTP_FROM_ADDRESS = "Wazoo <noreply@mail.wazoo.dev>"

@@ -1,7 +1,7 @@
 # Migrations
 
 Hand-applied D1 migrations, run with `wrangler d1 execute` against the target
-database (a preview database first, once previews have one, then prod). There is no migration runner; each file is
+database (the `wazoo-api-preview` database first, then prod). There is no migration runner; each file is
 idempotent-safe to re-run and states its own preconditions.
 
 For the active server-minted world identity contract and rollout sequence, see
