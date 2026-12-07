@@ -5,12 +5,12 @@
  * token, no writes. Asserts that each deployed service is reachable, ready,
  * and that its protected routes reject unauthenticated callers.
  *
- * It does not prove secrets are correct. A bad secret fails the QA smoke gate
- * (`smoke:qa`) or surfaces as a runtime error; this canary only proves the
- * production deployment is up and enforcing its auth boundary.
+ * It does not prove secrets are correct. A bad secret surfaces as a runtime
+ * error; this canary only proves the production deployment is up and
+ * enforcing its auth boundary.
  *
  * Env:
- *   CANARY_ENV      "prod" (default) or "qa"
+ *   CANARY_ENV      "prod" (the default and only value)
  *   API_BASE_URL    override the management API base URL
  *   WORLDS_API_URL  override the data API base URL
  *   CONSOLE_URL     override the console base URL
@@ -24,11 +24,6 @@ const HOSTS = {
     worlds: "data.wazoo.dev",
     console: "console.wazoo.dev",
   },
-  qa: {
-    api: "api-qa.wazoo.dev",
-    worlds: "data-qa.wazoo.dev",
-    console: "console-qa.wazoo.dev",
-  },
 };
 
 const TIMEOUT_MS = 10_000;
@@ -37,7 +32,7 @@ const ATTEMPTS = 2;
 const env = process.env.CANARY_ENV ?? "prod";
 const hosts = HOSTS[env];
 if (!hosts) {
-  console.error(`CANARY_ENV must be "prod" or "qa", got "${env}"`);
+  console.error(`CANARY_ENV must be "prod", got "${env}"`);
   process.exit(1);
 }
 

@@ -1,7 +1,7 @@
 # Migrations
 
 Hand-applied D1 migrations, run with `wrangler d1 execute` against the target
-database (QA first, then prod). There is no migration runner; each file is
+database (the preview database `wazoo-api-qa` first, then prod). There is no migration runner; each file is
 idempotent-safe to re-run and states its own preconditions.
 
 For the active server-minted world identity contract and rollout sequence, see
@@ -59,8 +59,8 @@ Adds `users.plan` (`free` by default). The plan sets the user's daily D1
 row-write budget in worlds-api: applied when a world is created and by
 `PUT /v1/admin/users/{userUid}/plan`.
 
-**Run this before deploying the code that ships with it** (QA first, then
-prod). Until it runs, plan lookups fall back to `free` and setting a plan
+**Run this before deploying the code that ships with it** (the preview
+database first, then prod). Until it runs, plan lookups fall back to `free` and setting a plan
 fails. SQLite has no `ADD COLUMN IF NOT EXISTS`: a "duplicate column name:
 plan" error means it is already applied. Existing users become `free`.
 
@@ -70,7 +70,7 @@ Adds `users.stripe_customer_id` and `users.stripe_subscription_id`, an index on
 the customer id, and a `stripe_events` table of already-applied Stripe events.
 The Pro plan follows the user's subscription.
 
-**Run this before deploying the code that ships with it** (QA first, then
-prod), after `2026-10-27-user-plan.sql`. SQLite has no `ADD COLUMN IF NOT
+**Run this before deploying the code that ships with it** (the preview
+database first, then prod), after `2026-10-27-user-plan.sql`. SQLite has no `ADD COLUMN IF NOT
 EXISTS`: a "duplicate column name" error means that statement is already
 applied, so run the remaining statements one by one.

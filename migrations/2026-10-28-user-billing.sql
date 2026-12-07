@@ -2,7 +2,7 @@
 -- Stripe events were already applied. The Pro plan follows the subscription.
 --
 -- Precondition: 2026-10-27-user-plan.sql has been applied (users.plan exists).
--- Run once per database (QA first, then prod). SQLite has no ADD COLUMN IF NOT
+-- Run once per database (preview first, then prod). SQLite has no ADD COLUMN IF NOT
 -- EXISTS: a "duplicate column name" error means that statement was already
 -- applied; run the remaining statements one by one.
 --
