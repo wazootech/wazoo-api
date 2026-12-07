@@ -1,0 +1,59 @@
+{
+  "name": "@wazootech/client",
+  "version": "0.7.3",
+  "description": "Call the Wazoo Platform API from TypeScript: manage worlds, access tokens, usage and billing. Works on Node.js, Bun and Deno.",
+  "keywords": [
+    "wazoo",
+    "worlds",
+    "knowledge-graph",
+    "api-client"
+  ],
+  "homepage": "https://github.com/wazootech/wazoo-api/tree/main/clients/typescript#readme",
+  "bugs": "https://github.com/wazootech/wazoo-api/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/wazoo-api.git",
+    "directory": "clients/typescript"
+  },
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts",
+    "openapi.json",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./openapi.json": "./openapi.json"
+  },
+  "scripts": {
+    "generate": "openapi-ts && bun scripts/patch-generated.ts",
+    "generated:check": "bun scripts/check-generated.ts",
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check",
+    "lint": "oxlint --deny-warnings",
+    "check": "bun check --no-script",
+    "test": "bun test",
+    "build": "tsdown && bun scripts/copy-openapi.ts",
+    "check:package": "bun scripts/check-package.ts",
+    "ci": "bun run fmt:check && bun run lint && bun run check && bun run test && bun run generated:check"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.98.2",
+    "@types/node": "24.19.2",
+    "oxlint": "1.94.0",
+    "tsdown": "0.23.7",
+    "typescript": "^5.9.2"
+  }
+}

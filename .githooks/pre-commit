@@ -1,5 +1,6 @@
 #!/bin/sh
-# prettier-check staged files (repo canonical formatter)
-staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(ts|tsx|md)$')
+# prettier-check staged server files (repo canonical formatter). Packages under
+# clients/ use their own formatter (bun fmt for clients/typescript).
+staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(ts|tsx|md)$' | grep -v '^clients/')
 [ -z "$staged" ] && exit 0
 exec npx --no-install prettier --check $staged
