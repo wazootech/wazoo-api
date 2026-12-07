@@ -104,9 +104,9 @@ pnpm run deploy
 Production (`wazoo-api`, `api.wazoo.dev`) is the only deployed environment
 besides PR previews. The QA environment was retired on 2026-12-06: its
 `wazoo-api-qa` Worker (`api-qa.wazoo.dev`) and the console's QA Worker were
-deleted. Previews still use resources left from it: the D1 database
-`wazoo-api-qa`, the data plane `data-qa.wazoo.dev`, and the Infisical `qa`
-environment, which holds the preview vault folders.
+deleted, and the rest of it (the `wazoo-api-qa` database and the `data-qa`
+data plane) followed the same day. Previews borrowed those, so they have no
+database until wazootech/workspace#99.
 
 ### Production
 
@@ -136,10 +136,10 @@ hostnames do not serve previews yet. The intended automated design follows: prev
 `wrangler.preview.toml`. The credential stays in Cloudflare and is scoped to a
 separate `wazoo-api-preview` Worker, so it can't deploy prod. Every
 branch pushed to this repo gets a `<alias>.preview.api.wazoo.dev` URL
-(`WAZOO_ENV=preview`), and Cloudflare comments it on the PR. Previews share the
-D1 database `wazoo-api-qa`, left from the retired QA environment, and its data. Schema changes are never applied
-by a preview deploy: apply the migration to that database by hand before
-exercising a PR that needs it, and note that every other open preview sees it.
+(`WAZOO_ENV=preview`), and Cloudflare comments it on the PR. Schema changes are
+never applied by a preview deploy: apply the migration to the preview database
+by hand before exercising a PR that needs it, and note that every other open
+preview sees it.
 Console previews (`*.preview.console.wazoo.dev`) are allowed by CORS on the
 `preview` environment only, never prod. Branch code runs with the
 preview Worker's secrets, so treat write access to this repo as access to them.
