@@ -11,12 +11,11 @@ records only how wazoo-api consumes it.
 
 - There is no `dev` environment in the vault. Local development brings its own
   resources: a gitignored `.dev.vars` copied from `.dev.vars.example`, holding
-  values you choose yourself (see `CONTRIBUTING.md`). Vault values (`qa`,
-  `prod`) are never copied into local files.
-- The QA environment was retired on 2026-12-06 and its `wazoo-api-qa` Worker
-  was deleted. The Infisical `qa` environment is left from it and stays,
-  because PR previews use it: the preview vault folders (such as
-  `/wazoo-api-preview`) live there.
+  values you choose yourself (see `CONTRIBUTING.md`). Vault values are never
+  copied into local files.
+- The QA environment was retired and deleted on 2026-12-06. The Infisical `qa`
+  environment is left from it, holding the preview vault folders (such as
+  `/wazoo-api-preview`); previews get their own in wazootech/workspace#99.
 - This repo has **no** `.infisical.json`, so `infisical` cannot resolve the
   project from `repos/wazoo-api` on its own. For `infisical run` commands, run from a
   checkout that carries the link (`repos/worlds-api` does), or pass the project
@@ -93,12 +92,11 @@ same name were deleted so the var is the only source.
 ## Single source of truth for `WORLDS_API_ADMIN_KEY`
 
 The canonical value lives at the root of the shared `wazoo-n-jx-j` project,
-environment `qa` and `prod`. The service folders (`/wazoo-api`, `/worlds-api`)
+environment `prod`. The service folders (`/wazoo-api`, `/worlds-api`)
 each hold a **literal copy**, not an Infisical reference (checked 2026-10-18),
 so rotating the key means editing root and both folders in the same
-environment, then letting the syncs publish. The `qa` and `prod` values differ by
-design, and wazoo-api must send the `qa` value when calling the `data-qa`
-Worker (as previews do) and the prod value when calling the prod Worker.
+environment, then letting the syncs publish. wazoo-api must send the prod value when
+calling the prod Worker; a preview pair uses its own value.
 
 ## Outstanding work
 

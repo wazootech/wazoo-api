@@ -20,22 +20,15 @@ routes = [
   { pattern = "preview.api.wazoo.dev", custom_domain = true, previews_enabled = true, enabled = false }
 ]
 
-# Previews REUSE the D1 database wazoo-api-qa, left from the retired QA
-# environment (retired 2026-12-06) and used only by previews now. This config
-# creates and modifies no database. Every preview shares it, so a migration
-# that a PR needs must be applied to it by hand before that PR's preview is
-# exercised (the preview deploy never runs migrations).
-[[d1_databases]]
-binding = "DB"
-database_name = "wazoo-api-qa"
-database_id = "54648bbf-c775-4c89-96b0-d1eb00dd2e43"
+# NO DATABASE YET. Previews borrowed the QA D1 database wazoo-api-qa, which
+# was deleted with QA on 2026-12-06. Until previews get their own
+# (wazootech/workspace#99), this config binds no DB and a preview can't run.
 
 # CONSOLE_URL is deliberately unset: that turns Stripe checkout off on previews.
 [vars]
 API_BASE_URL = "https://preview.api.wazoo.dev"
-# The data plane has no preview Worker yet, so previews use data-qa, left from
-# the retired QA environment.
-WORLDS_API_URL = "https://data-qa.wazoo.dev"
+# The data-plane preview; it has no database yet either (wazootech/workspace#99).
+WORLDS_API_URL = "https://main.preview.data.wazoo.dev"
 WAZOO_ENV = "preview"
 OTP_FROM_ADDRESS = "Wazoo <noreply@mail.wazoo.dev>"
 
