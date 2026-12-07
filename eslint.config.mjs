@@ -3,7 +3,17 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist/**", "coverage/**", ".wrangler/**", "node_modules/**"] },
+  {
+    // clients/ holds separate packages with their own linters (oxlint for
+    // clients/typescript).
+    ignores: [
+      "dist/**",
+      "coverage/**",
+      ".wrangler/**",
+      "node_modules/**",
+      "clients/**",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

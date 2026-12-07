@@ -1,0 +1,5 @@
+# Not formatted by bun fmt: generated client, the copied OpenAPI document
+# (written by scripts/copy-openapi.ts), and the lockfile.
+src/generated/
+openapi.json
+bun.lock

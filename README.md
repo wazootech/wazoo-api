@@ -35,6 +35,10 @@ continues to scope authorization.
 - World-schema readiness: `GET /ready`
 - OpenAPI-ish route list: `/openapi.json`
 
+The TypeScript client, `@wazootech/client`, is generated from
+`openapi/openapi.json` and lives in [`clients/typescript`](clients/typescript),
+so a contract change and the client move in one pull request.
+
 ## Configuration
 
 Required runtime variables:
