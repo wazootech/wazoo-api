@@ -30,7 +30,7 @@ routes = [
 [[d1_databases]]
 binding = "DB"
 database_name = "wazoo-api-preview"
-database_id = "d3f40ea8-e0df-4213-bc94-ff97a7b3bd75"
+database_id = "03c2f698-0bfd-46bc-a229-9d9de319a4ee"
 
 # CONSOLE_URL is deliberately unset: that turns Stripe checkout off on previews.
 [vars]
@@ -54,7 +54,7 @@ head_sampling_rate = 1
 [[previews.d1_databases]]
 binding = "DB"
 database_name = "wazoo-api-preview"
-database_id = "d3f40ea8-e0df-4213-bc94-ff97a7b3bd75"
+database_id = "03c2f698-0bfd-46bc-a229-9d9de319a4ee"
 
 [previews.vars]
 API_BASE_URL = "https://preview.api.wazoo.dev"

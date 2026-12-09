@@ -10,7 +10,7 @@ routes = [
 [[d1_databases]]
 binding = "DB"
 database_name = "wazoo-api"
-database_id = "478c3732-dd9d-4931-825b-cf763ab67017"
+database_id = "36988c9e-460f-4c2e-bf1d-96b88d0085f9"
 
 [vars]
 API_BASE_URL = "https://api.wazoo.dev"
