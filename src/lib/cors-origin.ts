@@ -1,65 +1,34 @@
-// Console PR previews (wazoo-console wrangler.preview.jsonc) are served at
-// <preview-name>.preview.console.wazoo.dev, one hostname per branch or version.
-// They call the API preview Worker (WAZOO_ENV "preview", wrangler.preview.toml).
-const PREVIEW_HOST = /^https?:\/\/([^/]*\.)?preview\.console\.wazoo\.dev$/;
+// Console PR previews use a single DNS label for the branch or version.
 const CONSOLE_PREVIEW_ORIGIN =
-  /^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.preview\.console\.wazoo\.dev$/;
-// Environments that trust console preview origins.
-const PREVIEW_ENVS: ReadonlySet<string> = new Set(["preview"]);
-// One or more non-empty DNS labels, then wazoo.dev (rejects "https://.wazoo.dev").
-const WAZOO_SUBDOMAIN = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+wazoo\.dev$/;
+  /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.preview\.console\.wazoo\.dev$/;
 
-/**
- * Parses a bare origin. Returns null unless the string round-trips through
- * `URL.origin`, which rejects userinfo, paths, queries, trailing characters,
- * and non-canonical case or default ports.
- */
-function parseOrigin(origin: string): URL | null {
-  try {
-    const url = new URL(origin);
-    return url.origin === origin ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-// TODO(https://github.com/wazootech/wazoo-api/issues/178): this blanket rule
-// still trusts every https subdomain of wazoo.dev. Replace it with an explicit
-// allowlist (console.wazoo.dev); see the audit in #178.
-function isWazooSubdomain(url: URL): boolean {
-  return (
-    url.protocol === "https:" &&
-    url.port === "" &&
-    WAZOO_SUBDOMAIN.test(url.hostname)
-  );
-}
-
-function isLocalhost(url: URL): boolean {
-  return (
-    url.protocol === "http:" && url.hostname === "localhost" && url.port !== ""
-  );
-}
-
-/**
- * The Access-Control-Allow-Origin value for a request origin, or null to deny.
- * Console preview origins are allowed only where WAZOO_ENV is "preview" (the
- * API preview Worker); they must never reach prod. Every host under
- * preview.console.wazoo.dev is classified as a preview (any scheme, any depth) before the blanket
- * `.wazoo.dev` rule, which would otherwise trust them in every environment.
- * The blanket rule requires https and a bare origin (no userinfo, port, path).
- */
+/** Returns the Access-Control-Allow-Origin value, or null to deny. */
 export function corsOrigin(
   origin: string | undefined,
   wazooEnv: string | undefined,
 ): string | null {
-  if (!origin) return null;
-  if (PREVIEW_HOST.test(origin)) {
-    return PREVIEW_ENVS.has(wazooEnv ?? "") &&
-      CONSOLE_PREVIEW_ORIGIN.test(origin)
-      ? origin
-      : null;
+  if (wazooEnv === "prod") {
+    return origin === "https://console.wazoo.dev" ? origin : null;
   }
-  const url = parseOrigin(origin);
-  if (url && (isWazooSubdomain(url) || isLocalhost(url))) return origin;
+  if (!origin) return null;
+  if (wazooEnv === "preview" && CONSOLE_PREVIEW_ORIGIN.test(origin)) {
+    return origin;
+  }
+  if (wazooEnv !== "preview" && wazooEnv !== "dev") return null;
+
+  // Require a bare, canonical HTTP localhost origin with an explicit port.
+  try {
+    const url = new URL(origin);
+    if (
+      url.origin === origin &&
+      url.protocol === "http:" &&
+      url.hostname === "localhost" &&
+      url.port !== ""
+    ) {
+      return origin;
+    }
+  } catch {
+    return null;
+  }
   return null;
 }
