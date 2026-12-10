@@ -90,7 +90,7 @@ regenerate in the same pull request: CI runs `bun run generated:check`, which
 fails if `src/generated/` no longer matches the spec.
 
 Until 0.7.3 this package was developed in
-[`wazootech/wazoo-client-ts`](https://github.com/wazootech/wazoo-client-ts).
+[`wazootech/wazoo-client-ts`](https://github.com/wazootech-archive/wazoo-client-ts).
 
 ## Releases
 
