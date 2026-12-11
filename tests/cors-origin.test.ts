@@ -5,31 +5,40 @@ const preview = "https://pr-previews.preview.console.wazoo.dev";
 const versionPreview = "https://a1b2c3d4.preview.console.wazoo.dev";
 
 describe("corsOrigin", () => {
-  it("allows wazoo.dev subdomains and localhost in every env", () => {
-    for (const env of ["prod", "preview", undefined]) {
-      expect(corsOrigin("https://console.wazoo.dev", env)).toBe(
-        "https://console.wazoo.dev",
-      );
-      expect(corsOrigin("http://localhost:3000", env)).toBe(
-        "http://localhost:3000",
+  const consoleOrigin = "https://console.wazoo.dev";
+  const localhost = "http://localhost:3000";
+  const envs = [
+    "prod",
+    "preview",
+    "dev",
+    "qa",
+    "test",
+    "Preview",
+    "",
+    undefined,
+  ];
+
+  it("allows the production Console only on the production API", () => {
+    for (const env of envs) {
+      expect(corsOrigin(consoleOrigin, env)).toBe(
+        env === "prod" ? consoleOrigin : null,
       );
     }
   });
 
-  it("requires https for wazoo.dev subdomains", () => {
-    expect(corsOrigin("https://api.wazoo.dev", "prod")).toBe(
+  it("denies unlisted wazoo.dev origins in every environment", () => {
+    for (const origin of [
       "https://api.wazoo.dev",
-    );
-    expect(corsOrigin("http://console.wazoo.dev", "prod")).toBeNull();
-    expect(corsOrigin("http://x.wazoo.dev", "preview")).toBeNull();
-    expect(corsOrigin("ftp://x.wazoo.dev", "preview")).toBeNull();
-  });
-
-  it("still trusts nested wazoo.dev hosts until the allowlist lands", () => {
-    // Tracked in wazootech/wazoo-api#178.
-    expect(corsOrigin("https://a.b.wazoo.dev", "prod")).toBe(
+      "https://console-qa.wazoo.dev",
+      "https://docs.wazoo.dev",
+      "https://blog.wazoo.dev",
       "https://a.b.wazoo.dev",
-    );
+      "http://console.wazoo.dev",
+    ]) {
+      for (const env of envs) {
+        expect(corsOrigin(origin, env)).toBeNull();
+      }
+    }
   });
 
   it("denies lookalike wazoo.dev domains", () => {
@@ -68,33 +77,39 @@ describe("corsOrigin", () => {
     }
   });
 
-  it("allows only http localhost with a port", () => {
-    expect(corsOrigin("http://localhost:8787", "prod")).toBe(
-      "http://localhost:8787",
-    );
+  it("allows HTTP localhost with a port only on preview and local dev", () => {
+    for (const env of envs) {
+      expect(corsOrigin(localhost, env)).toBe(
+        env === "preview" || env === "dev" ? localhost : null,
+      );
+    }
+
     for (const origin of [
       "http://localhost",
+      "http://localhost:80",
+      "http://localhost:99999",
       "https://localhost:3000",
       "http://localhost:3000@evil.com",
       "http://localhost:3000/path",
       "http://evil-localhost:3000",
       "http://localhost.evil.com:3000",
     ]) {
-      expect(corsOrigin(origin, "prod")).toBeNull();
+      for (const env of ["preview", "dev"]) {
+        expect(corsOrigin(origin, env)).toBeNull();
+      }
     }
   });
 
-  it("allows console preview origins on preview only", () => {
-    expect(corsOrigin(preview, "preview")).toBe(preview);
-    expect(corsOrigin(versionPreview, "preview")).toBe(versionPreview);
-  });
-
-  it("denies console preview origins on prod, unknown envs, and when unset", () => {
-    // The blanket .wazoo.dev rule would otherwise let these through. "qa" is
-    // the retired QA environment's label and is now an unknown env.
-    for (const env of ["prod", "qa", "test", "Preview", "", undefined]) {
-      expect(corsOrigin(preview, env)).toBeNull();
-      expect(corsOrigin(versionPreview, env)).toBeNull();
+  it("allows console preview origins only on the preview API", () => {
+    for (const origin of [
+      preview,
+      versionPreview,
+      "https://a.preview.console.wazoo.dev",
+      `https://${"a".repeat(63)}.preview.console.wazoo.dev`,
+    ]) {
+      for (const env of envs) {
+        expect(corsOrigin(origin, env)).toBe(env === "preview" ? origin : null);
+      }
     }
   });
 
@@ -106,6 +121,12 @@ describe("corsOrigin", () => {
       "http://pr-previews.preview.console.wazoo.dev",
       "https://pr-previews.preview.console.wazoo.dev.evil.com",
       "https://a.b.preview.console.wazoo.dev",
+      "https://-name.preview.console.wazoo.dev",
+      "https://NAME.preview.console.wazoo.dev",
+      "https://name.preview.console.wazoo.dev:443",
+      "https://name.preview.console.wazoo.dev/path",
+      "https://name.preview.console.wazoo.dev\n",
+      `https://${"a".repeat(64)}.preview.console.wazoo.dev`,
       "https://preview.console.wazoo.dev",
       "https://wazoo-console-preview.ethan-r-davidson.workers.dev",
     ]) {
