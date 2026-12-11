@@ -130,6 +130,21 @@ export async function worldsApi(input: RequestInfo | URL, init?: RequestInit) {
       headers: { "content-type": "application/json" },
     });
   const url = new URL(req.url);
+  if (url.pathname === "/api-keys" && req.method === "POST") {
+    const { ttlSeconds } = (await req.json()) as { ttlSeconds: number };
+    const createTime = new Date().toISOString();
+    return json(
+      {
+        uid: "key-new",
+        token: "wzw_probe",
+        createTime,
+        expiresAt: new Date(
+          Date.parse(createTime) + ttlSeconds * 1000,
+        ).toISOString(),
+      },
+      201,
+    );
+  }
   if (url.pathname === "/api-keys" && req.method === "GET") {
     const mine = url.searchParams.get("namespace") === VICTIM.uid;
     const keys = [

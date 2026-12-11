@@ -46,6 +46,7 @@ describe("world ownership collapse (wazoo-api#20)", () => {
     const keyReq = requestFromCall(keyCall![0], keyCall![1]);
     const keyBody = (await keyReq.json()) as { namespace: string };
     expect(keyBody.namespace).toBeTruthy();
+    expect(keyBody).toMatchObject({ scopes: ["data:write"], ttlSeconds: 300 });
 
     const worldCall = h.worldsApiMock.mock.calls.find((call) => {
       const req = requestFromCall(call[0], call[1]);

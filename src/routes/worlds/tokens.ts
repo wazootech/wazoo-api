@@ -1,4 +1,4 @@
-import type { OpenAPIHono } from "@hono/zod-openapi";
+import { type OpenAPIHono, z } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../../env";
 import { requireScope, respond } from "../../lib/http";
@@ -8,6 +8,10 @@ import {
   listApiKeys,
 } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
+import {
+  WORLD_TOKEN_MAX_TTL_SECONDS,
+  WORLD_TOKEN_SCOPES,
+} from "../../lib/world-token-policy";
 import {
   createTokenRoute,
   deleteTokenRoute,
@@ -41,18 +45,57 @@ export function registerWorldTokenRoutes(app: OpenAPIHono<AppEnv>) {
     const user = await currentUser(c, query.email, query.email);
     const existing = await worldForUser(c, user.uid, c.req.param("worldId"));
     if (!existing) return notFound(c);
+    if (existing.state !== "active") {
+      throw new HTTPException(409, {
+        message: "Tokens can only be issued for an active World",
+      });
+    }
     const body = c.req.valid("json");
-    const res = await createApiKey({
-      client: worldsAdminClient(c.env),
-      body: {
-        namespace: user.uid,
-        worldId: existing.world_id,
-        name: body.name ?? "",
-      },
-    });
-    if (res.error)
+    const scopes: (typeof WORLD_TOKEN_SCOPES)[number][] = body.scopes ?? [
+      "data:read",
+    ];
+    if (scopes.includes("data:read")) requireScope(c, "worlds.read");
+    const ttlSeconds = body.ttlSeconds ?? WORLD_TOKEN_MAX_TTL_SECONDS;
+    const grant = {
+      namespace: user.uid,
+      worldId: existing.world_id,
+      name: body.name ?? "",
+      scopes,
+      ttlSeconds,
+    };
+    const client = worldsAdminClient(c.env);
+    const res = await createApiKey({ client, body: grant });
+    if (res.error || !res.data) {
       throw new HTTPException(502, { message: worldsApiError(res) });
-    return respond(c, { token: res.data }, 201);
+    }
+    const token = res.data;
+    const expiresAt = z.iso
+      .datetime()
+      .safeParse("expiresAt" in token ? token.expiresAt : undefined);
+    if (
+      !expiresAt.success ||
+      Date.parse(expiresAt.data) - Date.parse(token.createTime) !==
+        ttlSeconds * 1000
+    ) {
+      const revoked = await deleteApiKey({
+        client,
+        path: { keyId: token.uid },
+      });
+      if (revoked.error && revoked.response?.status !== 404) {
+        console.error(
+          "Failed to revoke a World key with an unconfirmed expiry",
+          { keyUid: token.uid },
+        );
+      }
+      throw new HTTPException(502, {
+        message: "Worlds API did not confirm the requested token lifetime",
+      });
+    }
+    return respond(
+      c,
+      { token: { ...token, scopes, expiresAt: expiresAt.data } },
+      201,
+    );
   });
 
   app.openapi(deleteTokenRoute, async (c) => {
