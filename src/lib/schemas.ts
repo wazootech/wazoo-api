@@ -1,4 +1,8 @@
 import { z } from "@hono/zod-openapi";
+import {
+  WORLD_TOKEN_MAX_TTL_SECONDS,
+  WORLD_TOKEN_SCOPES,
+} from "./world-token-policy";
 
 export const resourceId = z
   .string()
@@ -124,6 +128,10 @@ export const PlatformTokenValidateResponseSchema = z.object({
   exp: z.number().int(),
 });
 
+const WorldTokenExpirySchema = z.iso.datetime().openapi({
+  description: "UTC expiry timestamp for the token.",
+});
+
 export const WorldTokenSchema = z
   .object({
     uid: z.string(),
@@ -132,6 +140,7 @@ export const WorldTokenSchema = z
     worldId: z.string().optional(),
     scopes: z.array(z.string()).optional(),
     createTime: z.string().datetime().optional(),
+    expiresAt: WorldTokenExpirySchema.optional(),
   })
   .openapi("WorldToken");
 
@@ -142,6 +151,20 @@ export const WorldTokenListSchema = z.object({
 export const WorldTokenCreateRequestSchema = z
   .object({
     name: z.string().optional(),
+    scopes: z.array(z.enum(WORLD_TOKEN_SCOPES)).nonempty().optional().openapi({
+      description: 'Scopes to grant. Defaults to ["data:read"].',
+    }),
+    ttlSeconds: z
+      .number()
+      .int()
+      .min(1)
+      .max(WORLD_TOKEN_MAX_TTL_SECONDS)
+      .optional()
+      .openapi({
+        default: WORLD_TOKEN_MAX_TTL_SECONDS,
+        description:
+          "Token lifetime in seconds from issuance. Defaults to 30 days.",
+      }),
   })
   .openapi("WorldTokenCreateRequest");
 
@@ -150,6 +173,7 @@ export const WorldTokenCreateRequestSchema = z
 export const WorldTokenCreatedSchema = z
   .object({
     ...WorldTokenSchema.shape,
+    expiresAt: WorldTokenExpirySchema,
     token: z
       .string()
       .describe(

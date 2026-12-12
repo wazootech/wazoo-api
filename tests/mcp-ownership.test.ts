@@ -122,7 +122,13 @@ describe("MCP world scoping (wazoo-api#159)", () => {
     await Promise.all(pending);
     expect(result.hits).toEqual([]);
     expect(mints).toEqual([
-      { namespace: userUid, worldId, name: "mcp", scopes: ["data:read"] },
+      {
+        namespace: userUid,
+        worldId,
+        name: "mcp",
+        scopes: ["data:read"],
+        ttlSeconds: 300,
+      },
     ]);
     expect(dataPlane).toEqual([
       { path: `/worlds/${worldId}/search`, auth: "Bearer wzw_scoped-key" },

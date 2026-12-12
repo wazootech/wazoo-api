@@ -368,6 +368,11 @@
           "createTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC expiry timestamp for the token."
           }
         },
         "required": [
@@ -400,6 +405,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC expiry timestamp for the token."
+          },
           "token": {
             "type": "string",
             "description": "One-time wzw_ secret returned only when the token is created; it cannot be retrieved again."
@@ -408,6 +418,7 @@
         "required": [
           "uid",
           "name",
+          "expiresAt",
           "token"
         ]
       },
@@ -416,6 +427,25 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "data:read",
+                "data:write"
+              ]
+            },
+            "minItems": 1,
+            "description": "Scopes to grant. Defaults to [\"data:read\"]."
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2592000,
+            "default": 2592000,
+            "description": "Token lifetime in seconds from issuance. Defaults to 30 days."
           }
         }
       },
@@ -2782,6 +2812,26 @@
                   "required": [
                     "token"
                   ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "World is not active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Worlds API failed to issue a token with the requested lifetime",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

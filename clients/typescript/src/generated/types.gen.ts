@@ -122,6 +122,10 @@ export type WorldToken = {
     worldId?: string;
     scopes?: Array<string>;
     createTime?: string;
+    /**
+     * UTC expiry timestamp for the token.
+     */
+    expiresAt?: string;
 };
 
 export type WorldTokenCreated = {
@@ -132,6 +136,10 @@ export type WorldTokenCreated = {
     scopes?: Array<string>;
     createTime?: string;
     /**
+     * UTC expiry timestamp for the token.
+     */
+    expiresAt: string;
+    /**
      * One-time wzw_ secret returned only when the token is created; it cannot be retrieved again.
      */
     token: string;
@@ -139,6 +147,14 @@ export type WorldTokenCreated = {
 
 export type WorldTokenCreateRequest = {
     name?: string;
+    /**
+     * Scopes to grant. Defaults to ["data:read"].
+     */
+    scopes?: Array<'data:read' | 'data:write'>;
+    /**
+     * Token lifetime in seconds from issuance. Defaults to 30 days.
+     */
+    ttlSeconds?: number;
 };
 
 export type PlatformToken = {
@@ -1086,6 +1102,19 @@ export type CreateWorldTokenData = {
     };
     url: '/v1/worlds/{worldId}/auth/tokens';
 };
+
+export type CreateWorldTokenErrors = {
+    /**
+     * World is not active
+     */
+    409: ErrorResponse;
+    /**
+     * Worlds API failed to issue a token with the requested lifetime
+     */
+    502: ErrorResponse;
+};
+
+export type CreateWorldTokenError = CreateWorldTokenErrors[keyof CreateWorldTokenErrors];
 
 export type CreateWorldTokenResponses = {
     /**

@@ -15,6 +15,7 @@ import {
 import { worldId as worldIdSchema } from "../../lib/schemas";
 import { insertWorldRow } from "./insert";
 import { rollbackProvisioning } from "./rollback";
+import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "../../lib/world-token-policy";
 import { createRouteDef } from "./create-route";
 import { currentUser, worldResource, type WorldRow } from "./shared";
 
@@ -38,13 +39,13 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
 
     // Mint a namespace-scoped worlds-api key so tenancy is derived from auth
     // (the key's namespace), never from a request body field.
-    const keyRes = await createApiKey({
-      client,
-      body: {
-        namespace: user.uid,
-        name: "wazoo-api world provisioning",
-      },
-    });
+    const provisioningGrant = {
+      namespace: user.uid,
+      name: "wazoo-api world provisioning",
+      scopes: ["data:write" as const],
+      ttlSeconds: INTERNAL_WORLD_KEY_TTL_SECONDS,
+    };
+    const keyRes = await createApiKey({ client, body: provisioningGrant });
     if (keyRes.error) {
       return respond(
         c,

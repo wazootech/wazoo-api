@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
+  ErrorResponseSchema,
   WorldTokenListSchema,
   WorldTokenCreateRequestSchema,
   WorldTokenSingleResponseSchema,
@@ -47,6 +48,15 @@ export const createTokenRoute = createRoute({
       content: {
         "application/json": { schema: WorldTokenSingleResponseSchema },
       },
+    },
+    409: {
+      description: "World is not active",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    502: {
+      description:
+        "Worlds API failed to issue a token with the requested lifetime",
+      content: { "application/json": { schema: ErrorResponseSchema } },
     },
   },
 });
