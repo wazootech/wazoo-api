@@ -25,11 +25,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
     const user = await currentUser(c, body.ownerEmail, body.email);
     const quota = await quotaStatus(c, user.uid);
     if (!isAdmin(c) && quota.state === "THROTTLED") {
-      return quotaError(
-        c,
-        "User has reached the alpha World limit",
-        quota,
-      );
+      return quotaError(c, "User has reached the alpha World limit", quota);
     }
 
     const database = db(c.env);
