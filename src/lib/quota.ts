@@ -111,7 +111,7 @@ export async function worldUsageQuota(
 
 /**
  * Plan-cap quota summary for billing: the user's active world count against
- * the private-beta cap plus per-world metric limits.
+ * the alpha cap plus per-world metric limits.
  */
 export async function worldBillingQuota(
   c: Context<AppEnv>,

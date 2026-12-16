@@ -75,7 +75,7 @@ Optional Stripe variables:
 Both require `WAZOO_PLATFORM_ADMIN_TOKEN` to be set. They check `/ready` before
 any world writes; `health:beta` checks readiness on both API services. `/health`
 remains a liveness check and does not certify the schema. The scripts then
-exercise the full private-beta flow: user provisioning, world CRUD, token
+exercise the full alpha flow: user provisioning, world CRUD, token
 lifecycle, chunk and quad import, search, SPARQL, usage/billing/limits, and soft
 delete. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions.
 

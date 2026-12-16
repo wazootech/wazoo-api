@@ -25,11 +25,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
     const user = await currentUser(c, body.ownerEmail, body.email);
     const quota = await quotaStatus(c, user.uid);
     if (!isAdmin(c) && quota.state === "THROTTLED") {
-      return quotaError(
-        c,
-        "User has reached the private beta World limit",
-        quota,
-      );
+      return quotaError(c, "User has reached the alpha World limit", quota);
     }
 
     const database = db(c.env);
@@ -133,7 +129,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       await rollbackProvisioning(c.env, canonicalWorldId, mintedKey.uid);
       return quotaError(
         c,
-        "User has reached the private beta World limit",
+        "User has reached the alpha World limit",
         await quotaStatus(c, user.uid),
       );
     }
