@@ -52,9 +52,7 @@ describe("World token issuance", () => {
     );
   }
 
-  function captureIssuance(
-    expiry: "matched" | "missing" | "mismatch" = "matched",
-  ) {
+  function captureIssuance(expiry: number | "missing" | "invalid" = 0) {
     const grants: Record<string, unknown>[] = [];
     const revoked: string[] = [];
     h.worldsApiMock.mockImplementation(
@@ -66,7 +64,7 @@ describe("World token issuance", () => {
           grants.push(grant);
           const seconds =
             (typeof grant.ttlSeconds === "number" ? grant.ttlSeconds : 0) +
-            (expiry === "mismatch" ? 1 : 0);
+            (typeof expiry === "number" ? expiry : 0);
           const expiresAt =
             expiry === "missing"
               ? undefined
@@ -75,7 +73,7 @@ describe("World token issuance", () => {
             {
               uid: "fixture-key",
               token: "wzw_test-key",
-              createTime: ISSUED,
+              createTime: expiry === "invalid" ? "invalid" : ISSUED,
               expiresAt,
             },
             { status: 201 },
@@ -91,7 +89,7 @@ describe("World token issuance", () => {
     return { grants, revoked };
   }
 
-  it("forwards the read-only default and 30-day lifetime", async () => {
+  it("forwards the read/write default for name-only requests and 30-day lifetime", async () => {
     const worldId = await provisionWorld();
     const { grants } = captureIssuance();
     const response = await createToken(worldId, { name: "Reporting" });
@@ -101,19 +99,22 @@ describe("World token issuance", () => {
         namespace: expect.any(String),
         worldId,
         name: "Reporting",
-        scopes: ["data:read"],
+        scopes: ["data:read", "data:write"],
         ttlSeconds: 2_592_000,
       },
     ]);
     expect(await response.json()).toMatchObject({
-      token: { expiresAt: "2027-01-10T12:00:00.000Z", scopes: ["data:read"] },
+      token: {
+        expiresAt: "2027-01-10T12:00:00.000Z",
+        scopes: ["data:read", "data:write"],
+      },
     });
   });
 
   it("forwards an explicit grant and lifetime", async () => {
     const worldId = await provisionWorld();
     const { grants } = captureIssuance();
-    const requested = { scopes: ["data:read", "data:write"], ttlSeconds: 60 };
+    const requested = { scopes: ["data:read"], ttlSeconds: 60 };
     const response = await createToken(worldId, requested);
     expect(response.status).toBe(201);
     expect(grants).toEqual([expect.objectContaining(requested)]);
@@ -178,8 +179,16 @@ describe("World token issuance", () => {
     expect(grants).toEqual([]);
   });
 
-  it.each(["missing", "mismatch"] as const)(
-    "revokes a minted key when the issuer returns %s expiry",
+  it.each([-1, 1])("accepts %i second of issuer clock skew", async (offset) => {
+    const worldId = await provisionWorld();
+    const { revoked } = captureIssuance(offset);
+    const response = await createToken(worldId, { ttlSeconds: 60 });
+    expect(response.status).toBe(201);
+    expect(revoked).toEqual([]);
+  });
+
+  it.each(["missing", "invalid", -2, 2] as const)(
+    "revokes a minted key when expiry cannot be confirmed (%s)",
     async (expiry) => {
       const worldId = await provisionWorld();
       const { revoked } = captureIssuance(expiry);

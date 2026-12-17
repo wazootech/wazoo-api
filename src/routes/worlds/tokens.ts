@@ -53,6 +53,7 @@ export function registerWorldTokenRoutes(app: OpenAPIHono<AppEnv>) {
     const body = c.req.valid("json");
     const scopes: (typeof WORLD_TOKEN_SCOPES)[number][] = body.scopes ?? [
       "data:read",
+      "data:write",
     ];
     if (scopes.includes("data:read")) requireScope(c, "worlds.read");
     const ttlSeconds = body.ttlSeconds ?? WORLD_TOKEN_MAX_TTL_SECONDS;
@@ -72,11 +73,12 @@ export function registerWorldTokenRoutes(app: OpenAPIHono<AppEnv>) {
     const expiresAt = z.iso
       .datetime()
       .safeParse("expiresAt" in token ? token.expiresAt : undefined);
-    if (
-      !expiresAt.success ||
-      Date.parse(expiresAt.data) - Date.parse(token.createTime) !==
-        ttlSeconds * 1000
-    ) {
+    // The issuer may read the clock separately for creation and expiry.
+    const expectedExpiry = Date.parse(token.createTime) + ttlSeconds * 1000;
+    const confirmed =
+      expiresAt.success &&
+      Math.abs(Date.parse(expiresAt.data) - expectedExpiry) <= 1000;
+    if (!confirmed) {
       const revoked = await deleteApiKey({
         client,
         path: { keyId: token.uid },

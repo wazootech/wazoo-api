@@ -148,7 +148,7 @@ export type WorldTokenCreated = {
 export type WorldTokenCreateRequest = {
     name?: string;
     /**
-     * Scopes to grant. Defaults to ["data:read"].
+     * Scopes to grant. Defaults to ["data:read", "data:write"].
      */
     scopes?: Array<'data:read' | 'data:write'>;
     /**

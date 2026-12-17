@@ -152,7 +152,7 @@ export const WorldTokenCreateRequestSchema = z
   .object({
     name: z.string().optional(),
     scopes: z.array(z.enum(WORLD_TOKEN_SCOPES)).nonempty().optional().openapi({
-      description: 'Scopes to grant. Defaults to ["data:read"].',
+      description: 'Scopes to grant. Defaults to ["data:read", "data:write"].',
     }),
     ttlSeconds: z
       .number()

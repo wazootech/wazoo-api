@@ -438,7 +438,7 @@
               ]
             },
             "minItems": 1,
-            "description": "Scopes to grant. Defaults to [\"data:read\"]."
+            "description": "Scopes to grant. Defaults to [\"data:read\", \"data:write\"]."
           },
           "ttlSeconds": {
             "type": "integer",

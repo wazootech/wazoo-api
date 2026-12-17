@@ -23,10 +23,10 @@ Control-plane API for Wazoo. This repo owns the `api.wazoo.dev` Cloudflare Worke
 
 ## Hosted World tokens
 
-By default, `POST /v1/worlds/{worldId}/auth/tokens` issues a read-only token
-with a 30-day lifetime. Pass `scopes` to request `data:read` or `data:write`
-and `ttlSeconds` to request a lifetime from 1 to 2,592,000 seconds. The
-response includes the expiry confirmed by Worlds API.
+By default, `POST /v1/worlds/{worldId}/auth/tokens` issues a token with
+`data:read` and `data:write` for 30 days. To limit access, pass a single scope
+in `scopes`, for example `["data:read"]`. Set `ttlSeconds` to a value from 1 to
+2,592,000 seconds. The response includes the expiry confirmed by Worlds API.
 
 ## World identity
 
