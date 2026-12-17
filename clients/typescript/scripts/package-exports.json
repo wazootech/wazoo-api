@@ -83,6 +83,8 @@
     "CreateWorldResponse",
     "CreateWorldResponses",
     "CreateWorldTokenData",
+    "CreateWorldTokenError",
+    "CreateWorldTokenErrors",
     "CreateWorldTokenResponse",
     "CreateWorldTokenResponses",
     "DeleteEmbeddingProviderCredentialData",

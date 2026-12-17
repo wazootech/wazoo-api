@@ -2,6 +2,7 @@ import type { AppEnv } from "../env";
 import { db, first } from "./db";
 import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
+import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
 
 /**
@@ -47,14 +48,16 @@ async function scopedWorldCredential(
   deps: McpDeps,
   worldId: string,
 ): Promise<{ token: string; uid?: string }> {
+  const grant = {
+    namespace: deps.userUid,
+    worldId,
+    name: "mcp",
+    scopes: ["data:read" as const],
+    ttlSeconds: INTERNAL_WORLD_KEY_TTL_SECONDS,
+  };
   const res = await createApiKey({
     client: worldsAdminClient(deps.env),
-    body: {
-      namespace: deps.userUid,
-      worldId,
-      name: "mcp",
-      scopes: ["data:read"],
-    },
+    body: grant,
   });
   if (res.error || !res.data?.token) {
     throw worldsApiToolError(res, "Failed to mint a world-scoped credential");

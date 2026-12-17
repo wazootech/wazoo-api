@@ -21,6 +21,13 @@ Control-plane API for Wazoo. This repo owns the `api.wazoo.dev` Cloudflare Worke
 - Limits: `/v1/worlds/:worldId/limits`
 - Billing stubs: `/v1/worlds/:worldId/billing`, `/v1/worlds/:worldId/billing/openPortal`, `/v1/stripe/webhook`
 
+## Hosted World tokens
+
+By default, `POST /v1/worlds/{worldId}/auth/tokens` issues a token with
+`data:read` and `data:write` for 30 days. To limit access, pass a single scope
+in `scopes`, for example `["data:read"]`. Set `ttlSeconds` to a value from 1 to
+2,592,000 seconds. The response includes the expiry confirmed by Worlds API.
+
 ## World identity
 
 `worlds-api` mints canonical world IDs in `w_<ULID>` form and returns each as
