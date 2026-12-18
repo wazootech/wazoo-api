@@ -63,7 +63,6 @@ const EXCLUDED: Record<string, string> = {
   "POST /v1/stripe/webhook": "Stripe-signed; tests/checkout-webhook.test.ts",
   "POST /v1/auth/login": "unauthenticated OTP start, no tenant addressed",
   "POST /v1/auth/verify": "unauthenticated OTP check, no tenant addressed",
-  "POST /v1/auth/workos-session": "redirects to POST /v1/auth/workos",
 };
 
 /** Admin-only routes: also excluded, and no user token may use them. */
