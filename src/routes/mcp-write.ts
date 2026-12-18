@@ -4,99 +4,87 @@ import * as z from "zod/v4";
 import type { AppEnv } from "../env";
 import { requireScope } from "../lib/http";
 import { toolError, toolResult } from "../lib/mcp-result";
-import { runQuadWrite, type McpDeps } from "../lib/mcp-worlds";
-import { worldId } from "../lib/schemas";
-import { provisionWorld } from "./worlds/create";
+import type { McpDeps } from "../lib/mcp-worlds";
+import {
+  createInput,
+  deleteInput,
+  updateInput,
+  dropInput,
+  type Change,
+} from "../lib/mcp-change";
+import { prepare, confirm } from "./mcp-apply";
 
-const annotations = {
-  readOnlyHint: false,
-  destructiveHint: true,
-  idempotentHint: false,
-};
-const iri = z
-  .string()
-  .max(2048)
-  .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s<>"{}|^`\\\p{Cc}]+$/u);
-const term = z.union([z.string().max(8192), z.strictObject({ iri })]);
-const quad = z.strictObject({
-  worldId,
-  subject: iri,
-  predicate: iri,
-  object: term,
-  graph: iri.optional(),
-});
-
-function statement(args: z.output<typeof quad>) {
-  const object =
-    typeof args.object === "string"
-      ? JSON.stringify(args.object)
-      : `<${args.object.iri}>`;
-  const triple = `<${args.subject}> <${args.predicate}> ${object} .`;
-  return args.graph ? `GRAPH <${args.graph}> { ${triple} }` : triple;
-}
-
-const update = quad.extend({ previousObject: term.optional() });
-
-/** A single conditional update preserves other values and skips stale matches. */
-function mutation(verb: "INSERT" | "DELETE", args: z.output<typeof update>) {
-  const fact = statement(args);
-  if (verb === "INSERT" && args.previousObject !== undefined) {
-    const previous = statement({ ...args, object: args.previousObject });
-    return `DELETE { ${previous} } INSERT { ${fact} } WHERE { ${previous} }`;
-  }
-  return `${verb} DATA { ${fact} }`;
-}
-
-/** registerWriteTools adds scoped provisioning and exact RDF mutations. */
+/** registerWriteTools registers four previews and a single token-only confirmation. */
 export function registerWriteTools(
   server: McpServer,
   c: Context<AppEnv>,
-  deps: McpDeps,
+  context: McpDeps,
 ) {
+  const deps = { ...context, clientUid: c.get("auth").tokenId };
+  async function run(action: () => Promise<unknown>) {
+    try {
+      requireScope(c, "worlds.write");
+      return toolResult(await action());
+    } catch (error) {
+      return toolError(error);
+    }
+  }
+  const preview = (change: Change) => run(() => prepare(c, deps, change));
+  const annotations = {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+  };
+  const suffix =
+    " Review the preview before calling wazoo_confirm. Tokens expire in five minutes.";
   server.registerTool(
     "wazoo_create_world",
     {
-      description:
-        "Create a world in your account. The name becomes its display name.",
-      inputSchema: z.strictObject({ name: z.string().trim().min(1).max(256) }),
+      description: "Preview a new world with optional SHACL triples." + suffix,
+      inputSchema: createInput,
       annotations,
     },
-    async ({ name }) => {
-      try {
-        const res: Response = await provisionWorld(c, {
-          displayName: name,
-          region: "auto",
-        });
-        const result: unknown = await res.json();
-        return res.ok
-          ? toolResult(result)
-          : { ...toolResult(result), isError: true };
-      } catch (error) {
-        return toolError(error);
-      }
-    },
+    (args) => preview({ ...args, kind: "create" }),
   );
-  for (const [name, verb] of [
-    ["wazoo_update_quad", "INSERT"],
-    ["wazoo_delete_quad", "DELETE"],
-  ] as const) {
-    server.registerTool(
-      name,
-      {
-        description: `${verb === "INSERT" ? "Add one fact, or set previousObject to replace" : "Remove"} one exact fact. Use absolute IRIs for subject, predicate and optional graph. Pass a string literal or {iri: "..."} as object. Other values stay unchanged.`,
-        inputSchema: verb === "INSERT" ? update : quad,
-        annotations,
-      },
-      async (args) => {
-        try {
-          requireScope(c, "worlds.write");
-          return toolResult(
-            await runQuadWrite(deps, args.worldId, mutation(verb, args)),
-          );
-        } catch (error) {
-          return toolError(error);
-        }
-      },
-    );
-  }
+  server.registerTool(
+    "wazoo_update_quad",
+    {
+      description:
+        "Preview adding a fact. Set previousObject to replace an exact value. Use absolute IRIs and a string or {iri} object." +
+        suffix,
+      inputSchema: updateInput,
+      annotations,
+    },
+    (args) => preview({ ...args, kind: "update" }),
+  );
+  server.registerTool(
+    "wazoo_delete_quad",
+    {
+      description: "Preview removing one exact fact." + suffix,
+      inputSchema: deleteInput,
+      annotations,
+    },
+    (args) => preview({ ...args, kind: "delete" }),
+  );
+  server.registerTool(
+    "wazoo_delete_world",
+    {
+      description:
+        "Preview soft deletion of a world. You have 30 days to restore it." +
+        suffix,
+      inputSchema: dropInput,
+      annotations,
+    },
+    (args) => preview({ ...args, kind: "drop" }),
+  );
+  server.registerTool(
+    "wazoo_confirm",
+    {
+      description:
+        "Apply a preview once. If the response is lost, read the world before retrying.",
+      inputSchema: z.strictObject({ token: z.string().length(72) }),
+      annotations,
+    },
+    ({ token }) => run(() => confirm(c, deps, token)),
+  );
 }

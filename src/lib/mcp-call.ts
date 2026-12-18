@@ -1,0 +1,73 @@
+import { confirmActiveGrant } from "./world-key-revocation";
+import type { McpDeps } from "./mcp-worlds";
+import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
+import { worldsApiToolError } from "./mcp-result";
+import { worldsAdminClient } from "./worlds-client";
+import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
+type Scope = "data:read" | "data:write";
+
+async function scopedWorldCredential(
+  deps: McpDeps,
+  worldId: string,
+  scope: Scope,
+): Promise<{ token: string; uid?: string }> {
+  const grant = {
+    namespace: deps.userUid,
+    worldId,
+    name: "mcp",
+    scopes: scope === "data:write" ? ["data:read" as const, scope] : [scope],
+    ttlSeconds: INTERNAL_WORLD_KEY_TTL_SECONDS,
+  };
+  const res = await createApiKey({
+    client: worldsAdminClient(deps.env),
+    body: grant,
+  });
+  if (res.error || !res.data?.token) {
+    throw worldsApiToolError(res, "Failed to mint a world-scoped credential");
+  }
+  await confirmActiveGrant(deps.env, deps.userUid, worldId, res.data.uid);
+  return { token: res.data.token, uid: res.data.uid };
+}
+
+function revoke(deps: McpDeps, keyUid: string) {
+  return deleteApiKey({
+    client: worldsAdminClient(deps.env),
+    path: { keyId: keyUid },
+  }).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+/** callWorld runs one data-plane call, then revokes its key whether or not it worked. */
+export async function callWorld(
+  deps: McpDeps,
+  worldId: string,
+  route: "search" | "sparql" | "mcp" | "import",
+  body: unknown,
+  scope: Scope = "data:read",
+): Promise<unknown> {
+  const key = await scopedWorldCredential(deps, worldId, scope);
+  try {
+    const res = await fetch(
+      `${deps.env.WORLDS_API_URL.replace(/\/+$/, "")}/worlds/${worldId}/${route}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${key.token}`,
+        },
+        body: JSON.stringify(body),
+      },
+    );
+    if (!res.ok) {
+      throw worldsApiToolError(
+        { error: await res.json().catch(() => null), response: res },
+        scope === "data:write" ? "Write failed" : "Query failed",
+      );
+    }
+    return await res.json();
+  } finally {
+    if (key.uid) deps.waitUntil(revoke(deps, key.uid));
+  }
+}

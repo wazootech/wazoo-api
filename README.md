@@ -23,18 +23,33 @@ Control-plane API for Wazoo. This repo owns the `api.wazoo.dev` Cloudflare Worke
 
 ## MCP tools
 
-Use a user token with `worlds.read` at `/mcp`. Add `worlds.write` to enable
-these tools. Writes take effect immediately.
+Use a user token with `worlds.read` at `/mcp`. Add `worlds.write` for writes.
 
-- `wazoo_create_world` creates a world with `name` as its display name.
+1. Call a tool below to preview the change.
+1. Check the target, added facts, and removed facts. Fix any SHACL violations.
+1. Call `wazoo_confirm` with only the returned `token`.
+
+Each token works once for five minutes. Use the same platform credential.
+If the world changed, prepare again. If you lose a response, read the world
+before trying again. A failed confirmation also consumes the token.
+
+- `wazoo_create_world` takes a `name` and optional `description` and `schema`.
+  The description appears in `wazoo_list_worlds`. Supply up to 100 SHACL
+  triples in `schema`. Use integer objects for counts.
 - `wazoo_update_quad` adds a fact. Set `previousObject` to replace an exact
   value. If the old fact is missing, nothing changes.
 - `wazoo_delete_quad` removes one exact fact.
+- `wazoo_delete_world` takes a `worldId`. You have 30 days to restore the world.
 
-For both quad tools, pass `worldId`, `subject`, `predicate`, and `object`.
-Use absolute IRIs for the subject, predicate, and optional `graph`.
-Pass a string for a literal or `{"iri":"urn:ethan"}` for a reference.
-The same rules apply to `previousObject`.
+Each triple takes a `subject`, `predicate`, and `object`. Use absolute IRIs
+for subjects and predicates. Use a string for a literal or
+`{"iri":"urn:ethan"}` for a reference. Quad tools also take a `worldId`
+and an optional graph IRI in `graph`.
+
+The Worlds API checks previews against stored shapes. Quad previews require
+disabled inference. Each targeted read must fit one export page. MCP records the operation and platform
+credential ID in `mcp_changes`. New MCP worlds enable fact provenance.
+Existing worlds keep their provenance setting.
 
 ## Hosted World tokens
 

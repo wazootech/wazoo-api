@@ -1,3 +1,4 @@
+import { claimPreview } from "../src/lib/mcp-tokens";
 import { describe, expect, it } from "vitest";
 import {
   api,
@@ -40,6 +41,8 @@ describe("MCP writes", () => {
       "wazoo_create_world",
       "wazoo_update_quad",
       "wazoo_delete_quad",
+      "wazoo_delete_world",
+      "wazoo_confirm",
     ];
     const list = await rpc("tools/list");
     for (const name of writes)
@@ -68,89 +71,176 @@ describe("MCP writes", () => {
       ).run();
     }
   });
-  it("provisions a world and writes exact facts with temporary write-only keys", async () => {
-    const created = await call("wazoo_create_world", { name: "Research" });
-    expect(created.result.content[0].text).toContain("Research");
-    const worldId = state.lastCreatedWorldId;
-    const queries: string[] = [];
-    const grants: unknown[] = [];
-    const revoked: string[] = [];
+  const confirm = (token: string) => call("wazoo_confirm", { token });
+  async function prepare(name: string, args: unknown) {
+    const result = await call(name, args);
+    expect(result.result.isError, result.result.content[0].text).toBeFalsy();
+    return JSON.parse(result.result.content[0].text);
+  }
+  async function create() {
+    const { token } = await prepare("wazoo_create_world", { name: "Research" });
+    expect((await confirm(token)).result.isError).toBeFalsy();
+    return state.lastCreatedWorldId;
+  }
+  it("previews a schema and description, imports only on confirmation, and rejects a replay", async () => {
+    const normal = h.worldsApiMock.getMockImplementation() as typeof fetch;
+    let data = "";
     h.worldsApiMock.mockImplementation(async (input, init) => {
       const req = requestFromCall(input, init);
-      const path = new URL(req.url).pathname;
-      if (req.method === "DELETE") {
-        revoked.push(path);
-        return new Response(null, { status: 204 });
+      if (req.url.endsWith("/import")) {
+        const body = (await req.json()) as { source: string; data: string };
+        expect(body.source).toBe("mcp");
+        data = body.data;
+        return Response.json({ ok: true });
       }
-      if (path === "/api-keys") {
-        grants.push(await req.json());
-        return Response.json(
-          { uid: "mcp-key", token: "test" },
-          { status: 201 },
-        );
+      return normal(input, init);
+    });
+    const p = await prepare("wazoo_create_world", {
+      name: "Research",
+      description: "Notes",
+      schema: [
+        {
+          subject: "urn:person",
+          predicate: "http://www.w3.org/ns/shacl#targetClass",
+          object: { iri: "urn:Person" },
+        },
+      ],
+    });
+    expect(p.added[0]).toContain("https://wazoo.dev/ns/worlds#shapes");
+    expect(h.worldsApiMock).not.toHaveBeenCalled();
+    const bad = await call("wazoo_confirm", {
+      token: p.token,
+      name: "Changed",
+    });
+    expect(bad.error ?? bad.result.isError).toBeTruthy();
+    expect((await confirm(p.token)).result.isError).toBeFalsy();
+    expect(data).toBe(p.added[0]);
+    expect(
+      (await call("wazoo_list_worlds", {})).result.content[0].text,
+    ).toContain("Notes");
+    expect((await confirm(p.token)).result.content[0].text).toMatch(
+      /already used/i,
+    );
+  });
+  it("rejects expired and foreign previews before dispatch", async () => {
+    const { token } = await prepare("wazoo_create_world", { name: "Research" });
+    const row = await h.env.DB.prepare(
+      "SELECT client_uid FROM mcp_changes WHERE used_at IS NULL LIMIT 1",
+    ).first<{ client_uid: string }>();
+    await expect(
+      claimPreview(
+        {
+          env: h.env,
+          userUid: "foreign",
+          clientUid: row!.client_uid,
+          waitUntil: () => {},
+        },
+        token,
+      ),
+    ).rejects.toThrow(/invalid/i);
+    await h.env.DB.prepare(
+      "UPDATE mcp_changes SET expires_at=0 WHERE used_at IS NULL",
+    ).run();
+    expect((await confirm(token)).result.content[0].text).toMatch(/expired/i);
+    expect(h.worldsApiMock).not.toHaveBeenCalled();
+  });
+  it("claims a preview once across concurrent confirmations", async () => {
+    const { token } = await prepare("wazoo_create_world", {
+      name: "Concurrency",
+    });
+    const results = await Promise.all([confirm(token), confirm(token)]);
+    expect(results.filter((r) => r.result.isError)).toHaveLength(1);
+    expect(
+      results.find((r) => r.result.isError).result.content[0].text,
+    ).toMatch(/already used/);
+  });
+  it("uses read keys for previews, blocks violations, and rejects stale changes", async () => {
+    const worldId = await create();
+    const grants: string[][] = [];
+    const requests: unknown[] = [];
+    let violations: unknown[] = [];
+    let stale = false;
+    h.worldsApiMock.mockImplementation(async (input, init) => {
+      const req = requestFromCall(input, init);
+      if (req.method === "DELETE") return new Response(null, { status: 204 });
+      if (req.url.endsWith("/api-keys")) {
+        const grant = (await req.json()) as {
+          scopes: string[];
+          worldId: string;
+        };
+        expect(grant.worldId).toBe(worldId);
+        grants.push(grant.scopes);
+        return Response.json({ uid: "temp", token: "test" }, { status: 201 });
       }
-      expect(path).toBe(`/worlds/${worldId}/sparql`);
-      expect(req.headers.get("authorization")).toBe("Bearer test");
-      queries.push(((await req.json()) as { query: string }).query);
-      if (queries.length === 4)
+      expect(req.url).toContain(`/worlds/${worldId}/mcp`);
+      const body = (await req.json()) as { revision?: string };
+      requests.push(body);
+      if (!body.revision)
+        return Response.json({
+          revision: "v1",
+          added: [],
+          removed: [],
+          violations,
+        });
+      if (stale)
         return Response.json(
           {
             error: {
-              code: "SHACL_VIOLATION",
-              message: "Required property missing",
+              code: "CONCURRENT_WRITES",
+              message: "Prepare a new preview.",
             },
           },
-          { status: 422 },
+          { status: 409 },
         );
-      return Response.json({ updated: true });
-    });
-    expect(
-      (await call("wazoo_update_quad", { worldId, ...quad })).result.isError,
-    ).toBeFalsy();
-    expect(
-      (
-        await call("wazoo_delete_quad", {
-          worldId,
-          ...quad,
-          object: { iri: "urn:gregory" },
-          graph: "urn:work",
-        })
-      ).result.isError,
-    ).toBeFalsy();
-    const replacement = await call("wazoo_update_quad", {
-      worldId,
-      ...quad,
-      previousObject: "Ethan",
-      object: "Gregory",
-    });
-    expect(replacement.result.isError).toBeFalsy();
-    expect(queries).toEqual([
-      `INSERT DATA { <urn:ethan> <urn:name> ${JSON.stringify(quad.object)} . }`,
-      "DELETE DATA { GRAPH <urn:work> { <urn:ethan> <urn:name> <urn:gregory> . } }",
-      'DELETE { <urn:ethan> <urn:name> "Ethan" . } INSERT { <urn:ethan> <urn:name> "Gregory" . } WHERE { <urn:ethan> <urn:name> "Ethan" . }',
-    ]);
-    expect(grants).toHaveLength(3);
-    for (const grant of grants)
-      expect(grant).toMatchObject({
-        scopes: ["data:write"],
-        worldId,
-        namespace: expect.any(String),
-        ttlSeconds: 300,
+      return Response.json({
+        deletedAt: "2026-12-18T00:00:00Z",
+        expireAt: "2027-01-17T00:00:00Z",
       });
-    const violation = await call("wazoo_delete_quad", { worldId, ...quad });
-    expect(violation.result.isError).toBe(true);
-    expect(violation.result.content[0].text).toContain("SHACL_VIOLATION");
-    expect(revoked).toEqual(Array(4).fill("/api-keys/mcp-key"));
+    });
+    const args = { worldId, ...quad };
+    violations = [{ message: "missing name" }];
+    const blocked = await prepare("wazoo_delete_quad", args);
+    expect(blocked.violations).toEqual(violations);
+    expect(blocked.token).toBeUndefined();
+    violations = [];
+    const p = await prepare("wazoo_update_quad", args);
+    stale = true;
+    expect((await confirm(p.token)).result.content[0].text).toMatch(
+      /new preview/,
+    );
+    expect(requests[2]).toEqual({
+      revision: "v1",
+      change: { kind: "update", ...quad },
+    });
+    expect(grants).toEqual([
+      ["data:read"],
+      ["data:read"],
+      ["data:read", "data:write"],
+    ]);
+    stale = false;
+    const drop = await prepare("wazoo_delete_world", { worldId });
+    expect((await confirm(drop.token)).result.isError).toBeFalsy();
+    expect(
+      await h.env.DB.prepare("SELECT state FROM worlds WHERE world_id=?")
+        .bind(worldId)
+        .first(),
+    ).toMatchObject({ state: "deleted" });
+    expect(
+      await h.env.DB.prepare(
+        "SELECT source FROM mcp_changes WHERE world_id=? AND applied_at IS NOT NULL",
+      )
+        .bind(worldId)
+        .first(),
+    ).toMatchObject({ source: "mcp" });
   });
-  it("rejects invalid terms and unowned worlds before minting a key", async () => {
-    const worldId = "w_00000000000000000000000000";
+  it("rejects invalid terms and unowned worlds before key issuance", async () => {
     for (const subject of [
       "urn:ethan",
       "urn:x> . } DROP ALL #",
       "urn:x\\u003e",
     ]) {
       const res = await call("wazoo_update_quad", {
-        worldId,
+        worldId: "w_00000000000000000000000000",
         ...quad,
         subject,
       });

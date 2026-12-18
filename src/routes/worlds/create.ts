@@ -6,7 +6,7 @@ import { recordAdminAudit } from "../../lib/audit";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { privateBetaQuota, quotaError, quotaStatus } from "../../lib/quota";
-import { syncPlanBudget, userPlan } from "../../lib/plans";
+import { applyBudget } from "./apply-budget";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import {
   worldsAdminClient,
@@ -31,6 +31,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
 export async function provisionWorld(
   c: Context<AppEnv>,
   body: z.output<typeof CreateWorldBodySchema>,
+  initialize?: (worldId: string) => Promise<void>,
 ) {
   requireScope(c, "worlds.write");
   const user = await currentUser(c, body.ownerEmail, body.email);
@@ -66,20 +67,7 @@ export async function provisionWorld(
   }
   const mintedKey = keyRes.data;
 
-  // Apply the user's plan budget in the data plane (idempotent). A failure
-  // must not block world creation: the PUT /v1/admin/users/{uid}/plan call
-  // repeats the sync, and worlds-api falls back to its default budget.
-  const budgetSync = await syncPlanBudget(
-    c.env,
-    user.uid,
-    await userPlan(c.env, user.uid),
-  );
-  if (!budgetSync.ok) {
-    console.warn("plan budget sync failed at world creation", {
-      detail: budgetSync.detail,
-    });
-  }
-
+  await applyBudget(c, user.uid);
   // The create body is flat and matches the worlds-api data plane. `region`
   // is control-plane-only: it is stored here and never forwarded.
   const world = {
@@ -93,6 +81,7 @@ export async function provisionWorld(
     auth: mintedKey.token,
     body: {
       displayName: world.displayName,
+      ...(initialize && { provenance: true }),
     },
   });
   if (res.error) {
@@ -126,6 +115,14 @@ export async function provisionWorld(
   }
   const canonicalWorldId = parsedWorld.data.id;
 
+  if (initialize) {
+    try {
+      await initialize(canonicalWorldId);
+    } catch (error) {
+      await rollbackProvisioning(c.env, canonicalWorldId, mintedKey.uid);
+      throw error;
+    }
+  }
   // The count above is only a fast path. This conditional insert is the
   // atomic gate: it re-counts inside the same statement (wazoo-api#150).
   const inserted = await insertWorldRow(database, {
