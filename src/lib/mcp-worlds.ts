@@ -1,3 +1,4 @@
+import { confirmActiveGrant } from "./world-key-revocation";
 import type { AppEnv } from "../env";
 import { db, first } from "./db";
 import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
@@ -62,6 +63,7 @@ async function scopedWorldCredential(
   if (res.error || !res.data?.token) {
     throw worldsApiToolError(res, "Failed to mint a world-scoped credential");
   }
+  await confirmActiveGrant(deps.env, deps.userUid, worldId, res.data.uid);
   return { token: res.data.token, uid: res.data.uid };
 }
 
@@ -122,7 +124,7 @@ export async function runSearchWorlds(
   args: { worldId: string; query: string; limit?: number },
 ): Promise<unknown> {
   const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (!world) throw new Error("World not found");
+  if (world?.state !== "active") throw new Error("World not found");
   return callWorld(deps, world.world_id, "search", {
     query: args.query,
     limit: args.limit ?? 10,
@@ -134,7 +136,7 @@ export async function runSparqlQuery(
   args: { worldId: string; query: string },
 ): Promise<unknown> {
   const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (!world) throw new Error("World not found");
+  if (world?.state !== "active") throw new Error("World not found");
   return callWorld(deps, world.world_id, "sparql", { query: args.query });
 }
 
