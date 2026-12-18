@@ -403,39 +403,6 @@ export type MintWorkosSessionResponses = {
 
 export type MintWorkosSessionResponse = MintWorkosSessionResponses[keyof MintWorkosSessionResponses];
 
-export type CreateWorkosSessionData = {
-    body?: WorkosSessionRequest;
-    path?: never;
-    query?: never;
-    url: '/v1/auth/workos-session';
-};
-
-export type CreateWorkosSessionErrors = {
-    /**
-     * INVALID_ARGUMENT or AGE_GATE_REQUIRED
-     */
-    400: ErrorResponse;
-    /**
-     * Missing or invalid platform token
-     */
-    401: ErrorResponse;
-    /**
-     * Admin scope required
-     */
-    403: ErrorResponse;
-};
-
-export type CreateWorkosSessionError = CreateWorkosSessionErrors[keyof CreateWorkosSessionErrors];
-
-export type CreateWorkosSessionResponses = {
-    /**
-     * Console session token
-     */
-    201: WorkosSessionResponse;
-};
-
-export type CreateWorkosSessionResponse = CreateWorkosSessionResponses[keyof CreateWorkosSessionResponses];
-
 export type DeleteUserMeData = {
     body: {
         confirmationToken: string;
