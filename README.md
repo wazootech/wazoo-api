@@ -28,6 +28,15 @@ By default, `POST /v1/worlds/{worldId}/auth/tokens` issues a token with
 in `scopes`, for example `["data:read"]`. Set `ttlSeconds` to a value from 1 to
 2,592,000 seconds. The response includes the expiry confirmed by Worlds API.
 
+Patching a World to `SUSPENDED` blocks hosted token issuance and MCP access
+before revoking its World-scoped keys. The request waits for revocation. If
+Worlds API cannot confirm it, the platform returns 502 and keeps the World
+suspended. Repeat the suspension request to retry. Reactivation does not
+restore revoked keys.
+
+Namespace-wide keys and keys for other Worlds are unaffected. Enforcing
+suspension for every data-plane request is tracked in [#22](https://github.com/wazootech/wazoo-api/issues/22).
+
 ## World identity
 
 `worlds-api` mints canonical world IDs in `w_<ULID>` form and returns each as
