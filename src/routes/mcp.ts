@@ -13,44 +13,10 @@ import {
 import { requireScope } from "../lib/http";
 import * as z from "zod/v4";
 
-/**
- * Register the MCP endpoint at /mcp.
- *
- * Streamable-HTTP MCP server that proxies read-only data-plane operations
- * through the worlds-api. Auth reuses the existing bearer platform token
- * (requireAuth middleware in src/index.ts) and every world-scoped call is
- * bound to the caller's own worlds (memory#73 / #159):
- *
- * - The caller's worldId is resolved against the control-plane `worlds`
- *   table for the authenticated user before any data-plane call. Not-owned
- *   looks like not-found.
- * - Data-plane credentials are minted per call through the same namespace
- *   path as /v1/worlds/{id}/auth/tokens (namespace = user uid, worldId
- *   bound) and revoked after use. There is no process-wide WORLDS_TOKEN.
- * - wazoo_list_worlds is served from the control plane, never the data
- *   plane, so a broad credential can never list other users' worlds.
- *
- * Tool surface v0:
- * - wazoo_search_worlds: hybrid search across a world's graph
- * - wazoo_sparql_query: run a SPARQL query against a world
- * - wazoo_list_worlds: list all worlds for the authenticated user
- */
+import { registerWriteTools } from "./mcp-write";
+import { toolResult, toolError } from "../lib/mcp-result";
 
-function toolResult(data: unknown) {
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
-  };
-}
-
-function toolError(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
-  return {
-    isError: true,
-    content: [{ type: "text" as const, text: message }],
-  };
-}
-
-function buildServer(deps: McpDeps): McpServer {
+function buildServer(c: Context<AppEnv>, deps: McpDeps): McpServer {
   const server = new McpServer({ name: "wazoo", version: "0.1.0" });
 
   server.registerTool(
@@ -111,9 +77,13 @@ function buildServer(deps: McpDeps): McpServer {
     },
   );
 
+  if (c.get("auth").scope.split(/\s+/).includes("worlds.write")) {
+    registerWriteTools(server, c, deps);
+  }
   return server;
 }
 
+/** registerMcpRoute binds tools to the authenticated user on each request. */
 export function registerMcpRoute(app: OpenAPIHono<AppEnv>) {
   app.all("/mcp", (c: Context<AppEnv>) => {
     // requireAuth middleware normally populates this; keep the in-route check
@@ -131,7 +101,7 @@ export function registerMcpRoute(app: OpenAPIHono<AppEnv>) {
     }
     const userUid: string = auth.userUid;
     const handler = createMcpHandler(() =>
-      buildServer({
+      buildServer(c, {
         env: c.env,
         userUid,
         waitUntil: (promise: Promise<unknown>) =>

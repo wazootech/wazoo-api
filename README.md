@@ -21,6 +21,21 @@ Control-plane API for Wazoo. This repo owns the `api.wazoo.dev` Cloudflare Worke
 - Limits: `/v1/worlds/:worldId/limits`
 - Billing stubs: `/v1/worlds/:worldId/billing`, `/v1/worlds/:worldId/billing/openPortal`, `/v1/stripe/webhook`
 
+## MCP tools
+
+Use a user token with `worlds.read` at `/mcp`. Add `worlds.write` to enable
+these tools. Writes take effect immediately.
+
+- `wazoo_create_world` creates a world with `name` as its display name.
+- `wazoo_update_quad` adds a fact. Set `previousObject` to replace an exact
+  value. If the old fact is missing, nothing changes.
+- `wazoo_delete_quad` removes one exact fact.
+
+For both quad tools, pass `worldId`, `subject`, `predicate`, and `object`.
+Use absolute IRIs for the subject, predicate, and optional `graph`.
+Pass a string for a literal or `{"iri":"urn:ethan"}` for a reference.
+The same rules apply to `previousObject`.
+
 ## Hosted World tokens
 
 By default, `POST /v1/worlds/{worldId}/auth/tokens` issues a token with

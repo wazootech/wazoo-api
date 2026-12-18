@@ -2,7 +2,8 @@ import { confirmActiveGrant } from "./world-key-revocation";
 import type { AppEnv } from "../env";
 import { db, first } from "./db";
 import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
-import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
+import { worldsApiToolError } from "./mcp-result";
+import { worldsAdminClient } from "./worlds-client";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
 
@@ -39,21 +40,18 @@ async function ownedWorld(
   );
 }
 
-/**
- * scopedWorldCredential mints a one-time, read-only data-plane key bound to the
- * caller's namespace and the (already ownership-checked) world. The tools only
- * read, and /mcp asks for no more than `worlds.read`, so the key must not be
- * able to write.
- */
+type Scope = "data:read" | "data:write";
+
 async function scopedWorldCredential(
   deps: McpDeps,
   worldId: string,
+  scope: Scope,
 ): Promise<{ token: string; uid?: string }> {
   const grant = {
     namespace: deps.userUid,
     worldId,
     name: "mcp",
-    scopes: ["data:read" as const],
+    scopes: [scope],
     ttlSeconds: INTERNAL_WORLD_KEY_TTL_SECONDS,
   };
   const res = await createApiKey({
@@ -83,8 +81,9 @@ async function callWorld(
   worldId: string,
   route: "search" | "sparql",
   body: unknown,
+  scope: Scope = "data:read",
 ): Promise<unknown> {
-  const key = await scopedWorldCredential(deps, worldId);
+  const key = await scopedWorldCredential(deps, worldId, scope);
   try {
     const res = await fetch(
       `${deps.env.WORLDS_API_URL.replace(/\/+$/, "")}/worlds/${worldId}/${route}`,
@@ -107,16 +106,6 @@ async function callWorld(
   } finally {
     if (key.uid) deps.waitUntil(revoke(deps, key.uid));
   }
-}
-
-interface WorldsApiFailure {
-  error?: unknown;
-  response?: Response;
-}
-
-function worldsApiToolError(res: WorldsApiFailure, fallback: string): Error {
-  const detail = worldsApiErrorDetail(res);
-  return new Error(`${fallback}: ${detail.code} ${detail.message}`);
 }
 
 export async function runSearchWorlds(
@@ -150,4 +139,15 @@ export async function runListWorlds(deps: McpDeps): Promise<unknown> {
     .bind(deps.userUid)
     .all<WorldRow>();
   return { worlds: (rows.results ?? []).map(worldResource) };
+}
+
+/** runQuadWrite limits updates to an active world owned by the caller. */
+export async function runQuadWrite(
+  deps: McpDeps,
+  worldId: string,
+  query: string,
+) {
+  const world = await ownedWorld(deps.env, deps.userUid, worldId);
+  if (world?.state !== "active") throw new Error("World not found");
+  return callWorld(deps, world.world_id, "sparql", { query }, "data:write");
 }
