@@ -1,3 +1,4 @@
+import { revokeWorldKeys } from "../../lib/world-key-revocation";
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { z } from "@hono/zod-openapi";
@@ -110,6 +111,11 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
         existing.world_id,
       )
       .run();
+
+    // Block new grants before listing keys. Repeating SUSPENDED retries a partial sweep.
+    if (nextState === "SUSPENDED") {
+      await revokeWorldKeys(c.env, user.uid, existing.world_id);
+    }
 
     if (updateMask.includes("displayName") && patch.displayName) {
       if (existing.world_id) {
