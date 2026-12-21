@@ -83,7 +83,36 @@ function buildServer(c: Context<AppEnv>, deps: McpDeps): McpServer {
   return server;
 }
 
-/** registerMcpRoute binds tools to the authenticated user on each request. */
+/**
+ * registerMcpRoute registers the Streamable HTTP MCP endpoint at /mcp.
+ *
+ * The server uses the caller's bearer platform token (requireAuth in
+ * src/index.ts). Every world-scoped call is bound to the caller's own
+ * worlds (memory#73 / #159).
+ *
+ * - Before contacting worlds-api for an existing world, resolve worldId
+ *   against the control-plane `worlds` table for the authenticated user.
+ *   An unowned world looks the same as a missing world.
+ * - Mint a credential per call through the same namespace path as
+ *   /v1/worlds/{id}/auth/tokens. Bind it to the user UID and world ID,
+ *   then revoke it after use. There is no process-wide WORLDS_TOKEN.
+ *   Creation uses a namespace credential until the new world has an ID
+ *   and its initial schema has been imported.
+ * - Serve wazoo_list_worlds from the control plane so a broad data-plane
+ *   credential cannot list another user's worlds.
+ *
+ * Read tools require worlds.read.
+ * - wazoo_search_worlds performs hybrid search across a world's graph.
+ * - wazoo_sparql_query runs a SPARQL query against a world.
+ * - wazoo_list_worlds lists the authenticated user's accessible worlds.
+ *
+ * Write tools also require worlds.write.
+ * - wazoo_create_world previews creation with an optional description and schema.
+ * - wazoo_update_quad previews adding or replacing a fact.
+ * - wazoo_delete_quad previews removing an exact fact.
+ * - wazoo_delete_world previews soft deletion of a world.
+ * - wazoo_confirm applies a preview using a single-use, five-minute token.
+ */
 export function registerMcpRoute(app: OpenAPIHono<AppEnv>) {
   app.all("/mcp", (c: Context<AppEnv>) => {
     // requireAuth middleware normally populates this; keep the in-route check
