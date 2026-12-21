@@ -74,12 +74,3 @@ The Pro plan follows the user's subscription.
 database first, then prod), after `2026-10-27-user-plan.sql`. SQLite has no `ADD COLUMN IF NOT
 EXISTS`: a "duplicate column name" error means that statement is already
 applied, so run the remaining statements one by one.
-
-## 2026-12-18-mcp-changes.sql
-
-Apply this migration to preview first. Repeat it in production before deploying
-the MCP tools. Deploy the Worlds API preview and commit endpoint first.
-
-The migration creates the confirmation ledger and world descriptions.
-It can run twice. Roll back the Worker before removing these tables.
-Removing them discards pending previews, descriptions, and MCP history.
