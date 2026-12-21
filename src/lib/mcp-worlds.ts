@@ -41,7 +41,7 @@ export async function runSearchWorlds(
   args: { worldId: string; query: string; limit?: number },
 ): Promise<unknown> {
   const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (!world) throw new Error("World not found");
+  if (world?.state !== "active") throw new Error("World not found");
   return callWorld(deps, world.world_id, "search", {
     query: args.query,
     limit: args.limit ?? 10,
@@ -53,7 +53,7 @@ export async function runSparqlQuery(
   args: { worldId: string; query: string },
 ): Promise<unknown> {
   const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (!world) throw new Error("World not found");
+  if (world?.state !== "active") throw new Error("World not found");
   return callWorld(deps, world.world_id, "sparql", { query: args.query });
 }
 

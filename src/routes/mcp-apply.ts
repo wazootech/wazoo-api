@@ -1,3 +1,6 @@
+import { importWorld } from "@wazootech/worlds-client";
+import { worldsAdminClient } from "../lib/worlds-client";
+import { worldsApiToolError } from "../lib/mcp-result";
 import type { Context } from "hono";
 import * as z from "zod/v4";
 import type { AppEnv } from "../env";
@@ -67,20 +70,22 @@ async function create(
   const res: Response = await provisionWorld(
     c,
     { displayName: input.name, region: "auto" },
-    async (id) => {
+    async (id, provisioningToken) => {
+      // The platform row does not exist until provisioning succeeds.
       const data = shapes(input);
-      if (data.length)
-        await callWorld(
-          deps,
-          id,
-          "import",
-          {
-            data: data.join("\n"),
-            contentType: "application/n-quads",
-            source: "mcp",
-          },
-          "data:write",
-        );
+      if (!data.length) return;
+      const response = await importWorld({
+        client: worldsAdminClient(deps.env),
+        auth: provisioningToken,
+        path: { worldId: id },
+        body: {
+          data: data.join("\n"),
+          contentType: "application/n-quads",
+          source: "mcp",
+        },
+      });
+      if (response.error)
+        throw worldsApiToolError(response, "Schema import failed");
     },
   );
   const result = await res.json();

@@ -1,36 +1,10 @@
+import { useMcpTools } from "./helpers/mcp-tools";
 import { claimPreview } from "../src/lib/mcp-tokens";
 import { describe, expect, it } from "vitest";
-import {
-  api,
-  requestFromCall,
-  state,
-  useWorldsHarness,
-} from "./helpers/worlds-harness";
+import { requestFromCall, state } from "./helpers/worlds-harness";
 
 describe("MCP writes", () => {
-  const h = useWorldsHarness();
-  async function rpc(method: string, params: unknown = {}) {
-    const res = await api(
-      "/mcp",
-      {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${h.sessionToken}`,
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      },
-      h.env,
-    );
-    const raw = await res.text();
-    expect(res.status, raw).toBe(200);
-    return JSON.parse(
-      raw.startsWith("{") ? raw : raw.split("data: ")[1].split("\n")[0],
-    );
-  }
-  const call = (name: string, args: unknown) =>
-    rpc("tools/call", { name, arguments: args });
+  const { h, rpc, call, prepare, confirm } = useMcpTools();
   const quad = {
     subject: "urn:ethan",
     predicate: "urn:name",
@@ -71,12 +45,6 @@ describe("MCP writes", () => {
       ).run();
     }
   });
-  const confirm = (token: string) => call("wazoo_confirm", { token });
-  async function prepare(name: string, args: unknown) {
-    const result = await call(name, args);
-    expect(result.result.isError, result.result.content[0].text).toBeFalsy();
-    return JSON.parse(result.result.content[0].text);
-  }
   async function create() {
     const { token } = await prepare("wazoo_create_world", { name: "Research" });
     expect((await confirm(token)).result.isError).toBeFalsy();
@@ -85,9 +53,15 @@ describe("MCP writes", () => {
   it("previews a schema and description, imports only on confirmation, and rejects a replay", async () => {
     const normal = h.worldsApiMock.getMockImplementation() as typeof fetch;
     let data = "";
+    let revoked = false;
     h.worldsApiMock.mockImplementation(async (input, init) => {
       const req = requestFromCall(input, init);
+      if (req.method === "DELETE" && req.url.endsWith("/api-keys/key-1")) {
+        revoked = true;
+        return new Response(null, { status: 204 });
+      }
       if (req.url.endsWith("/import")) {
+        expect(req.headers.get("authorization")).toBe("Bearer wzw_test-key");
         const body = (await req.json()) as { source: string; data: string };
         expect(body.source).toBe("mcp");
         data = body.data;
@@ -115,6 +89,7 @@ describe("MCP writes", () => {
     expect(bad.error ?? bad.result.isError).toBeTruthy();
     expect((await confirm(p.token)).result.isError).toBeFalsy();
     expect(data).toBe(p.added[0]);
+    expect(revoked).toBe(true);
     expect(
       (await call("wazoo_list_worlds", {})).result.content[0].text,
     ).toContain("Notes");
@@ -233,6 +208,45 @@ describe("MCP writes", () => {
         .first(),
     ).toMatchObject({ source: "mcp" });
   });
+  it("revokes a write grant minted during suspension before dispatch", async () => {
+    const worldId = await create();
+    const paths: string[] = [];
+    h.worldsApiMock.mockImplementation(async (input, init) => {
+      const req = requestFromCall(input, init);
+      const path = new URL(req.url).pathname;
+      paths.push(path);
+      if (req.method === "DELETE") return new Response(null, { status: 204 });
+      if (path === "/api-keys") {
+        const { scopes } = (await req.json()) as { scopes: string[] };
+        const write = scopes.includes("data:write");
+        if (write)
+          await h.env.DB.prepare(
+            "UPDATE worlds SET state='suspended' WHERE world_id=?",
+          )
+            .bind(worldId)
+            .run();
+        return Response.json(
+          { uid: write ? "late" : "reader", token: "temp" },
+          { status: 201 },
+        );
+      }
+      return Response.json({
+        revision: "v1",
+        added: [],
+        removed: [],
+        violations: [],
+      });
+    });
+    const { token } = await prepare("wazoo_update_quad", { worldId, ...quad });
+    const result = await confirm(token);
+    expect(result.result.isError).toBe(true);
+    expect(paths.filter((path) => path.endsWith("/mcp"))).toHaveLength(1);
+    expect(paths).toContain("/api-keys/late");
+    expect((await confirm(token)).result.content[0].text).toMatch(
+      /already used/i,
+    );
+  });
+
   it("rejects invalid terms and unowned worlds before key issuance", async () => {
     for (const subject of [
       "urn:ethan",

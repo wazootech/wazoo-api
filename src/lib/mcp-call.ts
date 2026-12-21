@@ -43,7 +43,7 @@ function revoke(deps: McpDeps, keyUid: string) {
 export async function callWorld(
   deps: McpDeps,
   worldId: string,
-  route: "search" | "sparql" | "mcp" | "import",
+  route: "search" | "sparql" | "mcp",
   body: unknown,
   scope: Scope = "data:read",
 ): Promise<unknown> {
