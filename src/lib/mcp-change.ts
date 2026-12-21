@@ -1,9 +1,13 @@
 import * as z from "zod/v4";
 import { worldId } from "./schemas";
-const iri = z
-  .string()
-  .max(2048)
-  .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s<>"{}|^`\\\p{Cc}]+$/u);
+
+// Require a scheme and exclude characters forbidden in SPARQL IRI references.
+// Accepts "urn:ethan" and "https://example.org/日本語".
+// Rejects "example.org/person", "urn:", "urn:two words" and "urn:x>".
+const ABSOLUTE_IRI_PATTERN =
+  /^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s<>"{}|^`\\\p{Cc}]+$/u;
+
+const iri = z.string().max(2048).regex(ABSOLUTE_IRI_PATTERN);
 const term = z.union([z.string().max(8192), z.strictObject({ iri })]);
 const quad = z.strictObject({
   worldId,
