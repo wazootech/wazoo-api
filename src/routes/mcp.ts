@@ -1,3 +1,4 @@
+import { provenanceInput } from "./mcp-provenance";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { OpenAPIHono } from "@hono/zod-openapi";
@@ -6,6 +7,7 @@ import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../env";
 import {
   runListWorlds,
+  runProvenance,
   runSearchWorlds,
   runSparqlQuery,
   type McpDeps,
@@ -34,6 +36,7 @@ import { searchInput } from "./mcp-search";
  * Tool surface v0:
  * - wazoo_search_worlds: keyword search with optional semantic search
  * - wazoo_sparql_query: run a SPARQL query against a world
+ * - wazoo_get_provenance: read the history of current facts
  * - wazoo_list_worlds: list all worlds for the authenticated user
  */
 
@@ -84,6 +87,23 @@ function buildServer(deps: McpDeps): McpServer {
     async ({ worldId, query }) => {
       try {
         return toolResult(await runSparqlQuery(deps, { worldId, query }));
+      } catch (error) {
+        return toolError(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "wazoo_get_provenance",
+    {
+      description:
+        "Look up when a subject’s current facts were written or removed, by which API key and from what source. Facts without a recorded event omit the writer and time.",
+      inputSchema: provenanceInput,
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async (args) => {
+      try {
+        return toolResult(await runProvenance(deps, args));
       } catch (error) {
         return toolError(error);
       }

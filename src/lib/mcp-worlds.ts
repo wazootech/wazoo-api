@@ -4,6 +4,7 @@ import { db, first } from "./db";
 import {
   createApiKey,
   deleteApiKey,
+  type ProvenanceRequest,
   type SearchRequest,
 } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
@@ -85,9 +86,11 @@ function revoke(deps: McpDeps, keyUid: string) {
 async function callWorld(
   deps: McpDeps,
   worldId: string,
-  route: "search" | "sparql",
+  route: "search" | "sparql" | "provenance",
   body: unknown,
 ): Promise<unknown> {
+  const world = await ownedWorld(deps.env, deps.userUid, worldId);
+  if (world?.state !== "active") throw new Error("World not found");
   const key = await scopedWorldCredential(deps, worldId);
   try {
     const res = await fetch(
@@ -131,9 +134,7 @@ export async function runSearchWorlds(
   deps: McpDeps,
   args: SearchArgs,
 ): Promise<unknown> {
-  const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (world?.state !== "active") throw new Error("World not found");
-  return callWorld(deps, world.world_id, "search", {
+  return callWorld(deps, args.worldId, "search", {
     query: args.query,
     filter: args.filter,
     minScore: args.minScore,
@@ -145,9 +146,15 @@ export async function runSparqlQuery(
   deps: McpDeps,
   args: { worldId: string; query: string },
 ): Promise<unknown> {
-  const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (world?.state !== "active") throw new Error("World not found");
-  return callWorld(deps, world.world_id, "sparql", { query: args.query });
+  return callWorld(deps, args.worldId, "sparql", { query: args.query });
+}
+
+/** runProvenance reads recorded events for a subject in an owned world. */
+export async function runProvenance(
+  deps: McpDeps,
+  { worldId, ...body }: ProvenanceRequest & { worldId: string },
+) {
+  return callWorld(deps, worldId, "provenance", body);
 }
 
 export async function runListWorlds(deps: McpDeps): Promise<unknown> {
