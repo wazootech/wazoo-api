@@ -14,6 +14,7 @@ import {
 } from "../lib/mcp-worlds";
 import { requireScope } from "../lib/http";
 import * as z from "zod/v4";
+import { searchInput } from "./mcp-search";
 
 /**
  * Register the MCP endpoint at /mcp.
@@ -33,7 +34,7 @@ import * as z from "zod/v4";
  *   plane, so a broad credential can never list other users' worlds.
  *
  * Tool surface v0:
- * - wazoo_search_worlds: hybrid search across a world's graph
+ * - wazoo_search_worlds: keyword search with optional semantic search
  * - wazoo_sparql_query: run a SPARQL query against a world
  * - wazoo_get_provenance: read the history of current facts
  * - wazoo_list_worlds: list all worlds for the authenticated user
@@ -60,19 +61,13 @@ function buildServer(deps: McpDeps): McpServer {
     "wazoo_search_worlds",
     {
       description:
-        "Search across world graphs using hybrid vector + pattern matching",
-      inputSchema: z.object({
-        worldId: z.string().describe("World ID to search"),
-        query: z.string().describe("Search query"),
-        limit: z.number().optional().describe("Max results (default 10)"),
-      }),
+        "Search by keyword and also by meaning when the world has embeddings. The result’s mode tells you which search ran.",
+      inputSchema: searchInput,
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
-    async ({ worldId, query, limit }) => {
+    async (args) => {
       try {
-        return toolResult(
-          await runSearchWorlds(deps, { worldId, query, limit }),
-        );
+        return toolResult(await runSearchWorlds(deps, args));
       } catch (error) {
         return toolError(error);
       }

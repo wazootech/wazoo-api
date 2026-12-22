@@ -5,6 +5,7 @@ import {
   createApiKey,
   deleteApiKey,
   type ProvenanceRequest,
+  type SearchRequest,
 } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
@@ -125,12 +126,18 @@ function worldsApiToolError(res: WorldsApiFailure, fallback: string): Error {
   return new Error(`${fallback}: ${detail.code} ${detail.message}`);
 }
 
+/** SearchArgs selects the owned world for a Worlds API search. */
+type SearchArgs = SearchRequest & { worldId: string };
+
+/** runSearchWorlds searches an active world owned by the caller. */
 export async function runSearchWorlds(
   deps: McpDeps,
-  args: { worldId: string; query: string; limit?: number },
+  args: SearchArgs,
 ): Promise<unknown> {
   return callWorld(deps, args.worldId, "search", {
     query: args.query,
+    filter: args.filter,
+    minScore: args.minScore,
     limit: args.limit ?? 10,
   });
 }
