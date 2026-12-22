@@ -2,7 +2,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { WorkOS } from "@workos-inc/node";
 import type { AppEnv } from "../../env";
 import { rateLimit } from "../../lib/ratelimit";
-import { getApprovedEmails } from "../../lib/beta-allowlist";
+import { emailRateLimit } from "../../lib/email-rate-limit";
 
 export function registerLogin(app: OpenAPIHono<AppEnv>) {
   app.post("/v1/auth/login", async (c) => {
@@ -22,25 +22,9 @@ export function registerLogin(app: OpenAPIHono<AppEnv>) {
       return c.json({ ok: true });
     }
 
-    const sheetId = c.env.BETA_ALLOWLIST_SHEET_ID;
-    const key = c.env.GOOGLE_SERVICE_ACCOUNT_KEY;
-    let approved: Set<string>;
-    try {
-      approved = await getApprovedEmails(key ?? "", sheetId);
-    } catch (error) {
-      // Fail closed: the allowlist could not be read, so nobody is approved.
-      // `{ ok: true }` rather than an error keeps this endpoint from becoming
-      // an oracle for which emails are on the beta list.
-      console.error(
-        "[beta-allowlist] could not load allowlist; denying",
-        error,
-      );
-      return c.json({ ok: true });
-    }
-
-    if (!approved.has(email)) {
-      // Same response as an approved email: a distinct status or body here
-      // would let anyone enumerate the beta list. No email is sent.
+    // The same answer whether or not a code is sent, so this endpoint does not
+    // tell anyone which emails are in use.
+    if (await emailRateLimit(c.env, "login", email)) {
       return c.json({ ok: true });
     }
 

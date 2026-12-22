@@ -4,7 +4,7 @@ import type { AppEnv } from "../../env";
 import { findOrCreateUser, redeemCode } from "./verify-helpers";
 import { rateLimit } from "../../lib/ratelimit";
 import { respond } from "../../lib/http";
-import { isApprovedEmail } from "../../lib/beta-allowlist";
+import { emailRateLimit } from "../../lib/email-rate-limit";
 
 export function registerVerify(app: OpenAPIHono<AppEnv>) {
   app.post("/v1/auth/verify", async (c) => {
@@ -55,19 +55,18 @@ export function registerVerify(app: OpenAPIHono<AppEnv>) {
       );
     }
 
-    // Re-check the beta allowlist where the session is minted, not only where
-    // the code is issued (memory#68). Same response as a bad code so this is
-    // not an oracle for the beta list.
-    if (!(await isApprovedEmail(c.env, email))) {
+    // Limits code guessing against one email from many IPs. It counts every
+    // attempt, so the reply says nothing about whether an account exists.
+    if (await emailRateLimit(c.env, "verify", email)) {
       return respond(
         c,
         {
           error: {
-            code: "INVALID_CODE",
-            message: "Invalid verification code.",
+            code: "RATE_LIMITED",
+            message: "Too many attempts. Please try again later.",
           },
         },
-        400,
+        429,
       );
     }
 

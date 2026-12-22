@@ -75,11 +75,6 @@ CREATE TABLE IF NOT EXISTS world_limits (
   PRIMARY KEY (world_id, metric)
 );
 
-CREATE TABLE IF NOT EXISTS beta_allowlist (
-  email TEXT PRIMARY KEY,
-  create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-
 CREATE TABLE IF NOT EXISTS admin_audit_events (
   uid TEXT PRIMARY KEY,
   actor_token_uid TEXT,

@@ -5,7 +5,7 @@ export type ClientOptions = {
 };
 
 /**
- * Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint is not an oracle for allowlist membership.
+ * Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint does not reveal which emails have an account.
  */
 export type LoginResponse = {
     ok: true;

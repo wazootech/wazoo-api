@@ -358,7 +358,7 @@ export const LoginResponseSchema = z
   .object({ ok: z.literal(true) })
   .openapi("LoginResponse", {
     description:
-      "Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint is not an oracle for allowlist membership.",
+      "Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint does not reveal which emails have an account.",
   });
 
 export const VerifyRequestSchema = z

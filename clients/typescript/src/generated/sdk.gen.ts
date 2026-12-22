@@ -33,7 +33,7 @@ export const getReadiness = <ThrowOnError extends boolean = false>(options?: Opt
 /**
  * Start magic-link login
  *
- * Sends a one-time code to an allowlisted email. Unauthenticated; limited to 5 requests per minute per IP. Every outcome (missing email, rate-limited, not allowlisted, unconfigured) returns 200 `{ ok: true }` so the endpoint does not reveal which emails are on the beta list; no code is sent to an email that is not allowlisted.
+ * Sends a one-time code to an email. Unauthenticated; limited to 5 requests per minute per IP and 5 per hour per email. Every outcome (missing email, rate-limited, unconfigured) returns 200 `{ ok: true }`, so the endpoint does not reveal which emails have an account.
  */
 export const login = <ThrowOnError extends boolean = false>(options?: Options<LoginData, ThrowOnError>): RequestResult<LoginResponses, unknown, ThrowOnError> => (options?.client ?? client).post<LoginResponses, unknown, ThrowOnError>({
     url: '/v1/auth/login',
@@ -47,7 +47,7 @@ export const login = <ThrowOnError extends boolean = false>(options?: Options<Lo
 /**
  * Redeem login code for a session token
  *
- * Redeems the WorkOS magic-auth code and mints a `wzp_` session token. Unauthenticated; limited to 10 requests per minute per IP.
+ * Redeems the WorkOS magic-auth code and mints a `wzp_` session token. Unauthenticated; limited to 10 requests per minute per IP and 10 per hour per email.
  */
 export const verifyLogin = <ThrowOnError extends boolean = false>(options?: Options<VerifyLoginData, ThrowOnError>): RequestResult<VerifyLoginResponses, VerifyLoginErrors, ThrowOnError> => (options?.client ?? client).post<VerifyLoginResponses, VerifyLoginErrors, ThrowOnError>({
     url: '/v1/auth/verify',

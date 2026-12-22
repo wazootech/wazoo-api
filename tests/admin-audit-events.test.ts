@@ -3,7 +3,6 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { generateKeyPairSync } from "node:crypto";
 import app from "../src/index";
 import type { Bindings } from "../src/env";
 
@@ -13,42 +12,6 @@ import { createTestD1 } from "./helpers/d1-test-adapter";
 // env admin token.
 const ADMIN_TOKEN = "wzp_test-admin-token";
 const TEST_EMAIL = "audit-user@example.com";
-
-const { privateKey: SA_PRIVATE_KEY } = generateKeyPairSync("rsa", {
-  modulusLength: 2048,
-  publicKeyEncoding: { type: "spki", format: "pem" },
-  privateKeyEncoding: { type: "pkcs8", format: "pem" },
-});
-const SERVICE_ACCOUNT_KEY = JSON.stringify({
-  client_email: "admin-audit@test.iam.gserviceaccount.com",
-  private_key: SA_PRIVATE_KEY,
-  project_id: "wazoo-test",
-  type: "service_account",
-});
-
-function stubAllowlistFetch(): void {
-  const impl = (url: string): Promise<Response> => {
-    if (url.startsWith("https://oauth2.googleapis.com/token")) {
-      return Promise.resolve(
-        new Response(JSON.stringify({ access_token: "t", expires_in: 3600 }), {
-          status: 200,
-        }),
-      );
-    }
-    if (url.startsWith("https://sheets.googleapis.com/")) {
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({ values: [[TEST_EMAIL, "", "", "TRUE"]] }),
-          {
-            status: 200,
-          },
-        ),
-      );
-    }
-    return Promise.reject(new Error(`unexpected fetch: ${url}`));
-  };
-  vi.stubGlobal("fetch", vi.fn(impl));
-}
 
 const executionCtx = {
   waitUntil: () => {},
@@ -72,7 +35,6 @@ describe("GET /v1/admin/audit-events (wazoo-api#81)", () => {
   let sessionToken: string;
 
   beforeAll(async () => {
-    stubAllowlistFetch();
     dir = mkdtempSync(join(tmpdir(), "wazoo-api-admin-audit-"));
     const dbPath = join(dir, "test.db");
     const client = new DatabaseSync(dbPath);
@@ -115,7 +77,6 @@ describe("GET /v1/admin/audit-events (wazoo-api#81)", () => {
       WORLDS_API_ADMIN_KEY: "test",
       WAZOO_PLATFORM_ADMIN_TOKEN: ADMIN_TOKEN,
       WAZOO_ENV: "test",
-      GOOGLE_SERVICE_ACCOUNT_KEY: SERVICE_ACCOUNT_KEY,
     };
 
     const sessionRes = await app.request(

@@ -23,7 +23,7 @@ export const loginRoute = createRoute({
   operationId: "login",
   summary: "Start magic-link login",
   description:
-    "Sends a one-time code to an allowlisted email. Unauthenticated; limited to 5 requests per minute per IP. Every outcome (missing email, rate-limited, not allowlisted, unconfigured) returns 200 `{ ok: true }` so the endpoint does not reveal which emails are on the beta list; no code is sent to an email that is not allowlisted.",
+    "Sends a one-time code to an email. Unauthenticated; limited to 5 requests per minute per IP and 5 per hour per email. Every outcome (missing email, rate-limited, unconfigured) returns 200 `{ ok: true }`, so the endpoint does not reveal which emails have an account.",
   "x-mint": { metadata: { title: "Start magic-link login" } },
   security: [],
   request: {
@@ -46,7 +46,7 @@ export const verifyRoute = createRoute({
   operationId: "verifyLogin",
   summary: "Redeem login code for a session token",
   description:
-    "Redeems the WorkOS magic-auth code and mints a `wzp_` session token. Unauthenticated; limited to 10 requests per minute per IP.",
+    "Redeems the WorkOS magic-auth code and mints a `wzp_` session token. Unauthenticated; limited to 10 requests per minute per IP and 10 per hour per email.",
   "x-mint": { metadata: { title: "Redeem login code" } },
   security: [],
   request: {
