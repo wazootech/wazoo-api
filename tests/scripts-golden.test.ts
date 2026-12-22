@@ -25,6 +25,7 @@ function node(args: string[], env: Record<string, string>) {
   const { PATH = "", SystemRoot = "" } = process.env;
   return spawnSync(process.execPath, args, {
     encoding: "utf8",
+    timeout: 20_000,
     env: { PATH, SystemRoot, ...env },
   });
 }
@@ -137,6 +138,40 @@ const cases: [string, string, Options?][] = [
     { env: { API_BASE_URL: "https://example.com" } },
   ],
 ];
+
+// Exits on any socket, so a dry run that passes used no network.
+const NO_NETWORK = `data:text/javascript,import net from "node:net";
+net.Socket.prototype.connect = () => process.exit(99);`;
+
+const dryRuns: [string, string][] = [
+  ["private-beta-health", "Private beta health test passed for user"],
+  ["local-health", "16 passed, 0 failed, 16 total"],
+  ["platform-canary", "all 10 canary checks passed"],
+];
+
+describe("--dry-run", { timeout: 30_000 }, () => {
+  it.each(dryRuns)("%s needs no network or token", (script, summary) => {
+    const args = ["--import", NO_NETWORK, `scripts/${script}.mjs`, "--dry-run"];
+    const result = node(args, {});
+    expect(result.stderr).toBe(
+      "Dry run: using the in-memory mock, no network requests.\n",
+    );
+    expect(result.stdout).toContain(summary);
+    expect(result.status).toBe(0);
+  });
+
+  it("never uses a real token that is already in the environment", () => {
+    const args = [
+      "--import",
+      NO_NETWORK,
+      "scripts/local-health.mjs",
+      "--dry-run",
+    ];
+    const result = node(args, { WAZOO_PLATFORM_ADMIN_TOKEN: "real" });
+    // The mock answers 401 to any token but its own.
+    expect(result.status).toBe(0);
+  });
+});
 
 describe("operational scripts", { timeout: 30_000 }, () => {
   it.each(cases)("%s %s", (script, _name, options) => {

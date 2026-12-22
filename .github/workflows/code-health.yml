@@ -27,11 +27,6 @@ jobs:
           { n++ }
           END { print n + 0 }
           AWK
-          # Allowlist: operational scripts that run against deployed services and
-          # cannot be exercised locally or in CI, so a split could not be
-          # verified. Linear scenario scripts; each step shares one run's state.
-          # This list may only shrink; never add a file to it.
-          ALLOW='scripts/private-beta-health.mjs scripts/local-health.mjs scripts/platform-canary.mjs'
           : > "$RUNNER_TEMP/over"
           git ls-files '*.ts' '*.tsx' '*.js' '*.mjs' \
             | grep -vE '(^|/)(node_modules|dist|generated|fixtures|\.next)/|\.d\.ts$|\.gen\.|openapi|snapshot|schema' \
@@ -39,9 +34,7 @@ jobs:
                 n=$(awk -f "$RUNNER_TEMP/count.awk" "$f")
                 case "$f" in *.test.*|*.spec.*|*/tests/*|tests/*) max=300;; *) max=120;; esac
                 if [ "$n" -gt "$max" ]; then
-                  case " $ALLOW " in *" $f "*) echo "allowlisted: $f: $n (limit $max)";; *)
-                    echo "::error file=$f::$n lines of code (limit $max)"; echo "- \`$f\`: $n (limit $max)" >> "$GITHUB_STEP_SUMMARY"; echo "$f" >> "$RUNNER_TEMP/over";;
-                  esac
+                  echo "::error file=$f::$n lines of code (limit $max)"; echo "- \`$f\`: $n (limit $max)" >> "$GITHUB_STEP_SUMMARY"; echo "$f" >> "$RUNNER_TEMP/over"
                 fi
               done
           if [ -s "$RUNNER_TEMP/over" ]; then echo "Files over the length limit (see above)."; exit 1; fi
