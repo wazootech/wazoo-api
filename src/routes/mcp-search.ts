@@ -1,3 +1,4 @@
+import { worldId as worldIdSchema } from "../lib/schemas";
 import * as z from "zod/v4";
 
 const values = z.array(z.string()).max(1000).optional();
@@ -9,7 +10,7 @@ const terms = z.strictObject({
 
 /** searchInput mirrors Worlds API search bounds and keeps MCP's default limit. */
 export const searchInput = z.object({
-  worldId: z.string().describe("World ID to search"),
+  worldId: worldIdSchema.describe("World ID to search"),
   query: z.string().min(1).describe("Search query"),
   limit: z
     .number()

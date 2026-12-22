@@ -1,3 +1,4 @@
+import { worldId as worldIdSchema } from "../lib/schemas";
 import { provenanceInput } from "./mcp-provenance";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
@@ -79,7 +80,7 @@ function buildServer(deps: McpDeps): McpServer {
     {
       description: "Execute a SPARQL query against a world's RDF graph",
       inputSchema: z.object({
-        worldId: z.string().describe("World ID to query"),
+        worldId: worldIdSchema.describe("World ID to query"),
         query: z.string().describe("SPARQL query string"),
       }),
       annotations: { readOnlyHint: true, idempotentHint: true },

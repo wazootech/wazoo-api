@@ -28,10 +28,7 @@ export function registerVerify(app: OpenAPIHono<AppEnv>) {
       );
     }
 
-    const ip =
-      c.req.header("cf-connecting-ip") ??
-      c.req.header("x-forwarded-for") ??
-      "unknown";
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
     if (await rateLimit(c.env, `verify:ip:${ip}`, 10, 60_000)) {
       return respond(
         c,

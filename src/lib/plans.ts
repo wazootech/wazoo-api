@@ -3,7 +3,7 @@ import {
   setNamespaceWriteBudget,
 } from "@wazootech/worlds-client";
 import type { Bindings } from "../env";
-import { db, first } from "./db";
+import { db, first, type BatchStatement } from "./db";
 import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
 
 /**
@@ -105,11 +105,13 @@ export async function setUserPlan(
   env: Bindings,
   userUid: string,
   plan: PlanName,
+  audit?: BatchStatement,
 ): Promise<BudgetSync> {
-  await db(env)
-    .prepare("UPDATE users SET plan = ? WHERE uid = ?")
-    .bind(plan, userUid)
-    .run();
+  const update = {
+    sql: "UPDATE users SET plan = ? WHERE uid = ?",
+    args: [plan, userUid],
+  };
+  await db(env).batch(audit ? [update, audit] : [update]);
   return syncPlanBudget(env, userUid, plan);
 }
 

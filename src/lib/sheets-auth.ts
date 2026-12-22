@@ -1,12 +1,18 @@
+import { sha256Hex } from "./crypto";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
 
-let cachedToken: { value: string; expiresAt: number } | null = null;
+let cachedToken: { keyHash: string; value: string; expiresAt: number } | null =
+  null;
 
 export async function getAccessToken(
   serviceAccountKey: string,
 ): Promise<string> {
-  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) {
+  const keyHash = await sha256Hex(serviceAccountKey);
+  if (
+    cachedToken?.keyHash === keyHash &&
+    cachedToken.expiresAt > Date.now() + 60_000
+  ) {
     return cachedToken.value;
   }
 
@@ -37,10 +43,7 @@ export async function getAccessToken(
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(
-      `Google OAuth2 token request failed: ${res.status} ${body}`,
-    );
+    throw new Error(`Google OAuth2 token request failed: ${res.status}`);
   }
 
   const data = (await res.json()) as {
@@ -48,6 +51,7 @@ export async function getAccessToken(
     expires_in: number;
   };
   cachedToken = {
+    keyHash,
     value: data.access_token,
     expiresAt: Date.now() + (data.expires_in - 60) * 1000,
   };

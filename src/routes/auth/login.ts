@@ -14,10 +14,7 @@ export function registerLogin(app: OpenAPIHono<AppEnv>) {
       return c.json({ ok: true });
     }
 
-    const ip =
-      c.req.header("cf-connecting-ip") ??
-      c.req.header("x-forwarded-for") ??
-      "unknown";
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
     if (await rateLimit(c.env, `login:ip:${ip}`, 5, 60_000)) {
       return c.json({ ok: true });
     }
