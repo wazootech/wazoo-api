@@ -132,6 +132,10 @@ describe("a new account names an available country", () => {
       [undefined, "COUNTRY_REQUIRED"],
       ["DE", "COUNTRY_NOT_AVAILABLE"],
       ["re", "COUNTRY_NOT_AVAILABLE"],
+      ["CU", "COUNTRY_NOT_AVAILABLE"],
+      ["IR", "COUNTRY_NOT_AVAILABLE"],
+      ["KP", "COUNTRY_NOT_AVAILABLE"],
+      ["SY", "COUNTRY_NOT_AVAILABLE"],
       ["XX", "COUNTRY_NOT_AVAILABLE"],
       ["Canada", "COUNTRY_NOT_AVAILABLE"],
     ])("refuses %s with %s and writes nothing", async (country, code) => {
@@ -165,15 +169,16 @@ describe("a new account names an available country", () => {
     expect(users()).toEqual(before);
   });
 
-  it("lists every country but the EU, the EEA and their territories", async () => {
+  it("lists every country but the ones that are left out", async () => {
     const { body } = await call("/v1/auth/countries");
     expect(body.countries).toEqual(SIGNUP_COUNTRIES);
-    expect(new Set(SIGNUP_COUNTRIES).size).toBe(249 - 27 - 3 - 7);
+    expect(new Set(SIGNUP_COUNTRIES).size).toBe(249 - 27 - 3 - 7 - 4);
     expect(SIGNUP_COUNTRIES).toEqual(
       expect.arrayContaining(["US", "GB", "CH", "MX", "GL", "PF"]),
     );
-    for (const code of "AT FR GR IS LI NO AX GF GP MQ MF RE YT".split(" ")) {
-      expect(SIGNUP_COUNTRIES).not.toContain(code);
+    const leftOut = "AT FR GR IS LI NO AX GF GP MQ MF RE YT CU IR KP SY";
+    for (const code of leftOut.split(" ")) {
+      expect(body.countries).not.toContain(code);
     }
   });
 });

@@ -13,6 +13,8 @@ const LEFT_OUT = new Set([
   // Martinique, Saint Martin, Réunion and Mayotte. Territories linked to a
   // member but outside the EU (such as Greenland or Aruba) are not left out.
   ..."AX GF GP MQ MF RE YT".split(" "),
+  // Also not offered at sign-up: Cuba, Iran, North Korea and Syria
+  ..."CU IR KP SY".split(" "),
 ]);
 
 /** Every assigned ISO 3166-1 alpha-2 code. */
