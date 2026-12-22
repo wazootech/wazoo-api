@@ -615,6 +615,10 @@ export type ExportUserMeResponses = {
             createTime: string;
             country: string | null;
             countryGivenAt: string | null;
+            ageConfirmedAt: string | null;
+            plan: string;
+            stripeCustomerId: string | null;
+            stripeSubscriptionId: string | null;
         };
         worlds: Array<{
             id: string;

@@ -23,6 +23,10 @@ export const exportRoute = createRoute({
               ...UserSchema.shape,
               country: z.string().nullable(),
               countryGivenAt: z.string().nullable(),
+              ageConfirmedAt: z.string().nullable(),
+              plan: z.string(),
+              stripeCustomerId: z.string().nullable(),
+              stripeSubscriptionId: z.string().nullable(),
             }),
             worlds: z.array(
               z.object({
