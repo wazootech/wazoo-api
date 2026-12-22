@@ -16,6 +16,14 @@ export interface UserRow extends Record<string, unknown> {
   country_given_at?: string | null;
 }
 
+/** ExportedUserRow is the whole account, as the privacy policy says we keep it. */
+export interface ExportedUserRow extends UserRow {
+  age_confirmed_at: string | null;
+  plan: string;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+}
+
 export function userResource(row: UserRow) {
   return {
     uid: row.uid,

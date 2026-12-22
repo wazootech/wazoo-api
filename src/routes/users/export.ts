@@ -3,7 +3,7 @@ import type { AppEnv } from "../../env";
 import { db } from "@/lib/db";
 import { requireScope, respond } from "@/lib/http";
 import { readUserDailyCounts, usageUnavailable } from "@/lib/world-usage";
-import { requireUserToken, userResource, type UserRow } from "./shared";
+import { requireUserToken, userResource, type ExportedUserRow } from "./shared";
 
 import { exportRoute } from "./export-route";
 
@@ -16,7 +16,7 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
     const user = await database
       .prepare("SELECT * FROM users WHERE uid = ?")
       .bind(userUid)
-      .first<UserRow>();
+      .first<ExportedUserRow>();
     if (!user) {
       return respond(
         c,
@@ -71,6 +71,10 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
         ...userResource(user),
         country: user.country ?? null,
         countryGivenAt: user.country_given_at ?? null,
+        ageConfirmedAt: user.age_confirmed_at,
+        plan: user.plan,
+        stripeCustomerId: user.stripe_customer_id,
+        stripeSubscriptionId: user.stripe_subscription_id,
       },
       worlds: (worlds.results ?? []).map((w) => ({
         id: w.world_id,

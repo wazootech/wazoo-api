@@ -1515,6 +1515,21 @@
                         "countryGivenAt": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "ageConfirmedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "plan": {
+                          "type": "string"
+                        },
+                        "stripeCustomerId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "stripeSubscriptionId": {
+                          "type": "string",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -1524,7 +1539,11 @@
                         "state",
                         "createTime",
                         "country",
-                        "countryGivenAt"
+                        "countryGivenAt",
+                        "ageConfirmedAt",
+                        "plan",
+                        "stripeCustomerId",
+                        "stripeSubscriptionId"
                       ]
                     },
                     "worlds": {
