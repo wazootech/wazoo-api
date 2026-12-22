@@ -4,13 +4,13 @@ import type { AppEnv } from "../../env";
 import { findOrCreateUser, redeemCode } from "./verify-helpers";
 import { rateLimit } from "../../lib/ratelimit";
 import { respond } from "../../lib/http";
+import { readEmail } from "../../lib/email-address";
 import { emailRateLimit } from "../../lib/email-rate-limit";
 
 export function registerVerify(app: OpenAPIHono<AppEnv>) {
   app.post("/v1/auth/verify", async (c) => {
     const body = await c.req.json().catch(() => ({}));
-    const email =
-      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const email = readEmail(body.email);
     const code = typeof body.code === "string" ? body.code.trim() : "";
     const ageConfirmed =
       typeof body.ageConfirmed === "boolean" ? body.ageConfirmed : false;
