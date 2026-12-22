@@ -9,6 +9,20 @@ const reads = [
   ["wazoo_get_provenance", { subject: "urn:a" }],
 ] as const;
 
+it("rejects unknown arguments on every read tool before calling out", async () => {
+  h.worldsApiMock.mockClear();
+  const worldId = "w_00000000000000000000000001";
+  for (const [name, args] of [
+    ...reads.map(([tool, rest]) => [tool, { worldId, ...rest }] as const),
+    ["wazoo_list_worlds", {}] as const,
+  ]) {
+    const res = await call(name, { ...args, filters: {} });
+    expect(res.error ?? res.result.isError, name).toBeTruthy();
+    expect(JSON.stringify(res), name).toMatch(/unrecognized/i);
+  }
+  expect(h.worldsApiMock).not.toHaveBeenCalled();
+});
+
 it.each(["suspended", "deleted", "unowned"])(
   "refuses every read tool on a world that is %s before minting a key",
   async (kind) => {

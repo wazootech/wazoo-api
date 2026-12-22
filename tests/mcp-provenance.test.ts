@@ -97,7 +97,7 @@ it("preserves a fact without recorded history", async () => {
   expect(JSON.parse(result.content[0].text)).toEqual(body);
   expect(queries).toEqual([{ subject: fact.subject }]);
 });
-it("passes through instructions when provenance is disabled", async () => {
+it("points to the console when provenance is disabled", async () => {
   respond(
     {
       error: {
@@ -111,7 +111,8 @@ it("passes through instructions when provenance is disabled", async () => {
   const result = await lookup();
   expect(result.isError).toBe(true);
   expect(result.content[0].text).toContain("PROVENANCE_NOT_ENABLED");
-  expect(result.content[0].text).toContain("PATCH /worlds/{worldId}");
+  expect(result.content[0].text).toContain("https://console.wazoo.dev");
+  expect(result.content[0].text).not.toContain("PATCH");
 });
 it("rejects a different owner before minting a key", async () => {
   const login = await post("/v1/auth/workos", ADMIN_TOKEN, {

@@ -56,7 +56,18 @@ export async function runProvenance(
   deps: McpDeps,
   { worldId, ...body }: ProvenanceRequest & { worldId: string },
 ) {
-  return callWorld(deps, worldId, "provenance", body);
+  try {
+    return await callWorld(deps, worldId, "provenance", body);
+  } catch (error) {
+    // The Worlds API suggests a PATCH that platform callers cannot send.
+    if (String(error).includes("PROVENANCE_NOT_ENABLED")) {
+      throw new Error(
+        "PROVENANCE_NOT_ENABLED: Provenance is off for this world. Turn on Recording on the world's Provenance page at https://console.wazoo.dev. Changes made while it is off are never recorded.",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
 }
 
 export async function runListWorlds(deps: McpDeps): Promise<unknown> {

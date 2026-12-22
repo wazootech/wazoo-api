@@ -43,7 +43,7 @@ function buildServer(c: Context<AppEnv>, deps: McpDeps): McpServer {
     "wazoo_sparql_query",
     {
       description: "Execute a SPARQL query against a world's RDF graph",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         worldId: z.string().describe("World ID to query"),
         query: z.string().describe("SPARQL query string"),
       }),
@@ -62,7 +62,7 @@ function buildServer(c: Context<AppEnv>, deps: McpDeps): McpServer {
     "wazoo_get_provenance",
     {
       description:
-        "Look up when a subject’s current facts were written or removed, by which API key and from what source. Facts without a recorded event omit the writer and time.",
+        "Look up when a subject’s current facts were written or removed, by which API key and from what source. Facts without a recorded event omit the writer and time. Deleted facts return nothing.",
       inputSchema: provenanceInput,
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
@@ -79,7 +79,7 @@ function buildServer(c: Context<AppEnv>, deps: McpDeps): McpServer {
     "wazoo_list_worlds",
     {
       description: "List all worlds accessible to the authenticated user",
-      inputSchema: z.object({}),
+      inputSchema: z.strictObject({}),
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
     async () => {
