@@ -17,7 +17,10 @@ export const exportRoute = createRoute({
       content: {
         "application/json": {
           schema: z.object({
-            user: UserSchema.extend({
+            // Spelled out, not extended: the breaking-change check can't see
+            // the User fields through the allOf that extend() writes.
+            user: z.object({
+              ...UserSchema.shape,
               country: z.string().nullable(),
               countryGivenAt: z.string().nullable(),
             }),

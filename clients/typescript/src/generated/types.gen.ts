@@ -607,7 +607,12 @@ export type ExportUserMeResponses = {
      * User data export
      */
     200: {
-        user: User & {
+        user: {
+            uid: string;
+            email: string;
+            displayName: string | null;
+            state: 'ACTIVE';
+            createTime: string;
             country: string | null;
             countryGivenAt: string | null;
         };

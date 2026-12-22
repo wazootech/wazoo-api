@@ -1485,27 +1485,46 @@
                   "type": "object",
                   "properties": {
                     "user": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/User"
+                      "type": "object",
+                      "properties": {
+                        "uid": {
+                          "type": "string"
                         },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "country": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "countryGivenAt": {
-                              "type": "string",
-                              "nullable": true
-                            }
-                          },
-                          "required": [
-                            "country",
-                            "countryGivenAt"
+                        "email": {
+                          "type": "string",
+                          "format": "email"
+                        },
+                        "displayName": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE"
                           ]
+                        },
+                        "createTime": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "country": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "countryGivenAt": {
+                          "type": "string",
+                          "nullable": true
                         }
+                      },
+                      "required": [
+                        "uid",
+                        "email",
+                        "displayName",
+                        "state",
+                        "createTime",
+                        "country",
+                        "countryGivenAt"
                       ]
                     },
                     "worlds": {
