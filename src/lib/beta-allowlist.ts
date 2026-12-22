@@ -1,6 +1,8 @@
 import { getAccessToken } from "./sheets-auth";
 
+import { sha256Hex } from "./crypto";
 interface AllowlistCache {
+  source: string;
   emails: Set<string>;
   expiresAt: number;
 }
@@ -50,18 +52,21 @@ export async function getApprovedEmails(
     );
   }
 
-  if (cache && cache.expiresAt > Date.now()) {
+  const source = await sha256Hex(
+    JSON.stringify([targetSheetId, serviceAccountKey]),
+  );
+  if (cache?.source === source && cache.expiresAt > Date.now()) {
     return cache.emails;
   }
 
   try {
     const emails = await fetchAllowlist(serviceAccountKey, targetSheetId);
-    cache = { emails, expiresAt: Date.now() + TTL_MS };
+    cache = { source, emails, expiresAt: Date.now() + TTL_MS };
     return emails;
   } catch (error) {
     // A stale allowlist is still a real allowlist, so serve it rather than
     // locking every beta user out over a transient Sheets error.
-    if (cache) {
+    if (cache?.source === source) {
       console.error(
         "[beta-allowlist] Sheets fetch failed; serving stale allowlist",
         error,

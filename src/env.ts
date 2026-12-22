@@ -3,8 +3,7 @@ export type Bindings = {
   /**
    * Deployment label: "prod", "preview" (PR previews, wrangler.preview.toml),
    * or "dev" / "test" locally. An unset or unknown value
-   * is treated as deployed and trusts no preview origin (see lib/cors-origin.ts
-   * and lib/email.ts).
+   * is treated as deployed and trusts no preview origin (see lib/cors-origin.ts).
    */
   WAZOO_ENV?: string;
   API_BASE_URL?: string;

@@ -86,6 +86,12 @@ export function registerConfirmDeletion(app: OpenAPIHono<AppEnv>) {
       }
     }
 
+    // Block provisioning before deleting the namespace. A failed delete can be retried.
+    await database
+      .prepare("UPDATE users SET state = 'deleting' WHERE uid = ?")
+      .bind(userUid)
+      .run();
+
     // Mark every world for this user (namespace) deleted in worlds-api so the
     // purge sweep destroys the underlying databases after the grace period.
     const worldsRes = await deleteNamespaceWorlds({

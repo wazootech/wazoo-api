@@ -50,7 +50,7 @@ async function forward(
 
 export function registerEmbeddingProviderRoutes(app: OpenAPIHono<AppEnv>) {
   app.openapi(listRoute, async (c) => {
-    requireScope(c, "users.read");
+    requireScope(c, "users.write");
     return (await forward(c, callerNamespace(c), "", {
       method: "GET",
     })) as never;
@@ -81,7 +81,7 @@ export function registerEmbeddingProviderRoutes(app: OpenAPIHono<AppEnv>) {
   });
 
   app.openapi(getRoute, async (c) => {
-    requireScope(c, "users.read");
+    requireScope(c, "users.write");
     const { provider } = c.req.valid("param");
     return (await forward(c, callerNamespace(c), `/${provider}`, {
       method: "GET",

@@ -1,5 +1,7 @@
+import { adminAuditStatement } from "../../lib/audit";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
+import { HTTPException } from "hono/http-exception";
 import { all, db } from "../../lib/db";
 import { isAdmin, requireScope, resolveUser, respond } from "../../lib/http";
 import { createPlatformToken } from "./create";
@@ -30,6 +32,8 @@ export function registerTokensRoutes(app: OpenAPIHono<AppEnv>) {
     requireScope(c, "users.read");
     const auth = c.get("auth");
     const database = db(c.env);
+    if (!auth.userUid && !isAdmin(c))
+      throw new HTTPException(403, { message: "User or admin token required" });
     const rows = auth.userUid
       ? await all(
           database
@@ -76,12 +80,16 @@ export function registerTokensRoutes(app: OpenAPIHono<AppEnv>) {
         .bind(auth.userUid, c.req.param("tokenName"))
         .run();
     } else if (isAdmin(c)) {
-      await db(c.env)
-        .prepare(
-          "DELETE FROM platform_api_tokens WHERE name = ? AND kind != 'ADMIN'",
-        )
-        .bind(c.req.param("tokenName"))
-        .run();
+      await db(c.env).batch([
+        {
+          sql: "DELETE FROM platform_api_tokens WHERE name = ? AND kind != 'ADMIN'",
+          args: [c.req.param("tokenName")],
+        },
+        adminAuditStatement(c, {
+          action: "tokens.deleteByName",
+          targetResourceName: `platformTokens/${c.req.param("tokenName")}`,
+        }),
+      ]);
     }
     return respond(c, { token: c.req.param("tokenName") });
   });

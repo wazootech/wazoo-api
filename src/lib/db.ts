@@ -12,9 +12,15 @@ export type BoundStatement = {
   run(): Promise<{ changes: number }>;
 };
 
+/** BatchStatement is a parameterized write in a D1 transaction. */
+export interface BatchStatement {
+  sql: string;
+  args?: unknown[];
+}
+
 export type Database = {
   prepare(sql: string): PreparedStatement;
-  batch(statements: Array<{ sql: string; args?: unknown[] }>): Promise<void>;
+  batch(statements: BatchStatement[]): Promise<void>;
 };
 
 /** Returns the D1 binding from the worker environment. */
