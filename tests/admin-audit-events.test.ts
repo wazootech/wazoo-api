@@ -91,6 +91,7 @@ describe("GET /v1/admin/audit-events (wazoo-api#81)", () => {
           email: TEST_EMAIL,
           displayName: "Audit User",
           ageConfirmed: true,
+          country: "US",
         }),
       },
       env,

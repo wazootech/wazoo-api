@@ -61,6 +61,7 @@ const EXCLUDED: Record<string, string> = {
   "GET /ready": "public readiness probe, no tenant data",
   "GET /openapi.json": "public API document",
   "POST /v1/stripe/webhook": "Stripe-signed; tests/checkout-webhook.test.ts",
+  "GET /v1/auth/countries": "public list of sign-up countries",
   "POST /v1/auth/login": "unauthenticated OTP start, no tenant addressed",
   "POST /v1/auth/verify": "unauthenticated OTP check, no tenant addressed",
   "POST /v1/auth/workos-session": "redirects to POST /v1/auth/workos",

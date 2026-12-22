@@ -151,6 +151,7 @@ export function useWorldsHarness() {
           email: TEST_EMAIL,
           displayName: "Worlds User",
           ageConfirmed: true,
+          country: "US",
         }),
       },
       env,

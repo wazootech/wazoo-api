@@ -203,6 +203,7 @@ export function useCheckoutHarness() {
         email: "payer@example.com",
         displayName: "Payer",
         ageConfirmed: true,
+        country: "US",
       }),
     });
     expect(session.status).toBe(201);

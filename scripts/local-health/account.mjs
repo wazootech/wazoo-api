@@ -5,7 +5,7 @@ import { assertOk, authHeaders, BASE_URL, test, testEmail } from "./harness.mjs"
 export async function checkUser() {
   await test("GET /v1/users/me?email=... creates/returns user", async () => {
     const res = await fetch(
-      `${BASE_URL}/v1/users/me?email=${encodeURIComponent(testEmail)}`,
+      `${BASE_URL}/v1/users/me?email=${encodeURIComponent(testEmail)}&ageConfirmed=true&country=US`,
       { headers: authHeaders() },
     );
     const body = await res.json();

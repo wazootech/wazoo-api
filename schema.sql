@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT,
   state TEXT NOT NULL DEFAULT 'active',
   age_confirmed_at TEXT,
+  country TEXT,
+  country_given_at TEXT,
   plan TEXT NOT NULL DEFAULT 'free',
   stripe_customer_id TEXT,
   stripe_subscription_id TEXT,

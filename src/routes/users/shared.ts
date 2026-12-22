@@ -11,6 +11,9 @@ export interface UserRow extends Record<string, unknown> {
   display_name: string | null;
   state: string;
   create_time: string;
+  /** Null for accounts from before the question; absent before the migration. */
+  country?: string | null;
+  country_given_at?: string | null;
 }
 
 export function userResource(row: UserRow) {
