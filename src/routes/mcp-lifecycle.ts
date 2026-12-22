@@ -3,6 +3,7 @@ import * as z from "zod/v4";
 import { db } from "../lib/db";
 import { callWorld } from "../lib/mcp-call";
 import type { WriteDeps } from "../lib/mcp-tokens";
+import type { WorldRow } from "./worlds/shared";
 import { worldsAdminClient, worldsApiErrorDetail } from "../lib/worlds-client";
 
 /** saveDescription reports a partial success after provisioning has committed. */
@@ -68,18 +69,28 @@ async function drop(deps: WriteDeps, id: string, revision: string) {
 }
 
 /**
- * reconcileDrop finishes an earlier deletion that never reached this database.
- * It returns null unless the caller's world is definitely gone.
+ * previewWorld asks the Worlds API for a preview. If a world to delete is
+ * definitely gone, it finishes that earlier deletion here instead.
  */
-export async function reconcileDrop(
+export async function previewWorld(
   deps: WriteDeps,
-  id: string,
-  updated: string | undefined,
+  row: WorldRow,
+  change: { kind: string },
 ) {
-  if (!updated || !(await isGone(deps, id))) return null;
-  const result = reconciled(Date.now());
-  await markDeleted(deps, id, updated, result);
-  return result;
+  const id = row.world_id;
+  try {
+    return { response: await callWorld(deps, id, "mcp", { change }) };
+  } catch (error) {
+    if (change.kind !== "drop" || !row.update_time || !(await isGone(deps, id)))
+      throw error;
+    const deleted = reconciled(Date.now());
+    await markDeleted(deps, id, row.update_time, deleted);
+    const message =
+      "This world was already deleted. No confirmation is needed.";
+    return {
+      finished: { worldId: id, name: row.display_name, ...deleted, message },
+    };
+  }
 }
 
 /** applyDrop mirrors the data-plane deletion only for the confirmed world version. */

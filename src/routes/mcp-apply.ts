@@ -6,7 +6,7 @@ import * as z from "zod/v4";
 import type { AppEnv } from "../env";
 import { quotaStatus } from "../lib/quota";
 import { isAdmin } from "../lib/http";
-import { applyDrop, reconcileDrop, saveDescription } from "./mcp-lifecycle";
+import { applyDrop, previewWorld, saveDescription } from "./mcp-lifecycle";
 import { worldId } from "../lib/schemas";
 import { callWorld } from "../lib/mcp-call";
 import { changeSchema, shapes, type Change } from "../lib/mcp-change";
@@ -55,21 +55,8 @@ export async function prepare(c: Ctx, deps: WriteDeps, input: Change) {
   }
   const { worldId: id, ...change } = input;
   const row = await owned(c, deps, id);
-  let response: unknown;
-  try {
-    response = await callWorld(deps, id, "mcp", { change });
-  } catch (error) {
-    const deletion =
-      change.kind === "drop" &&
-      (await reconcileDrop(deps, id, row.update_time));
-    if (!deletion) throw error;
-    return {
-      worldId: id,
-      name: row.display_name,
-      ...deletion,
-      message: "This world was already deleted. No confirmation is needed.",
-    };
-  }
+  const { finished, response } = await previewWorld(deps, row, change);
+  if (finished) return finished;
   const result = preview.parse(response);
   const { revision, ...delta } = result;
   const details = { worldId: id, name: row.display_name, change, ...delta };
