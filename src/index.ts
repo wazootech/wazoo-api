@@ -1,6 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
-import type { AppEnv } from "./env";
+import type { AppEnv, Bindings } from "./env";
 import { registerAuthRoutes } from "./routes/auth";
 import { registerBillingRoutes, stripeWebhook } from "./routes/billing";
 import { registerHealthRoutes } from "./routes/health";
@@ -15,6 +15,7 @@ import { registerPlanRoutes } from "./routes/plans";
 import { registerCheckoutRoutes } from "./routes/checkout";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
+import { alertOnDatabaseSize } from "./lib/size-alert";
 
 const app = new OpenAPIHono<AppEnv>();
 
@@ -85,4 +86,7 @@ export const openApiDocOptions = {
 
 app.doc("/openapi.json", openApiDocOptions);
 
-export default app;
+/** The Worker: the API, and an hourly check of the shared database's size. */
+export default Object.assign(app, {
+  scheduled: (_event: unknown, env: Bindings) => alertOnDatabaseSize(env),
+});

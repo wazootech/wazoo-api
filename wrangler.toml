@@ -7,6 +7,10 @@ routes = [
   { pattern = "api.wazoo.dev", custom_domain = true }
 ]
 
+# Checks how full the database of worlds-api is.
+[triggers]
+crons = ["17 * * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "wazoo-api"
@@ -18,6 +22,8 @@ CONSOLE_URL = "https://console.wazoo.dev"
 WORLDS_API_URL = "https://data.wazoo.dev"
 WAZOO_ENV = "prod"
 OTP_FROM_ADDRESS = "Wazoo <noreply@mail.wazoo.dev>"
+# Who hears that the database of worlds-api is filling up.
+ALERT_EMAIL = "ethan@wazoo.dev"
 
 [observability]
 enabled = true

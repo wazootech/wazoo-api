@@ -16,6 +16,8 @@ export type Bindings = {
   CONSOLE_URL?: string;
   RESEND_API_KEY?: string;
   OTP_FROM_ADDRESS?: string;
+  /** Gets the database size alert. Unset turns the alert off. */
+  ALERT_EMAIL?: string;
   WORKOS_API_KEY?: string;
   WORKOS_CLIENT_ID?: string;
   WAZOO_PLATFORM_ADMIN_TOKEN?: string;
@@ -47,6 +49,7 @@ export function bindingsFromProcessEnv(): Bindings {
     "CONSOLE_URL",
     "RESEND_API_KEY",
     "OTP_FROM_ADDRESS",
+    "ALERT_EMAIL",
     "WORKOS_API_KEY",
     "WORKOS_CLIENT_ID",
     "WAZOO_PLATFORM_ADMIN_TOKEN",
