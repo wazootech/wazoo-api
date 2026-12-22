@@ -1,18 +1,10 @@
 import { revokeWorldKeys } from "../../lib/world-key-revocation";
-import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { z } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { requireScope, respond } from "../../lib/http";
 import { updateWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
-import {
-  UpdateWorldBodySchema,
-  WorldSingleSchema,
-  worldIdParam,
-  emailQuery,
-} from "../../lib/schemas";
 import {
   currentUser,
   notFound,
@@ -21,40 +13,7 @@ import {
   type WorldRow,
 } from "./shared";
 import { writeWorldState } from "./state-writes";
-
-const updateRoute = createRoute({
-  method: "patch",
-  path: "/v1/worlds/{worldId}",
-  tags: ["Worlds"],
-  operationId: "updateWorld",
-  summary: "Update world",
-  "x-mint": { metadata: { title: "Update world" } },
-  security: [{ bearerPlatformToken: [] }],
-  request: {
-    params: worldIdParam,
-    query: emailQuery,
-    body: {
-      required: true,
-      content: { "application/json": { schema: UpdateWorldBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: "Updated World",
-      content: { "application/json": { schema: WorldSingleSchema } },
-    },
-    400: {
-      description: "Bad request",
-      content: {
-        "application/json": {
-          schema: z.object({
-            error: z.object({ code: z.string(), message: z.string() }),
-          }),
-        },
-      },
-    },
-  },
-});
+import { updateRoute } from "./update-route";
 
 export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
   app.openapi(updateRoute, async (c) => {
