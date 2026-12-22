@@ -12,6 +12,20 @@ import {
 } from "./routes";
 
 export function registerTokensRoutes(app: OpenAPIHono<AppEnv>) {
+  // Internal console logout. Never accept a token name or user from the caller.
+  app.post("/v1/auth/logout", async (c) => {
+    const { tokenId, userUid } = c.get("auth");
+    if (userUid) {
+      await db(c.env)
+        .prepare(
+          "DELETE FROM platform_api_tokens WHERE uid = ? AND user_uid = ? AND kind = 'USER' AND name GLOB 'console-session-[0-9]*'",
+        )
+        .bind(tokenId, userUid)
+        .run();
+    }
+    return c.body(null, 204);
+  });
+
   app.openapi(listRoute, async (c) => {
     requireScope(c, "users.read");
     const auth = c.get("auth");
