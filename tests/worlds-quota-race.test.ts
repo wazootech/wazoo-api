@@ -93,6 +93,7 @@ describe("concurrent POST /v1/worlds respects maxWorlds (wazoo-api#150)", () => 
     );
     expect(deletes.length).toBe(8); // 4 worlds + 4 minted keys
     const rejected = responses.find((r) => r.status === 429)!;
+    expect(rejected.headers.get("Retry-After")).toBe("60");
     const body = (await rejected.json()) as {
       error: { code: string };
       quota: { state: string };

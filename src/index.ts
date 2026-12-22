@@ -26,9 +26,18 @@ app.use(
       corsOrigin(origin, (c.env as AppEnv["Bindings"] | undefined)?.WAZOO_ENV),
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
+    exposeHeaders: ["RateLimit-Policy", "RateLimit", "Retry-After"],
     maxAge: 86400,
   }),
 );
+
+// Capacity quotas have no reset time. Advise a minimum backoff without
+// overriding a timed limiter's more precise retry interval.
+app.use("*", async (c, next) => {
+  await next();
+  if (c.res.status === 429 && !c.res.headers.has("Retry-After"))
+    c.header("Retry-After", "60");
+});
 
 app.onError(errorHandler);
 app.notFound((c) =>

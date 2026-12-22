@@ -202,3 +202,25 @@ GitHub Actions checks pull requests and `main`. It holds no Cloudflare or Infisi
 Docker Compose is not a supported runtime for this service because D1 is a
 Cloudflare-managed binding. Use Wrangler for local development and D1 schema
 initialization.
+
+## Authentication rate limits
+
+Requests with the required fields count toward separate per-IP windows.
+`POST /v1/auth/login` allows five requests per minute. It always returns the same
+acknowledgment to protect allowlist membership. `POST /v1/auth/verify` allows ten
+attempts per minute. Further attempts return 429.
+
+The headers follow [IETF HTTPAPI draft 12](https://www.ietf.org/archive/id/draft-ietf-httpapi-ratelimit-headers-12.html).
+
+```http
+RateLimit-Policy: "verify";q=10;w=60
+RateLimit: "verify";a=0;w=17
+Retry-After: 17
+```
+
+The policy gives the request quota and window in seconds. The second header
+gives available requests and seconds left in this window. When availability
+reaches zero, wait for that window to end. On a verification 429, wait at
+least the number of seconds in `Retry-After`. World and usage quotas have no
+automatic reset. Their 429 responses recommend a minimum 60-second backoff.
+Resolve the quota before retrying.
