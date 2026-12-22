@@ -4,7 +4,9 @@ import { worldsApiToolError } from "../lib/mcp-result";
 import type { Context } from "hono";
 import * as z from "zod/v4";
 import type { AppEnv } from "../env";
-import { db } from "../lib/db";
+import { quotaStatus } from "../lib/quota";
+import { isAdmin } from "../lib/http";
+import { applyDrop, saveDescription } from "./mcp-lifecycle";
 import { worldId } from "../lib/schemas";
 import { callWorld } from "../lib/mcp-call";
 import { changeSchema, shapes, type Change } from "../lib/mcp-change";
@@ -35,6 +37,11 @@ async function owned(c: Ctx, deps: WriteDeps, id: string) {
 /** prepare previews the change with no data-plane write authority. */
 export async function prepare(c: Ctx, deps: WriteDeps, input: Change) {
   if (input.kind === "create") {
+    if (
+      !isAdmin(c) &&
+      (await quotaStatus(c, deps.userUid)).state === "THROTTLED"
+    )
+      throw new Error("User has reached the alpha World limit");
     const added = shapes(input);
     if (JSON.stringify(input).length > 48000)
       throw new Error("Schema too large");
@@ -90,15 +97,22 @@ async function create(
   );
   const result = await res.json();
   if (!res.ok) throw new Error(JSON.stringify(result));
-  const id = z.object({ world: z.object({ id: worldId }) }).parse(result)
-    .world.id;
-  if (input.description)
-    await db(deps.env)
-      .prepare(
-        "INSERT INTO mcp_world_descriptions(world_id,description) VALUES(?,?)",
-      )
-      .bind(id, input.description)
-      .run();
+  const { world } = z
+    .object({ world: z.object({ id: worldId }).passthrough() })
+    .parse(result);
+  const id = world.id;
+  if (
+    input.description &&
+    !(await saveDescription(deps, id, input.description))
+  ) {
+    return {
+      id,
+      result: {
+        world,
+        warning: "World created, but its description could not be saved.",
+      },
+    };
+  }
   return { id, result };
 }
 
@@ -119,26 +133,12 @@ export async function confirm(c: Ctx, deps: WriteDeps, token: string) {
   }
   const { worldId: id, ...change } = input;
   const row = await owned(c, deps, id);
-  if (!revision || updated !== row.update_time)
+  if (!revision || !updated || updated !== row.update_time)
     throw new Error("World changed. Prepare a new preview.");
-  const result = await callWorld(
-    deps,
-    id,
-    "mcp",
-    { change, revision },
-    "data:write",
-  );
-  if (change.kind === "drop") {
-    const { deletedAt, expireAt } = z
-      .object({ deletedAt: z.string(), expireAt: z.string() })
-      .parse(result);
-    await db(deps.env)
-      .prepare(
-        "UPDATE worlds SET state='deleted', purge_status='pending',delete_time=?,expire_time=?,update_time=? WHERE user_uid=? AND world_id=?",
-      )
-      .bind(deletedAt, expireAt, deletedAt, deps.userUid, id)
-      .run();
-  }
+  const result =
+    change.kind === "drop"
+      ? await applyDrop(deps, id, revision, row.update_time)
+      : await callWorld(deps, id, "mcp", { change, revision }, "data:write");
   await markApplied(deps, hash, id);
   return result;
 }

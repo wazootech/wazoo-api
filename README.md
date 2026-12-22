@@ -23,7 +23,9 @@ Control-plane API for Wazoo. This repo owns the `api.wazoo.dev` Cloudflare Worke
 
 ## MCP tools
 
-Use a user token with `worlds.read` at `/mcp`. Add `worlds.write` for writes.
+Use a user token with `worlds.read` at `/mcp`. Default platform
+tokens already include `worlds.write`. A client with that scope can preview
+and confirm a deletion on its own. Give read-only clients only `worlds.read`.
 
 1. Call a tool below to preview the change.
 1. Check the target, added facts, and removed facts. Fix any SHACL violations.

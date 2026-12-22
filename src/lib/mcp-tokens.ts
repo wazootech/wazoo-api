@@ -59,7 +59,7 @@ export async function claimPreview(deps: WriteDeps, token: string) {
     throw new Error("Expired token. Prepare a new preview.");
   const result = await database
     .prepare(
-      "UPDATE mcp_changes SET used_at=? WHERE token_hash=? AND user_uid=? AND client_uid=? AND used_at IS NULL AND expires_at>?",
+      "UPDATE mcp_changes SET used_at=?,payload='{}' WHERE token_hash=? AND user_uid=? AND client_uid=? AND used_at IS NULL AND expires_at>?",
     )
     .bind(now, ...identity, now)
     .run();
