@@ -33,12 +33,13 @@ export function registerLogin(app: OpenAPIHono<AppEnv>) {
       return c.json({ ok: true });
     }
 
-    const workos = new WorkOS(apiKey);
-    try {
-      await workos.userManagement.createMagicAuth({ email });
-    } catch {
-      return c.json({ ok: true });
-    }
+    // Sent after the reply: how long WorkOS takes must not say whether the
+    // email has an account.
+    c.executionCtx.waitUntil(
+      new WorkOS(apiKey).userManagement
+        .createMagicAuth({ email })
+        .catch(() => console.error("[login] could not send a sign-in code")),
+    );
 
     return c.json({ ok: true });
   });

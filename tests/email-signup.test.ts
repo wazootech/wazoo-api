@@ -115,6 +115,18 @@ describe("email sign-up is open and limited per email", () => {
     expect(res.body.token).toMatch(/^wzp_/);
   });
 
+  it("answers the same, without waiting, whether or not WorkOS sends", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const send of [
+      () => new Promise<object>(() => {}),
+      () => Promise.reject(new Error("no such user")),
+    ]) {
+      sendCode.mockImplementationOnce(send);
+      expect(await login(EMAIL)).toEqual({ status: 200, body: { ok: true } });
+    }
+    quiet.mockRestore();
+  });
+
   it.each([undefined, false])(
     "creates no account when ageConfirmed is %s",
     async (ageConfirmed) => {
