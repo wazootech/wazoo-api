@@ -1,7 +1,8 @@
+import { adminAuditStatement } from "../../lib/audit";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { createToken, sha256Hex } from "../../lib/crypto";
-import { db, id } from "../../lib/db";
+import { db, id, type BatchStatement } from "../../lib/db";
 import { requireAuth, requireScope, respond } from "../../lib/http";
 import { SESSION_DEFAULT_SCOPES } from "../../lib/scopes";
 
@@ -47,14 +48,15 @@ export function registerWorkos(app: OpenAPIHono<AppEnv>) {
       .bind(email)
       .first<{ uid: string }>();
 
+    const writes: BatchStatement[] = [];
     let userUid: string;
     if (existing) {
       userUid = existing.uid;
       if (displayName) {
-        await database
-          .prepare("UPDATE users SET display_name = ? WHERE uid = ?")
-          .bind(displayName, userUid)
-          .run();
+        writes.push({
+          sql: "UPDATE users SET display_name = ? WHERE uid = ?",
+          args: [displayName, userUid],
+        });
       }
     } else {
       if (!ageConfirmed) {
@@ -71,12 +73,10 @@ export function registerWorkos(app: OpenAPIHono<AppEnv>) {
         );
       }
       userUid = id();
-      await database
-        .prepare(
-          "INSERT INTO users (uid, email, display_name, age_confirmed_at) VALUES (?, ?, ?, ?)",
-        )
-        .bind(userUid, email, displayName, new Date().toISOString())
-        .run();
+      writes.push({
+        sql: "INSERT INTO users (uid, email, display_name, age_confirmed_at) VALUES (?, ?, ?, ?)",
+        args: [userUid, email, displayName, new Date().toISOString()],
+      });
     }
 
     const token = createToken("wzp");
@@ -84,19 +84,24 @@ export function registerWorkos(app: OpenAPIHono<AppEnv>) {
     const expiresAt = new Date(
       Date.now() + 30 * 24 * 60 * 60 * 1000,
     ).toISOString();
-    await database
-      .prepare(
-        "INSERT INTO platform_api_tokens (uid, user_uid, name, token_hash, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
-      )
-      .bind(
-        tokenId,
-        userUid,
-        `console-session-${Date.now()}`,
-        await sha256Hex(token),
-        SESSION_DEFAULT_SCOPES,
-        expiresAt,
-      )
-      .run();
+    await database.batch([
+      ...writes,
+      {
+        sql: "INSERT INTO platform_api_tokens (uid, user_uid, name, token_hash, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+        args: [
+          tokenId,
+          userUid,
+          `console-session-${Date.now()}`,
+          await sha256Hex(token),
+          SESSION_DEFAULT_SCOPES,
+          expiresAt,
+        ],
+      },
+      adminAuditStatement(c, {
+        action: "auth.workosSession",
+        targetResourceName: `users/${userUid}`,
+      }),
+    ]);
 
     return respond(c, { token, expiresAt }, 201);
   });

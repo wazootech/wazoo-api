@@ -82,6 +82,16 @@ Optional Stripe variables:
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRICE_ID`
 
+## Credential access and account deletion
+
+Reading embedding provider credentials requires `users.write`. The list and
+detail endpoints expose a fingerprint and the last four characters of the key.
+
+Account deletion cancels Stripe billing first to avoid charging a deleted user.
+If the Worlds API then fails, new world creation stays blocked. The plan can
+still show Pro until Stripe delivers its webhook. Retry deletion. A missing
+Stripe subscription counts as canceled.
+
 ## Health checks
 
 - Local: `pnpm run health:local`

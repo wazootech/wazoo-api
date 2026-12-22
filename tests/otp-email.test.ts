@@ -23,7 +23,7 @@ describe("sendOtpEmail fails closed without RESEND_API_KEY (wazoo-api#90)", () =
     send.mockClear();
   });
 
-  for (const wazooEnv of ["prod", "qa", undefined, "staging"]) {
+  for (const wazooEnv of ["dev", "test", "prod", "qa", undefined, "staging"]) {
     it(`throws and never logs the code when WAZOO_ENV is ${String(wazooEnv)}`, async () => {
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -36,14 +36,12 @@ describe("sendOtpEmail fails closed without RESEND_API_KEY (wazoo-api#90)", () =
     });
   }
 
-  for (const wazooEnv of ["dev", "test"]) {
-    it(`logs the code locally when WAZOO_ENV is ${wazooEnv}`, async () => {
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
-      await sendOtpEmail(EMAIL, OTP, env({ WAZOO_ENV: wazooEnv }));
-      expect(log.mock.calls.flat().join(" ")).toContain(OTP);
-      expect(send).not.toHaveBeenCalled();
-    });
-  }
+  it("rejects HTML in verification codes", async () => {
+    await expect(
+      sendOtpEmail(EMAIL, "<b>123</b>", env({ RESEND_API_KEY: "test" })),
+    ).rejects.toThrow("Invalid verification code");
+    expect(send).not.toHaveBeenCalled();
+  });
 
   it("sends through Resend when the key is configured, even in prod", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});

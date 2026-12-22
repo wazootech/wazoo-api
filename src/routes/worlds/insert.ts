@@ -25,17 +25,24 @@ export interface NewWorldRow {
 const COLUMNS =
   "world_id, user_uid, display_name, region, create_time, update_time";
 
-/** Inserts the world row; resolves false when the user is already at the cap. */
+/** Inserts the world row; resolves false at the cap or during account deletion. */
 export async function insertWorldRow(
   database: Database,
   w: NewWorldRow,
 ): Promise<boolean> {
   const values = [w.worldId, w.userUid, w.displayName, w.region, w.now, w.now];
   const capped = w.maxWorlds !== undefined;
-  const sql = capped
-    ? `INSERT INTO worlds (${COLUMNS}) SELECT ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM worlds WHERE user_uid = ? AND state != 'deleted') < ?`
-    : `INSERT INTO worlds (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)`;
-  const args = capped ? [...values, w.userUid, w.maxWorlds] : values;
+  // A create already in flight must lose to a confirmed account deletion.
+  const sql =
+    `INSERT INTO worlds (${COLUMNS}) SELECT ?, ?, ?, ?, ?, ? FROM users WHERE uid = ? AND state != 'deleting'` +
+    (capped
+      ? " AND (SELECT COUNT(*) FROM worlds WHERE user_uid = ? AND state != 'deleted') < ?"
+      : "");
+  const args = [
+    ...values,
+    w.userUid,
+    ...(capped ? [w.userUid, w.maxWorlds] : []),
+  ];
   try {
     const { changes } = await database
       .prepare(sql)

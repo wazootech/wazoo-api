@@ -67,6 +67,16 @@ describe("MCP data-plane credential lifetime", () => {
     return { worldId, deps, events, settle };
   }
 
+  it("fails before minting when the data plane URL is missing", async () => {
+    const t = await setup(() => json({}, 200));
+    h.worldsApiMock.mockClear();
+    const deps = { ...t.deps, env: { ...t.deps.env, WORLDS_API_URL: "" } };
+    await expect(
+      runSearchWorlds(deps, { worldId: t.worldId, query: "x" }),
+    ).rejects.toThrow("World service unavailable");
+    expect(h.worldsApiMock).not.toHaveBeenCalled();
+  });
+
   const AFTER_CALL = ["call started", "call answered", "revoke"];
 
   it("revokes the key only after the data call answers", async () => {

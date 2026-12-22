@@ -1,3 +1,4 @@
+import { adminAuditStatement } from "../../lib/audit";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
@@ -82,12 +83,17 @@ export function registerUpsertUser(app: OpenAPIHono<AppEnv>) {
       const uid = id();
       const createTime = now();
       const displayName = email.split("@")[0];
-      await database
-        .prepare(
-          "INSERT INTO users (uid, email, display_name, state, create_time) VALUES (?, ?, ?, ?, ?)",
-        )
-        .bind(uid, email.toLowerCase(), displayName, "active", createTime)
-        .run();
+      await database.batch([
+        {
+          sql: "INSERT INTO users (uid, email, display_name, state, create_time) VALUES (?, ?, ?, ?, ?)",
+          args: [uid, email.toLowerCase(), displayName, "active", createTime],
+        },
+        adminAuditStatement(c, {
+          action: "users.create",
+          targetResourceName: `users/${uid}`,
+        }),
+      ]);
+
       return respond(
         c,
         {
