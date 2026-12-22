@@ -7,7 +7,7 @@ vi.mock("resend", () => ({
     emails = { send };
   },
 }));
-const { default: worker } = await import("../src/worker");
+const { default: worker } = await import("../src/index");
 
 const h = useWorldsHarness();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -75,4 +75,26 @@ it("fails when it can't read the size", async () => {
 it("does nothing where no address is set", async () => {
   await run(60, 0, "");
   expect(send).not.toHaveBeenCalled();
+});
+
+it("emails after three failed checks in a row, once a day", async () => {
+  const hour = 1 / 24;
+  const fail = async (at: number) => {
+    status = 500;
+    await expect(run(5, at * hour)).rejects.toThrow("500");
+    status = 200;
+  };
+  const FAILING = "The Worlds database size check keeps failing";
+  await fail(0);
+  await fail(1);
+  await run(5, 2 * hour); // One that works starts the row again.
+  await fail(3);
+  await fail(4);
+  expect(send).not.toHaveBeenCalled();
+  await fail(5);
+  await fail(6);
+  expect(subjects()).toEqual([FAILING]);
+  expect(send.mock.calls[0]![0].text).toContain("worlds-api sent 500");
+  await fail(30);
+  expect(subjects()).toEqual([FAILING, FAILING]);
 });

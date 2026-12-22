@@ -13,7 +13,7 @@
 # `preview`, folder /wazoo-api-preview) sets them on the Worker, and Previews
 # take theirs from the Preview base config. See README.
 name = "wazoo-api-preview"
-main = "src/worker.ts"
+main = "src/index.ts"
 compatibility_date = "2026-07-18"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true

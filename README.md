@@ -157,7 +157,7 @@ Cloudflare Workers Builds deploys `main` to the `wazoo-api-preview` Worker on ev
 push. Only the production branch builds: builds for other branches would run
 unmerged code with a token that can reach other Workers, so they stay off. Its
 settings (the Worker's Settings, Builds): production branch `main`, root
-directory `/`, build command empty (Wrangler bundles `src/worker.ts`), deploy command
+directory `/`, build command empty (Wrangler bundles `src/index.ts`), deploy command
 `npx wrangler@4 deploy -c wrangler.preview.toml`, non-production branch builds off.
 
 A branch preview is uploaded by hand, signed in to the Wazoo Cloudflare account
