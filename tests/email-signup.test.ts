@@ -159,6 +159,14 @@ describe("email sign-up is open and limited per email", () => {
     expect(sendCode).toHaveBeenCalledTimes(6);
   });
 
+  it("counts the spellings of one Gmail address as one mailbox", async () => {
+    for (const name of ["ada.b", "a.dab", "adab", "ad.ab+x", "a.d.a.b"]) {
+      await login(`${name}@gmail.com`);
+    }
+    await login("adab@googlemail.com");
+    expect(sendCode).toHaveBeenCalledTimes(5);
+  });
+
   it("stops guesses against one email after ten an hour", async () => {
     redeem.mockRejectedValue(new Error("invalid code"));
     for (let i = 0; i < 10; i++) {

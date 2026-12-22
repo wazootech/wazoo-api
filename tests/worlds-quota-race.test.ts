@@ -91,7 +91,7 @@ describe("concurrent POST /v1/worlds respects maxWorlds (wazoo-api#150)", () => 
     const deletes = h.worldsApiMock.mock.calls.filter(
       ([input, init]) => requestFromCall(input, init).method === "DELETE",
     );
-    expect(deletes.length).toBe(8); // 4 worlds + 4 minted keys
+    expect(deletes.length).toBe(9); // 4 worlds + all 5 minted keys
     const rejected = responses.find((r) => r.status === 429)!;
     const body = (await rejected.json()) as {
       error: { code: string };
@@ -101,9 +101,49 @@ describe("concurrent POST /v1/worlds respects maxWorlds (wazoo-api#150)", () => 
     expect(body.quota.state).toBe("THROTTLED");
   });
 
+  it("revokes the provisioning key even when the create fails", async () => {
+    seedWorlds(0);
+    const fallback = h.worldsApiMock.getMockImplementation() as typeof fetch;
+    h.worldsApiMock.mockImplementation(async (input, init) => {
+      const req = requestFromCall(input, init);
+      if (req.url.endsWith("/worlds"))
+        return Response.json({ error: { message: "failed" } }, { status: 503 });
+      return fallback(input, init);
+    });
+    expect((await create(1)).status).toBe(502);
+    expect(
+      h.worldsApiMock.mock.calls.some(([input, init]) => {
+        const req = requestFromCall(input, init);
+        return req.method === "DELETE" && req.url.endsWith("/api-keys/key-1");
+      }),
+    ).toBe(true);
+  });
+
   it("still creates below the cap", async () => {
     seedWorlds(3);
     expect((await create(1)).status).toBe(201);
     expect(activeCount()).toBe(4);
+  });
+
+  it("rolls back a world if account deletion starts during provisioning", async () => {
+    seedWorlds(0);
+    const fallback = h.worldsApiMock.getMockImplementation() as typeof fetch;
+    h.worldsApiMock.mockImplementation(async (input, init) => {
+      const req = requestFromCall(input, init);
+      if (req.url.endsWith("/worlds"))
+        withDb((db) => db.exec("UPDATE users SET state='deleting'"));
+      return fallback(input, init);
+    });
+    expect((await create(1)).status).toBe(409);
+    expect(activeCount()).toBe(0);
+    expect(
+      h.worldsApiMock.mock.calls.some(([input, init]) => {
+        const req = requestFromCall(input, init);
+        return req.method === "DELETE" && req.url.includes("/worlds/");
+      }),
+    ).toBe(true);
+    h.worldsApiMock.mockClear();
+    expect((await create(2)).status).toBe(409);
+    expect(h.worldsApiMock).not.toHaveBeenCalled();
   });
 });

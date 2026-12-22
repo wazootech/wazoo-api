@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../../env";
-import { db, id } from "../../lib/db";
+import { adminAuditStatement } from "../../lib/audit";
+import { db, id, type BatchStatement } from "../../lib/db";
 import { respond } from "../../lib/http";
 import { SIGNUP_COUNTRIES } from "../../lib/signup-countries";
 
@@ -18,12 +19,14 @@ function refuse(c: Context<AppEnv>, code: string, message: string): Response {
 
 /**
  * createAccount is the only place an account is created, so the age and country
- * checks hold on every sign-up path. Returns the new uid, or the refusal, in
- * which case nothing was written.
+ * checks and the audit row hold on every sign-up path. What `also` returns is
+ * written in the same transaction. Returns the new uid, or the refusal, in which
+ * case nothing was written.
  */
 export async function createAccount(
   c: Context<AppEnv>,
   { email, displayName = null, ageConfirmed, country }: NewAccount,
+  also: (uid: string) => BatchStatement[] = () => [],
 ): Promise<string | Response> {
   if (ageConfirmed !== true) {
     return refuse(
@@ -50,11 +53,16 @@ export async function createAccount(
 
   const uid = id();
   const at = new Date().toISOString();
-  await db(c.env)
-    .prepare(
-      "INSERT INTO users (uid, email, display_name, age_confirmed_at, country, country_given_at) VALUES (?, ?, ?, ?, ?, ?)",
-    )
-    .bind(uid, email, displayName, at, code, at)
-    .run();
+  await db(c.env).batch([
+    {
+      sql: "INSERT INTO users (uid, email, display_name, age_confirmed_at, country, country_given_at) VALUES (?, ?, ?, ?, ?, ?)",
+      args: [uid, email, displayName, at, code, at],
+    },
+    adminAuditStatement(c, {
+      action: "users.create",
+      targetResourceName: `users/${uid}`,
+    }),
+    ...also(uid),
+  ]);
   return uid;
 }

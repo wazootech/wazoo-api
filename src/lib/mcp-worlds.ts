@@ -7,7 +7,11 @@ import {
   type ProvenanceRequest,
   type SearchRequest,
 } from "@wazootech/worlds-client";
-import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
+import {
+  worldsApiBase,
+  worldsAdminClient,
+  worldsApiErrorDetail,
+} from "./worlds-client";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
 
@@ -94,7 +98,7 @@ async function callWorld(
   const key = await scopedWorldCredential(deps, worldId);
   try {
     const res = await fetch(
-      `${deps.env.WORLDS_API_URL.replace(/\/+$/, "")}/worlds/${worldId}/${route}`,
+      `${worldsApiBase(deps.env)}/worlds/${encodeURIComponent(worldId)}/${route}`,
       {
         method: "POST",
         headers: {

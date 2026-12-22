@@ -155,6 +155,37 @@ describe("a new account names an available country", () => {
       expect(Date.parse(String(user?.at))).not.toBeNaN();
     });
 
+    it("audits the new account, and creates none without the audit row", async () => {
+      const run = (statement: string) => {
+        const client = new DatabaseSync(dbPath);
+        client.exec(statement);
+        client.close();
+      };
+      run(
+        "DELETE FROM admin_audit_events; DELETE FROM platform_api_tokens; CREATE TRIGGER block_audit BEFORE INSERT ON admin_audit_events BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END;",
+      );
+      const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const res = await signUp(EMAIL, "US").catch(() => ({ status: 500 }));
+        expect(res.status).toBe(500);
+        expect(users()).toEqual(before);
+        expect(sql("SELECT uid FROM platform_api_tokens")).toEqual([]);
+      } finally {
+        quiet.mockRestore();
+        run("DROP TRIGGER block_audit");
+      }
+
+      expect((await signUp(EMAIL, "US")).status).toBe(201);
+      await signUp(EMAIL, "US"); // Signing in again creates nothing.
+      const [{ uid }] = sql(`SELECT uid FROM users WHERE email = '${EMAIL}'`);
+      expect(
+        sql(
+          "SELECT target_resource_name AS target FROM admin_audit_events WHERE action = 'users.create'",
+        ),
+      ).toEqual([{ target: `users/${String(uid)}` }]);
+      run("DELETE FROM platform_api_tokens");
+    });
+
     it("never asks an existing account", async () => {
       for (const country of [undefined, "DE"]) {
         expect((await signUp(EXISTING, country)).status).toBeLessThan(300);

@@ -72,6 +72,8 @@ function worldsApiMockHandler(input: RequestInfo | URL, init?: RequestInit) {
   if (!url.startsWith(WORLDS_BASE)) {
     throw new Error(`unexpected fetch to ${url}`);
   }
+  if (url.endsWith("/api-keys/key-1") && method === "DELETE")
+    return new Response(null, { status: 204 });
   if (url.endsWith("/api-keys") && method === "POST") {
     return new Response(
       JSON.stringify({ uid: "key-1", token: "wzw_test-key" }),

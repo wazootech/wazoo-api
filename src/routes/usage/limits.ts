@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
-import { recordAdminAudit } from "../../lib/audit";
+import { adminAuditStatement } from "../../lib/audit";
 import { db, first, id } from "../../lib/db";
 import { requireScope, resolveUser, respond } from "../../lib/http";
 import {
@@ -89,28 +89,28 @@ export function registerListLimits(app: OpenAPIHono<AppEnv>) {
           );
         }
       }
-      await database
-        .prepare(
-          "INSERT INTO usage_events (uid, user_uid, world_id, metric, quantity, unit, provider_cost_microcents, wazoo_markup_microcents, estimated_cost_microcents, billing_source, create_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        )
-        .bind(
-          id(),
-          user.uid,
-          world.world_id,
-          body.metric,
-          body.quantity,
-          body.unit,
-          body.providerCostMicrocents ?? null,
-          body.wazooMarkupMicrocents,
-          body.estimatedCostMicrocents ?? null,
-          body.billingSource,
-          body.createTime ?? new Date().toISOString(),
-        )
-        .run();
-      await recordAdminAudit(c, {
-        action: "usage.record",
-        targetResourceName: `worlds/${world.world_id}/usageEvents`,
-      });
+      await database.batch([
+        {
+          sql: "INSERT INTO usage_events (uid, user_uid, world_id, metric, quantity, unit, provider_cost_microcents, wazoo_markup_microcents, estimated_cost_microcents, billing_source, create_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          args: [
+            id(),
+            user.uid,
+            world.world_id,
+            body.metric,
+            body.quantity,
+            body.unit,
+            body.providerCostMicrocents ?? null,
+            body.wazooMarkupMicrocents,
+            body.estimatedCostMicrocents ?? null,
+            body.billingSource,
+            body.createTime ?? new Date().toISOString(),
+          ],
+        },
+        adminAuditStatement(c, {
+          action: "usage.record",
+          targetResourceName: `worlds/${world.world_id}/usageEvents`,
+        }),
+      ]);
       return respond(c, { accepted: true }, 201);
     },
   );

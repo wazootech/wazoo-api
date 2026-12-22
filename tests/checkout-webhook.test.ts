@@ -12,9 +12,19 @@ describe("checkout, portal and subscription webhooks", () => {
   const { api, rows, run, userRow, webhook, budgetPuts } = h;
 
   describe("webhook", () => {
+    it("does not grant Pro for an unpaid checkout", async () => {
+      const res = await webhook("checkout.session.completed", {
+        mode: "subscription",
+        payment_status: "unpaid",
+        client_reference_id: h.userUid,
+      });
+      expect(await res.json()).toMatchObject({ handled: false });
+      expect(userRow().plan).toBe("free");
+    });
     it("moves the user to Pro and applies the Pro budget when checkout completes", async () => {
       const res = await webhook("checkout.session.completed", {
         mode: "subscription",
+        payment_status: "paid",
         client_reference_id: h.userUid,
         customer: "cus_new",
         subscription: "sub_new",
@@ -35,6 +45,7 @@ describe("checkout, portal and subscription webhooks", () => {
     it("ignores a redelivered event", async () => {
       const object = {
         mode: "subscription",
+        payment_status: "paid",
         client_reference_id: h.userUid,
         customer: "cus_d",
         subscription: "sub_d",
@@ -145,6 +156,7 @@ describe("checkout, portal and subscription webhooks", () => {
       state.worldsBudgetStatus = 500;
       const object = {
         mode: "subscription",
+        payment_status: "paid",
         client_reference_id: h.userUid,
         customer: "cus_f",
         subscription: "sub_f",

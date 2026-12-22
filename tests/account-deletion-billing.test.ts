@@ -74,6 +74,7 @@ describe("account deletion cancels the Stripe subscription", () => {
     auth: string | null;
   }[];
   let stripeStatus: number;
+  let worldsStatus: number;
 
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), "wazoo-api-deletion-billing-"));
@@ -94,6 +95,7 @@ describe("account deletion cancels the Stripe subscription", () => {
 
   beforeEach(() => {
     calls = [];
+    worldsStatus = 200;
     stripeStatus = 200;
     vi.stubGlobal(
       "fetch",
@@ -112,6 +114,8 @@ describe("account deletion cancels the Stripe subscription", () => {
             ? json({ id: "sub_x", status: "canceled" })
             : json({ error: { message: "boom" } }, stripeStatus);
         }
+        if (worldsStatus !== 200)
+          return json({ error: { message: "unavailable" } }, worldsStatus);
         return json({ deletedWorlds: 0, revokedKeys: 0 });
       }),
     );
@@ -227,6 +231,21 @@ describe("account deletion cancels the Stripe subscription", () => {
 
     // The user can retry once Stripe recovers.
     stripeStatus = 200;
+    expect((await confirm(u)).status).toBe(204);
+    expect(userExists(u.uid)).toBe(false);
+  });
+
+  it("blocks new worlds and allows retry after a namespace failure", async () => {
+    const u = await seedUser("pending@example.com", "sub_retry");
+    worldsStatus = 503;
+    expect((await confirm(u)).status).toBe(502);
+    expect(
+      await env.DB.prepare("SELECT state FROM users WHERE uid=?")
+        .bind(u.uid)
+        .first(),
+    ).toEqual({ state: "deleting" });
+    stripeStatus = 404;
+    worldsStatus = 200;
     expect((await confirm(u)).status).toBe(204);
     expect(userExists(u.uid)).toBe(false);
   });

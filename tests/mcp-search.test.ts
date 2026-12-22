@@ -66,11 +66,12 @@ it("forwards MCP filters unchanged and preserves the unfiltered request", async 
 });
 
 it("validates search bounds before calling Worlds API", () => {
-  const base = { worldId: "world", query: "notes" };
+  const base = { worldId: "w_00000000000000000000000001", query: "notes" };
   expect(
     searchInput.safeParse({ ...base, limit: 1, minScore: 1 }).success,
   ).toBe(true);
   for (const options of [
+    { worldId: "../other" },
     { limit: 0 },
     { limit: 101 },
     { limit: 1.5 },
