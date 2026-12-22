@@ -1,5 +1,6 @@
 /** Run settings, shared state and request plumbing for the beta health steps. */
 import { normalizeBaseUrl, required } from "../lib/env.mjs";
+import { redact, secret } from "../lib/redact.mjs";
 
 const apiBaseUrl = normalizeBaseUrl(
   process.env.API_BASE_URL ?? "http://localhost:8787",
@@ -7,7 +8,7 @@ const apiBaseUrl = normalizeBaseUrl(
 const worldsBaseUrl = normalizeBaseUrl(
   process.env.WORLDS_API_URL ?? "https://data.wazoo.dev",
 );
-const adminToken = required("WAZOO_PLATFORM_ADMIN_TOKEN", fail);
+const adminToken = secret(required("WAZOO_PLATFORM_ADMIN_TOKEN", fail));
 export const runId = process.env.WAZOO_HEALTH_RUN_ID ?? Date.now().toString(36);
 export const email = process.env.WAZOO_HEALTH_EMAIL ?? `health+${runId}@wazoo.dev`;
 export const worldNames = [
@@ -56,7 +57,9 @@ async function request(baseUrl, path, options = {}) {
   const allowed = new Set(options.allowStatus ?? [200, 201, 204]);
   if (!allowed.has(response.status)) {
     throw new Error(
-      `${options.method ?? "GET"} ${path} failed with ${response.status}: ${text}`,
+      redact(
+        `${options.method ?? "GET"} ${path} failed with ${response.status}: ${text}`,
+      ),
     );
   }
   return { status: response.status, body };
@@ -76,6 +79,6 @@ export function assert(condition, message) {
 }
 
 export function fail(message) {
-  console.error(`\nPrivate beta health test failed: ${message}`);
+  console.error(`\nPrivate beta health test failed: ${redact(message)}`);
   process.exit(1);
 }

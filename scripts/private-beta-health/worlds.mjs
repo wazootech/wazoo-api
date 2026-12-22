@@ -1,4 +1,5 @@
 /** Control-plane steps: the test user, its worlds and the world token. */
+import { secret } from "../lib/redact.mjs";
 import { isWorldId } from "../lib/world-id.mjs";
 import {
   apiRequest,
@@ -46,7 +47,7 @@ export async function createWorldToken() {
     },
   );
   state.worldTokenUid = response.body.token.uid;
-  state.worldToken = response.body.token.token;
+  state.worldToken = secret(response.body.token.token);
   assert(state.worldToken?.startsWith("wzw_"), "World token was not returned");
   return response;
 }

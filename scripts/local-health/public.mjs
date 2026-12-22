@@ -1,3 +1,4 @@
+import { redact } from "../lib/redact.mjs";
 import {
   assertBadRequest,
   assertOk,
@@ -24,7 +25,7 @@ export async function checkPublic() {
     if (!body.paths) throw new Error("Missing paths");
     if (!body.info) throw new Error("Missing info");
     console.log(
-      `        OpenAPI ${body.openapi}: ${Object.keys(body.paths).length} paths, ${body.info.title}`,
+      `        OpenAPI ${redact(body.openapi)}: ${Object.keys(body.paths).length} paths, ${redact(body.info.title)}`,
     );
   });
 }

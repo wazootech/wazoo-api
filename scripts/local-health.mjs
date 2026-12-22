@@ -12,6 +12,7 @@ import {
   BASE_URL,
   counts,
 } from "./local-health/harness.mjs";
+import { redact } from "./lib/redact.mjs";
 import { checkPublic, checkRejections } from "./local-health/public.mjs";
 import { checkWorlds } from "./local-health/worlds.mjs";
 
@@ -27,7 +28,7 @@ const readyResponse = await fetch(`${BASE_URL}/ready`);
 await assertOk(readyResponse);
 const readyBody = await readyResponse.json();
 if (readyBody.status !== "ready") {
-  throw new Error(`Readiness preflight failed: status is ${readyBody.status}`);
+  throw new Error(`Readiness preflight failed: status is ${redact(readyBody.status)}`);
 }
 console.log(`  PASS  GET /ready confirms canonical world identity schema`);
 

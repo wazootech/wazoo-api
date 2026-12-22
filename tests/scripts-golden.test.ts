@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 // Pins what each operational script prints, returns and requests. The snapshot
 // was recorded from the scripts as they were before the split (756cec5), so a
-// mismatch means live behavior changed. Nothing here reaches the network.
+// mismatch means live behavior changed. Redaction has its own tests below. Nothing here reaches the network.
 
 const TOKEN = "wzp_mock-admin";
 const LOCAL = "localhost:8787";
@@ -138,6 +138,35 @@ const cases: [string, string, Options?][] = [
     { env: { API_BASE_URL: "https://example.com" } },
   ],
 ];
+
+// A failed response that echoes tokens. "plain-admin" has no Wazoo prefix, so
+// only knowing its value hides it; the last token crosses the 200-character cut.
+const LEAK = `plain-admin wzp_leak1 wzw_leak2 ${"x".repeat(155)} wzp_leak3-long-tail`;
+
+const leaks: [string, string, number][] = [
+  ["private-beta-health", `GET ${LOCAL}/v1/users/me`, 500],
+  ["local-health", `GET ${LOCAL}/health`, 500],
+  ["local-health", `GET ${LOCAL}/ready`, 503],
+  ["platform-canary", "GET api.wazoo.dev/health", 500],
+];
+
+describe("redaction", { timeout: 30_000 }, () => {
+  it.each(leaks)("%s hides tokens echoed by %s", (script, route, status) => {
+    const body = script === "platform-canary" ? { status: LEAK } : LEAK;
+    const result = run(script, {
+      env: {
+        WAZOO_PLATFORM_ADMIN_TOKEN: "plain-admin",
+        SCRIPT_FAULT_BODY: JSON.stringify(body),
+      },
+      faults: { [route]: status },
+    });
+    const output = JSON.stringify([result.stdout, result.stderr]);
+    expect(result.status).toBe(1);
+    expect(output).toContain("[redacted] [redacted]");
+    expect(output).not.toMatch(/wz[pw]_|leak/);
+    if (script !== "platform-canary") expect(output).not.toContain("plain-");
+  });
+});
 
 // Exits on any socket, so a dry run that passes used no network.
 const NO_NETWORK = `data:text/javascript,import net from "node:net";

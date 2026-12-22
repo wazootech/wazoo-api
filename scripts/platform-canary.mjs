@@ -22,6 +22,7 @@
 
 import "./lib/dry-run.mjs";
 import { target } from "./lib/env.mjs";
+import { redact } from "./lib/redact.mjs";
 import { createChecks } from "./platform-canary/checks.mjs";
 
 const HOSTS = {
@@ -63,7 +64,7 @@ for (const [name, run] of checks) {
   }
   if (problem) {
     failed++;
-    console.error(`FAIL ${name}: ${problem}`);
+    console.error(`FAIL ${name}: ${redact(problem)}`);
   } else {
     console.log(`ok   ${name}`);
   }

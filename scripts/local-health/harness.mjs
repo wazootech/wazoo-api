@@ -1,5 +1,6 @@
 /** Target, credentials, counters and assertions for the local health checks. */
 import { required } from "../lib/env.mjs";
+import { redact, secret } from "../lib/redact.mjs";
 
 export const BASE_URL = process.argv[2] ?? "http://localhost:8787";
 try {
@@ -18,7 +19,7 @@ try {
     { cause: err },
   );
 }
-export const ADMIN_TOKEN = required("WAZOO_PLATFORM_ADMIN_TOKEN");
+export const ADMIN_TOKEN = secret(required("WAZOO_PLATFORM_ADMIN_TOKEN"));
 
 export const testEmail = `health-${Date.now()}@wazoo.dev`;
 export const counts = { passed: 0, failed: 0 };
@@ -31,13 +32,14 @@ export async function test(name, fn) {
   } catch (err) {
     counts.failed++;
     console.log(`  FAIL  ${name}`);
-    console.log(`        ${err.message}`);
+    console.log(`        ${redact(err.message)}`);
   }
 }
 
 async function assertStatus(res, expected) {
   if (res.status !== expected) {
-    const body = await res.text();
+    // Redact before cutting, or a token cut short would no longer match.
+    const body = redact(await res.text());
     throw new Error(
       `Expected ${expected}, got ${res.status}: ${body.slice(0, 200)}`,
     );

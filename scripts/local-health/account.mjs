@@ -1,3 +1,4 @@
+import { redact } from "../lib/redact.mjs";
 import { assertOk, authHeaders, BASE_URL, test, testEmail } from "./harness.mjs";
 
 /** Provisions the test user and lists its worlds. */
@@ -14,7 +15,7 @@ export async function checkUser() {
     if (!body.user?.uid) throw new Error("Missing user.uid");
     if (body.user.email !== testEmail)
       throw new Error(`Email mismatch: ${body.user.email}`);
-    console.log(`        user uid: ${body.user.uid}`);
+    console.log(`        user uid: ${redact(body.user.uid)}`);
   });
 
   await test("GET /v1/worlds returns list (may be empty)", async () => {
