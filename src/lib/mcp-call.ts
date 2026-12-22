@@ -1,5 +1,7 @@
 import { confirmActiveGrant } from "./world-key-revocation";
+import { db, first } from "./db";
 import type { McpDeps } from "./mcp-worlds";
+import type { WorldRow } from "../routes/worlds/shared";
 import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
 import { worldsApiToolError } from "./mcp-result";
 import { worldsAdminClient } from "./worlds-client";
@@ -39,14 +41,25 @@ function revoke(deps: McpDeps, keyUid: string) {
   );
 }
 
-/** callWorld runs one data-plane call, then revokes its key whether or not it worked. */
+/**
+ * callWorld runs one data-plane call, then revokes its key whether or not it
+ * worked. No key is minted unless the caller owns the world and it is active.
+ */
 export async function callWorld(
   deps: McpDeps,
   worldId: string,
-  route: "search" | "sparql" | "mcp",
+  route: "search" | "sparql" | "provenance" | "mcp",
   body: unknown,
   scope: Scope = "data:read",
 ): Promise<unknown> {
+  // Same predicate as /v1/worlds/{worldId} (worlds/shared.ts worldForUser):
+  // every worlds query carries user_uid; a valid worldId alone grants nothing.
+  const world = await first<WorldRow>(
+    db(deps.env)
+      .prepare("SELECT * FROM worlds WHERE user_uid = ? AND world_id = ?")
+      .bind(deps.userUid, worldId),
+  );
+  if (world?.state !== "active") throw new Error("World not found");
   const key = await scopedWorldCredential(deps, worldId, scope);
   try {
     const res = await fetch(

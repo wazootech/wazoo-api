@@ -35,7 +35,7 @@ describe("MCP writes", () => {
     ).run();
     try {
       const read = await rpc("tools/list");
-      expect(read.result.tools).toHaveLength(3);
+      expect(read.result.tools).toHaveLength(4);
       const denied = await call("wazoo_create_world", { name: "Denied" });
       expect(denied.error ?? denied.result.isError).toBeTruthy();
       expect(h.worldsApiMock).not.toHaveBeenCalled();

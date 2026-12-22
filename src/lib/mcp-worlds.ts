@@ -1,14 +1,19 @@
 import { callWorld } from "./mcp-call";
 import { purgeExpired } from "./mcp-tokens";
 import type { AppEnv } from "../env";
-import { db, first } from "./db";
+import { db } from "./db";
+import type {
+  ProvenanceRequest,
+  SearchRequest,
+} from "@wazootech/worlds-client";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
 
 /**
  * World-scoped tool backends for the /mcp route (wazoo-api#159).
  *
- * Every world-scoped call resolves worldId against the control-plane
- * `worlds` table for the authenticated user before any data-plane call
+ * Every world-scoped call goes through callWorld, which resolves worldId
+ * against the control-plane `worlds` table for the authenticated user before
+ * any data-plane call
  * (same predicate as /v1/worlds/{worldId}; not-owned looks like
  * not-found). Data-plane credentials are minted per call through the
  * same namespace path as /v1/worlds/{id}/auth/tokens (namespace = user
@@ -23,28 +28,18 @@ export interface McpDeps {
   waitUntil: (promise: Promise<unknown>) => void;
 }
 
-async function ownedWorld(
-  env: AppEnv["Bindings"],
-  userUid: string,
-  worldId: string,
-): Promise<WorldRow | null> {
-  // Same predicate as /v1/worlds/{worldId} (worlds/shared.ts worldForUser):
-  // every worlds query carries user_uid; a valid worldId alone grants nothing.
-  return first<WorldRow>(
-    db(env)
-      .prepare("SELECT * FROM worlds WHERE user_uid = ? AND world_id = ?")
-      .bind(userUid, worldId),
-  );
-}
+/** SearchArgs selects the owned world for a Worlds API search. */
+type SearchArgs = SearchRequest & { worldId: string };
 
+/** runSearchWorlds searches an active world owned by the caller. */
 export async function runSearchWorlds(
   deps: McpDeps,
-  args: { worldId: string; query: string; limit?: number },
+  args: SearchArgs,
 ): Promise<unknown> {
-  const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (world?.state !== "active") throw new Error("World not found");
-  return callWorld(deps, world.world_id, "search", {
+  return callWorld(deps, args.worldId, "search", {
     query: args.query,
+    filter: args.filter,
+    minScore: args.minScore,
     limit: args.limit ?? 10,
   });
 }
@@ -53,9 +48,15 @@ export async function runSparqlQuery(
   deps: McpDeps,
   args: { worldId: string; query: string },
 ): Promise<unknown> {
-  const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (world?.state !== "active") throw new Error("World not found");
-  return callWorld(deps, world.world_id, "sparql", { query: args.query });
+  return callWorld(deps, args.worldId, "sparql", { query: args.query });
+}
+
+/** runProvenance reads recorded events for a subject in an owned world. */
+export async function runProvenance(
+  deps: McpDeps,
+  { worldId, ...body }: ProvenanceRequest & { worldId: string },
+) {
+  return callWorld(deps, worldId, "provenance", body);
 }
 
 export async function runListWorlds(deps: McpDeps): Promise<unknown> {
