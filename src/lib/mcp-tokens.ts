@@ -10,6 +10,16 @@ export interface WriteDeps extends McpDeps {
 const retry =
   "Token already used. Read the world before preparing another change.";
 
+/** purgeExpired drops up to 100 unused previews whose five minutes have passed. */
+export async function purgeExpired(env: McpDeps["env"]) {
+  await db(env)
+    .prepare(
+      "DELETE FROM mcp_changes WHERE token_hash IN (SELECT token_hash FROM mcp_changes WHERE used_at IS NULL AND expires_at <= ? LIMIT 100)",
+    )
+    .bind(Date.now())
+    .run();
+}
+
 /** savePreview gives a caller five minutes to accept immutable server-side input. */
 export async function savePreview(
   deps: WriteDeps,
@@ -18,14 +28,8 @@ export async function savePreview(
 ) {
   const token = crypto.randomUUID() + crypto.randomUUID();
   const expiresAt = Date.now() + 300000;
-  const database = db(deps.env);
-  await database
-    .prepare(
-      "DELETE FROM mcp_changes WHERE used_at IS NULL AND expires_at <= ?",
-    )
-    .bind(Date.now())
-    .run();
-  await database
+  await purgeExpired(deps.env);
+  await db(deps.env)
     .prepare(
       "INSERT INTO mcp_changes(token_hash,user_uid,client_uid,world_id,payload,expires_at) VALUES(?,?,?,?,?,?)",
     )
@@ -52,6 +56,7 @@ export async function claimPreview(deps: WriteDeps, token: string) {
     )
     .bind(...identity)
     .first<{ payload: string; expires_at: number; used_at: number | null }>();
+  await purgeExpired(deps.env);
   if (!row) throw new Error("Invalid or expired token. Prepare a new preview.");
   if (row.used_at !== null) throw new Error(retry);
   const now = Date.now();

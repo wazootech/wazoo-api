@@ -1,4 +1,5 @@
 import { callWorld } from "./mcp-call";
+import { purgeExpired } from "./mcp-tokens";
 import type { AppEnv } from "../env";
 import { db, first } from "./db";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
@@ -58,6 +59,8 @@ export async function runSparqlQuery(
 }
 
 export async function runListWorlds(deps: McpDeps): Promise<unknown> {
+  // Cleanup must not fail a read; the next call tries again.
+  await purgeExpired(deps.env).catch(() => undefined);
   // Control-plane list, scoped to the caller (memory#159): the data-plane
   // GET /worlds with a broad key would list every user's worlds.
   const rows = await db(deps.env)
