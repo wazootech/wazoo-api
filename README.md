@@ -23,9 +23,22 @@ Control-plane API for Wazoo. This repo owns the `api.wazoo.dev` Cloudflare Worke
 
 ## MCP tools
 
-Use a user token with `worlds.read` at `/mcp`. Default platform
-tokens already include `worlds.write`. A client with that scope can preview
-and confirm a deletion on its own. Give read-only clients only `worlds.read`.
+Use a user token with `worlds.read` at `/mcp`. Default platform tokens also
+include `worlds.write`, which adds the create, update and confirm tools. Give
+read-only clients only `worlds.read`.
+
+The two delete tools are opt-in. They also need `worlds.delete`, which no token
+has by default. To grant it, create a token that names it, using a token with
+`users.write` and `worlds.write`, such as a console session:
+
+```sh
+curl -X POST https://api.wazoo.dev/v1/auth/api-tokens \
+  -H "Authorization: Bearer $WAZOO_TOKEN" -H "Content-Type: application/json" \
+  -d '{"tokenName":"mcp-delete","scope":"worlds.read worlds.write worlds.delete"}'
+```
+
+A client with that token can preview and confirm a deletion on its own. The
+scope covers only the MCP tools: `worlds.write` still allows deletion over REST.
 
 1. Call a tool below to preview the change.
 1. Check the target, added facts, and removed facts. Fix any SHACL violations.
@@ -39,9 +52,10 @@ before trying again. A failed confirmation also consumes the token.
   The description appears in `wazoo_list_worlds`. Supply up to 100 SHACL
   triples in `schema`. Use integer objects for counts.
 - `wazoo_update_quad` adds a fact. Set `previousObject` to replace an exact
-  value. If the old fact is missing, nothing changes.
-- `wazoo_delete_quad` removes one exact fact.
-- `wazoo_delete_world` takes a `worldId`. You have 30 days to restore the world.
+  value. If the old fact is missing, nothing changes. It refuses a replacement
+  whose new value is already stored, since that would only delete a fact.
+- `wazoo_delete_quad` (opt-in) removes one exact fact.
+- `wazoo_delete_world` (opt-in) takes a `worldId`. You have 30 days to restore the world.
 
 Each triple takes a `subject`, `predicate`, and `object`. Use absolute IRIs
 for subjects and predicates. Use a string for a literal or
@@ -143,7 +157,7 @@ The control plane uses Cloudflare D1. Apply `schema.sql` through the approved D1
 
 Platform tokens use the `wzp_` prefix. Global admin tokens must be manually seeded with `kind = 'ADMIN'`, `user_uid = NULL`, and a scope containing `admin`.
 
-Supported scopes include `users.read`, `users.write`, `worlds.read`, `worlds.write`, `usage.read`, `billing.read`, and `admin`.
+Supported scopes include `users.read`, `users.write`, `worlds.read`, `worlds.write`, `worlds.delete` (MCP delete tools, never a default), `usage.read`, `billing.read`, and `admin`.
 
 ## Deployment
 

@@ -41,7 +41,7 @@ describe("MCP writes", () => {
       expect(h.worldsApiMock).not.toHaveBeenCalled();
     } finally {
       await h.env.DB.prepare(
-        "UPDATE platform_api_tokens SET scope = 'worlds.read worlds.write'",
+        "UPDATE platform_api_tokens SET scope = 'worlds.read worlds.write worlds.delete'",
       ).run();
     }
   });

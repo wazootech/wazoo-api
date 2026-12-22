@@ -1,9 +1,18 @@
-import { expect } from "vitest";
+import { beforeAll, expect } from "vitest";
 import { api, useWorldsHarness } from "./worlds-harness";
+
+/** MCP_SCOPES is a credential that opted in to deletion. */
+export const MCP_SCOPES = "worlds.read worlds.write worlds.delete";
 
 /** useMcpTools drives the real MCP endpoint with a platform session. */
 export function useMcpTools() {
   const h = useWorldsHarness();
+  const setScope = (scope: string) =>
+    h.env.DB.prepare("UPDATE platform_api_tokens SET scope = ?")
+      .bind(scope)
+      .run();
+  // Sessions lack the opt-in delete scope.
+  beforeAll(() => setScope(MCP_SCOPES));
   async function rpc(method: string, params: unknown = {}) {
     const res = await api(
       "/mcp",
@@ -32,5 +41,5 @@ export function useMcpTools() {
     expect(result.result.isError, result.result.content[0].text).toBeFalsy();
     return JSON.parse(result.result.content[0].text);
   }
-  return { h, rpc, call, prepare, confirm };
+  return { h, rpc, call, prepare, confirm, setScope };
 }

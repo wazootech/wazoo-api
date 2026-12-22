@@ -70,7 +70,14 @@ it("finishes a stranded delete at preview without issuing a token", async () => 
   expect(result.message).toMatch(/already deleted/);
   expect(result.token).toBeUndefined();
   expect(await unused()).toBeNull();
-  expect(await stateOf(worldId)).toEqual({ state: "deleted" });
+  expect(result.expireAt).toBeUndefined();
+  expect(
+    await h.env.DB.prepare(
+      "SELECT state,delete_time,expire_time FROM worlds WHERE world_id=?",
+    )
+      .bind(worldId)
+      .first(),
+  ).toEqual({ state: "deleted", delete_time: null, expire_time: null });
 });
 
 it.each([

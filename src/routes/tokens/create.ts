@@ -3,7 +3,7 @@ import type { AppEnv } from "../../env";
 import { createToken, sha256Hex } from "../../lib/crypto";
 import { db, id } from "../../lib/db";
 import { isAdmin, respond } from "../../lib/http";
-import { TOKEN_DEFAULT_SCOPES } from "../../lib/scopes";
+import { MCP_DELETE_SCOPE, TOKEN_DEFAULT_SCOPES } from "../../lib/scopes";
 
 function deny(c: Context<AppEnv>, message: string) {
   return respond(c, { error: { code: "PERMISSION_DENIED", message } }, 403);
@@ -21,6 +21,9 @@ export function clampToCaller(
   const auth = c.get("auth");
   if (isAdmin(c)) return { expiresAt: requestedExpiry ?? null };
   const held = new Set(auth.scope.split(/\s+/).filter(Boolean));
+  // No default token holds the MCP delete scope, so allow naming it here.
+  // worlds.write already allows every deletion through REST: not an escalation.
+  if (held.has("worlds.write")) held.add(MCP_DELETE_SCOPE);
   for (const s of scope.split(/\s+/).filter(Boolean)) {
     if (!held.has(s)) return { denied: `Cannot grant scope not held: ${s}` };
   }

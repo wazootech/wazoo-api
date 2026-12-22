@@ -109,9 +109,11 @@ function buildServer(c: Context<AppEnv>, deps: McpDeps): McpServer {
  * Write tools also require worlds.write.
  * - wazoo_create_world previews creation with an optional description and schema.
  * - wazoo_update_quad previews adding or replacing a fact.
+ * - wazoo_confirm applies a preview using a single-use, five-minute token.
+ *
+ * Delete tools also require worlds.delete, which no token has by default.
  * - wazoo_delete_quad previews removing an exact fact.
  * - wazoo_delete_world previews soft deletion of a world.
- * - wazoo_confirm applies a preview using a single-use, five-minute token.
  */
 export function registerMcpRoute(app: OpenAPIHono<AppEnv>) {
   app.all("/mcp", (c: Context<AppEnv>) => {

@@ -6,7 +6,8 @@ import * as z from "zod/v4";
 import type { AppEnv } from "../env";
 import { quotaStatus } from "../lib/quota";
 import { isAdmin } from "../lib/http";
-import { applyDrop, previewWorld, saveDescription } from "./mcp-lifecycle";
+import { applyDrop, saveDescription } from "./mcp-lifecycle";
+import { previewWorld, requireChangeScope } from "./mcp-preview";
 import { worldId } from "../lib/schemas";
 import { callWorld } from "../lib/mcp-call";
 import { changeSchema, shapes, type Change } from "../lib/mcp-change";
@@ -20,14 +21,6 @@ import { worldForUser } from "./worlds/shared";
 import { provisionWorld } from "./worlds/create";
 
 type Ctx = Context<AppEnv>;
-const preview = z
-  .object({
-    revision: z.string().min(1),
-    added: z.array(z.string()),
-    removed: z.array(z.string()),
-    violations: z.array(z.unknown()),
-  })
-  .passthrough();
 async function owned(c: Ctx, deps: WriteDeps, id: string) {
   const row = await worldForUser(c, deps.userUid, id);
   if (row?.state !== "active") throw new Error("World not found");
@@ -55,9 +48,8 @@ export async function prepare(c: Ctx, deps: WriteDeps, input: Change) {
   }
   const { worldId: id, ...change } = input;
   const row = await owned(c, deps, id);
-  const { finished, response } = await previewWorld(deps, row, change);
+  const { finished, result } = await previewWorld(c, deps, row, change);
   if (finished) return finished;
-  const result = preview.parse(response);
   const { revision, ...delta } = result;
   const details = { worldId: id, name: row.display_name, change, ...delta };
   if (result.violations.length) return { ...details, blocked: true };
@@ -128,6 +120,7 @@ export async function confirm(c: Ctx, deps: WriteDeps, token: string) {
       updated: z.string().optional(),
     })
     .parse(payload);
+  requireChangeScope(c, input);
   if (input.kind === "create") {
     const { id, result } = await create(c, deps, input);
     await markApplied(deps, hash, id);

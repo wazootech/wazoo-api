@@ -27,6 +27,12 @@ export const TOKEN_DEFAULT_SCOPES =
   "users.read worlds.read worlds.write usage.read billing.read";
 
 /**
+ * Opt-in scope for the MCP delete tools. No default set includes it, so a user
+ * must name it when creating a token. REST deletion needs only `worlds.write`.
+ */
+export const MCP_DELETE_SCOPE = "worlds.delete";
+
+/**
  * Scope string attached to the env-configured `WAZOO_PLATFORM_ADMIN_TOKEN`.
  *
  * There is intentionally no `worlds.admin` scope: it was granted here and in
