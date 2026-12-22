@@ -369,6 +369,11 @@ export const VerifyRequestSchema = z
       description:
         "Required `true` when the email does not yet have an account (13+ age gate).",
     }),
+    country: z.string().optional().openapi({
+      description:
+        "Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.",
+      example: "US",
+    }),
   })
   .openapi("VerifyRequest");
 
@@ -388,8 +393,19 @@ export const WorkosSessionRequestSchema = z
       description:
         "Required `true` when the email does not yet have an account (13+ age gate).",
     }),
+    country: z.string().optional().openapi({
+      description:
+        "Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.",
+      example: "US",
+    }),
   })
   .openapi("WorkosSessionRequest");
+
+export const SignupCountriesSchema = z
+  .object({ countries: z.array(z.string()) })
+  .openapi("SignupCountries", {
+    description: "ISO 3166-1 alpha-2 codes a new account can be opened from.",
+  });
 
 export const WorkosSessionResponseSchema = z
   .object({

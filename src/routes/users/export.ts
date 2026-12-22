@@ -14,9 +14,7 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
     const database = db(c.env);
 
     const user = await database
-      .prepare(
-        "SELECT uid, email, display_name, create_time FROM users WHERE uid = ?",
-      )
+      .prepare("SELECT * FROM users WHERE uid = ?")
       .bind(userUid)
       .first<UserRow>();
     if (!user) {
@@ -69,7 +67,11 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
     if (!dailyCounts) return usageUnavailable(c);
 
     return respond(c, {
-      user: userResource(user),
+      user: {
+        ...userResource(user),
+        country: user.country ?? null,
+        countryGivenAt: user.country_given_at ?? null,
+      },
       worlds: (worlds.results ?? []).map((w) => ({
         id: w.world_id,
         displayName: w.display_name,

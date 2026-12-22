@@ -4,6 +4,7 @@ import { createToken, sha256Hex } from "../../lib/crypto";
 import { db, id } from "../../lib/db";
 import { requireAuth, requireScope, respond } from "../../lib/http";
 import { SESSION_DEFAULT_SCOPES } from "../../lib/scopes";
+import { createAccount } from "./new-account";
 
 /** Retired path for `POST /v1/auth/workos`; clients already in prod still call it. */
 export const LEGACY_WORKOS_SESSION_PATH = "/v1/auth/workos-session";
@@ -25,8 +26,6 @@ export function registerWorkos(app: OpenAPIHono<AppEnv>) {
       typeof body.displayName === "string" && body.displayName.trim()
         ? body.displayName.trim()
         : null;
-    const ageConfirmed =
-      typeof body.ageConfirmed === "boolean" ? body.ageConfirmed : false;
 
     if (!email) {
       return respond(
@@ -57,26 +56,14 @@ export function registerWorkos(app: OpenAPIHono<AppEnv>) {
           .run();
       }
     } else {
-      if (!ageConfirmed) {
-        return respond(
-          c,
-          {
-            error: {
-              code: "AGE_GATE_REQUIRED",
-              message:
-                "You must confirm that you are at least 13 years old to create a Wazoo account.",
-            },
-          },
-          400,
-        );
-      }
-      userUid = id();
-      await database
-        .prepare(
-          "INSERT INTO users (uid, email, display_name, age_confirmed_at) VALUES (?, ?, ?, ?)",
-        )
-        .bind(userUid, email, displayName, new Date().toISOString())
-        .run();
+      const created = await createAccount(c, {
+        email,
+        displayName,
+        ageConfirmed: body.ageConfirmed,
+        country: body.country,
+      });
+      if (created instanceof Response) return created;
+      userUid = created;
     }
 
     const token = createToken("wzp");

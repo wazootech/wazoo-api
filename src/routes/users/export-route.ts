@@ -17,7 +17,10 @@ export const exportRoute = createRoute({
       content: {
         "application/json": {
           schema: z.object({
-            user: UserSchema,
+            user: UserSchema.extend({
+              country: z.string().nullable(),
+              countryGivenAt: z.string().nullable(),
+            }),
             worlds: z.array(
               z.object({
                 id: z.string(),

@@ -12,8 +12,6 @@ export function registerVerify(app: OpenAPIHono<AppEnv>) {
     const email =
       typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const code = typeof body.code === "string" ? body.code.trim() : "";
-    const ageConfirmed =
-      typeof body.ageConfirmed === "boolean" ? body.ageConfirmed : false;
 
     if (!email || !code) {
       return respond(
@@ -73,7 +71,11 @@ export function registerVerify(app: OpenAPIHono<AppEnv>) {
     const failed = await redeemCode(c, apiKey, clientId, email, code);
     if (failed) return failed;
 
-    const created = await findOrCreateUser(c, email, ageConfirmed);
+    const created = await findOrCreateUser(c, {
+      email,
+      ageConfirmed: body.ageConfirmed,
+      country: body.country,
+    });
     if (created instanceof Response) return created;
     const userUid = created;
 

@@ -101,6 +101,11 @@
           "ageConfirmed": {
             "type": "boolean",
             "description": "Required `true` when the email does not yet have an account (13+ age gate)."
+          },
+          "country": {
+            "type": "string",
+            "description": "Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.",
+            "example": "US"
           }
         },
         "required": [
@@ -136,11 +141,31 @@
           "ageConfirmed": {
             "type": "boolean",
             "description": "Required `true` when the email does not yet have an account (13+ age gate)."
+          },
+          "country": {
+            "type": "string",
+            "description": "Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.",
+            "example": "US"
           }
         },
         "required": [
           "email"
         ]
+      },
+      "SignupCountries": {
+        "type": "object",
+        "properties": {
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "countries"
+        ],
+        "description": "ISO 3166-1 alpha-2 codes a new account can be opened from."
       },
       "User": {
         "type": "object",
@@ -951,7 +976,7 @@
             }
           },
           "400": {
-            "description": "INVALID_ARGUMENT, INVALID_CODE, EXPIRED, or AGE_GATE_REQUIRED",
+            "description": "INVALID_ARGUMENT, INVALID_CODE, EXPIRED, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -1032,7 +1057,7 @@
             }
           },
           "400": {
-            "description": "INVALID_ARGUMENT or AGE_GATE_REQUIRED",
+            "description": "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -1115,7 +1140,7 @@
             }
           },
           "400": {
-            "description": "INVALID_ARGUMENT or AGE_GATE_REQUIRED",
+            "description": "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -1140,6 +1165,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/countries": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "listSignupCountries",
+        "summary": "List sign-up countries",
+        "description": "Lists the countries a new account can be opened from. Existing accounts can sign in from anywhere.",
+        "x-mint": {
+          "metadata": {
+            "title": "List sign-up countries"
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Country codes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupCountries"
                 }
               }
             }
@@ -1432,7 +1485,28 @@
                   "type": "object",
                   "properties": {
                     "user": {
-                      "$ref": "#/components/schemas/User"
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/User"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "country": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "countryGivenAt": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "country",
+                            "countryGivenAt"
+                          ]
+                        }
+                      ]
                     },
                     "worlds": {
                       "type": "array",

@@ -64,7 +64,12 @@ describe("email sign-up is open and limited per email", () => {
   }
   const login = (email: string) => post("/v1/auth/login", { email });
   const verify = (email: string, ageConfirmed?: boolean) =>
-    post("/v1/auth/verify", { email, code: "000000", ageConfirmed });
+    post("/v1/auth/verify", {
+      email,
+      code: "000000",
+      ageConfirmed,
+      country: "US",
+    });
 
   function rows(sql: string) {
     const client = new DatabaseSync(dbPath);

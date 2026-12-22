@@ -129,6 +129,7 @@ describe("world ownership collapse (wazoo-api#20)", () => {
           email: "other-worlds-user@example.com",
           displayName: "Other Worlds User",
           ageConfirmed: true,
+          country: "US",
         }),
       },
       h.env,

@@ -65,6 +65,7 @@ describe("cancel subscription (wazoo-console#53)", () => {
           email: TEST_EMAIL,
           displayName: "Billing User",
           ageConfirmed: true,
+          country: "US",
         }),
       },
       env,
