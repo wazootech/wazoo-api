@@ -2,10 +2,12 @@ import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { db } from "./db";
 
+type RateLimitPolicy = "login" | "verify";
+
 /** rateLimit reports the fixed window used to decide this request. */
 export async function rateLimit(
   c: Context<AppEnv>,
-  policy: "login" | "verify",
+  policy: RateLimitPolicy,
   max: number,
   windowMs: number,
 ): Promise<boolean> {
