@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, now } from "@/lib/db";
+import { readEmail } from "@/lib/email-address";
 import { isAdmin, requireScope, respond } from "@/lib/http";
 import { UserSchema } from "../../lib/schemas";
 import { createAccount } from "../auth/new-account";
@@ -37,7 +38,8 @@ const route = createRoute({
 export function registerUpsertUser(app: OpenAPIHono<AppEnv>) {
   app.openapi(route, async (c) => {
     requireScope(c, "users.read");
-    const email = c.req.query("email");
+    const asked = c.req.query("email");
+    const email = readEmail(asked) ? asked : undefined;
     const auth = c.var.auth;
 
     if (!auth.userUid && !(isAdmin(c) && email)) {

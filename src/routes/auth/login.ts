@@ -2,13 +2,13 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { WorkOS } from "@workos-inc/node";
 import type { AppEnv } from "../../env";
 import { rateLimit } from "../../lib/ratelimit";
+import { readEmail } from "../../lib/email-address";
 import { emailRateLimit } from "../../lib/email-rate-limit";
 
 export function registerLogin(app: OpenAPIHono<AppEnv>) {
   app.post("/v1/auth/login", async (c) => {
     const body = await c.req.json().catch(() => ({}));
-    const email =
-      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const email = readEmail(body.email);
 
     if (!email) {
       return c.json({ ok: true });

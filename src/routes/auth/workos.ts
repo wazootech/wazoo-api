@@ -2,6 +2,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { createToken, sha256Hex } from "../../lib/crypto";
 import { db, id } from "../../lib/db";
+import { readEmail } from "../../lib/email-address";
 import { requireAuth, requireScope, respond } from "../../lib/http";
 import { SESSION_DEFAULT_SCOPES } from "../../lib/scopes";
 import { createAccount } from "./new-account";
@@ -20,8 +21,7 @@ export function registerWorkos(app: OpenAPIHono<AppEnv>) {
     requireScope(c, "admin");
 
     const body = await c.req.json().catch(() => ({}));
-    const email =
-      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const email = readEmail(body.email);
     const displayName =
       typeof body.displayName === "string" && body.displayName.trim()
         ? body.displayName.trim()
