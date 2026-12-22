@@ -39,7 +39,7 @@
         "required": [
           "ok"
         ],
-        "description": "Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint is not an oracle for allowlist membership."
+        "description": "Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint does not reveal which emails have an account."
       },
       "LoginRequest": {
         "type": "object",
@@ -101,6 +101,11 @@
           "ageConfirmed": {
             "type": "boolean",
             "description": "Required `true` when the email does not yet have an account (13+ age gate)."
+          },
+          "country": {
+            "type": "string",
+            "description": "Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.",
+            "example": "US"
           }
         },
         "required": [
@@ -136,11 +141,31 @@
           "ageConfirmed": {
             "type": "boolean",
             "description": "Required `true` when the email does not yet have an account (13+ age gate)."
+          },
+          "country": {
+            "type": "string",
+            "description": "Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.",
+            "example": "US"
           }
         },
         "required": [
           "email"
         ]
+      },
+      "SignupCountries": {
+        "type": "object",
+        "properties": {
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "countries"
+        ],
+        "description": "ISO 3166-1 alpha-2 codes a new account can be opened from."
       },
       "User": {
         "type": "object",
@@ -886,7 +911,7 @@
         ],
         "operationId": "login",
         "summary": "Start magic-link login",
-        "description": "Sends a one-time code to an allowlisted email. Unauthenticated; limited to 5 requests per minute per IP. Every outcome (missing email, rate-limited, not allowlisted, unconfigured) returns 200 `{ ok: true }` so the endpoint does not reveal which emails are on the beta list; no code is sent to an email that is not allowlisted.",
+        "description": "Sends a one-time code to an email. Unauthenticated; limited to 5 requests per minute per IP and 5 per hour per email. Every outcome (missing email, rate-limited, unconfigured) returns 200 `{ ok: true }`, so the endpoint does not reveal which emails have an account.",
         "x-mint": {
           "metadata": {
             "title": "Start magic-link login"
@@ -923,7 +948,7 @@
         ],
         "operationId": "verifyLogin",
         "summary": "Redeem login code for a session token",
-        "description": "Redeems the WorkOS magic-auth code and mints a `wzp_` session token. Unauthenticated; limited to 10 requests per minute per IP.",
+        "description": "Redeems the WorkOS magic-auth code and mints a `wzp_` session token. Unauthenticated; limited to 10 requests per minute per IP and 10 per hour per email.",
         "x-mint": {
           "metadata": {
             "title": "Redeem login code"
@@ -951,7 +976,7 @@
             }
           },
           "400": {
-            "description": "INVALID_ARGUMENT, INVALID_CODE, EXPIRED, or AGE_GATE_REQUIRED",
+            "description": "INVALID_ARGUMENT, INVALID_CODE, EXPIRED, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -1032,7 +1057,7 @@
             }
           },
           "400": {
-            "description": "INVALID_ARGUMENT or AGE_GATE_REQUIRED",
+            "description": "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -1115,7 +1140,7 @@
             }
           },
           "400": {
-            "description": "INVALID_ARGUMENT or AGE_GATE_REQUIRED",
+            "description": "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -1140,6 +1165,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/countries": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "listSignupCountries",
+        "summary": "List sign-up countries",
+        "description": "Lists the countries a new account can be opened from. Existing accounts can sign in from anywhere.",
+        "x-mint": {
+          "metadata": {
+            "title": "List sign-up countries"
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Country codes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupCountries"
                 }
               }
             }
@@ -1432,7 +1485,47 @@
                   "type": "object",
                   "properties": {
                     "user": {
-                      "$ref": "#/components/schemas/User"
+                      "type": "object",
+                      "properties": {
+                        "uid": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email"
+                        },
+                        "displayName": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE"
+                          ]
+                        },
+                        "createTime": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "country": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "countryGivenAt": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "uid",
+                        "email",
+                        "displayName",
+                        "state",
+                        "createTime",
+                        "country",
+                        "countryGivenAt"
+                      ]
                     },
                     "worlds": {
                       "type": "array",

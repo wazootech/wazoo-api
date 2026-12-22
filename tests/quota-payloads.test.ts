@@ -78,6 +78,7 @@ describe("quota payloads on usage and billing surfaces (wazoo-api#34)", () => {
           email: TEST_EMAIL,
           displayName: "Quota User",
           ageConfirmed: true,
+          country: "US",
         }),
       },
       env,

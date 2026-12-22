@@ -37,7 +37,6 @@ records only how wazoo-api consumes it.
 | `WAZOO_PLATFORM_ADMIN_TOKEN` | prod, preview | via sync | own value | Platform→platform admin credential (`wzp_` prefix). Authenticated **into** wazoo-api via `src/routes/auth/workos.ts` — the `Authorization: Bearer` token checked for admin route access. |
 | `WORKOS_API_KEY` | prod (preview: pending staging keys) | via sync | own value | WorkOS SSO API key (`sk_` prefix). Used in `src/routes/auth/login.ts` and `src/routes/auth/verify.ts` to exchange auth codes and refresh sessions. |
 | `WORKOS_CLIENT_ID` | prod (preview: pending staging keys) | via sync | own value | WorkOS OIDC client identifier. Used alongside `WORKOS_API_KEY` in `src/routes/auth/verify.ts`. |
-| `GOOGLE_SERVICE_ACCOUNT_KEY` | prod | via sync | n/a | GCP service-account key (JSON). Used in `src/lib/beta-allowlist.ts:49` to verify allowlisted beta testers and `src/routes/auth/login.ts`. |
 | `RESEND_API_KEY` | prod (`/wazoo-api`) | ⚠️ see provenance gap | n/a | Resend API key (`re_` prefix). Used in `src/lib/email.ts:14` for transactional email. **The prod binding has no vault source** (see §5). |
 | `OTP_FROM_ADDRESS` | **not a secret** | `[vars]` | optional | "From" address for OTP emails. Read in `src/lib/email.ts`; set in `wrangler.toml` to `Wazoo <noreply@mail.wazoo.dev>` (the code default). Not in the vault. |
 

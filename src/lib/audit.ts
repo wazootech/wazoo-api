@@ -19,7 +19,8 @@ export function adminAuditStatement(
     sql: "INSERT INTO admin_audit_events (uid, actor_token_uid, action, target_resource_name, outcome, error_code) VALUES (?, ?, ?, ?, ?, ?)",
     args: [
       uid,
-      c.get("auth").tokenId,
+      // Someone who signs up with an emailed code has no token yet.
+      c.get("auth")?.tokenId ?? null,
       input.action,
       input.targetResourceName,
       input.outcome ?? "SUCCESS",

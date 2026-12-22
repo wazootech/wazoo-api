@@ -108,6 +108,7 @@ describe("age gate / COPPA affirmation (wazoo-api#27)", () => {
         email: "beta-user@example.com",
         displayName: "Beta User",
         ageConfirmed: true,
+        country: "US",
       },
       env,
     );

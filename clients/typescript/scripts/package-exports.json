@@ -29,6 +29,7 @@
     "listAdminAuditEvents",
     "listEmbeddingProviders",
     "listPlatformTokens",
+    "listSignupCountries",
     "listWorldInvoices",
     "listWorldTokens",
     "listWorlds",

@@ -21,8 +21,6 @@ export type Bindings = {
   WORKOS_API_KEY?: string;
   WORKOS_CLIENT_ID?: string;
   WAZOO_PLATFORM_ADMIN_TOKEN?: string;
-  GOOGLE_SERVICE_ACCOUNT_KEY?: string;
-  BETA_ALLOWLIST_SHEET_ID?: string;
   /** Daily D1 rows a user on each plan may write (see lib/plans.ts). */
   PLAN_FREE_DAILY_ROW_WRITES?: string;
   PLAN_PRO_DAILY_ROW_WRITES?: string;
@@ -53,8 +51,6 @@ export function bindingsFromProcessEnv(): Bindings {
     "WORKOS_API_KEY",
     "WORKOS_CLIENT_ID",
     "WAZOO_PLATFORM_ADMIN_TOKEN",
-    "GOOGLE_SERVICE_ACCOUNT_KEY",
-    "BETA_ALLOWLIST_SHEET_ID",
     "PLAN_FREE_DAILY_ROW_WRITES",
     "PLAN_PRO_DAILY_ROW_WRITES",
   ];

@@ -1,9 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { generateKeyPairSync } from "node:crypto";
 import app from "../src/index";
 import type { Bindings } from "../src/env";
 
@@ -19,45 +18,6 @@ import {
 const ADMIN_TOKEN = "wzp_test-admin-token";
 const TEST_EMAIL = "beta-user@example.com";
 
-// The beta allowlist now fails closed rather than falling back to a hardcoded
-// identity, so exercising a real 403 requires a real (stubbed) allowlist
-// rather than an unconfigured one.
-const { privateKey: SA_PRIVATE_KEY } = generateKeyPairSync("rsa", {
-  modulusLength: 2048,
-  publicKeyEncoding: { type: "spki", format: "pem" },
-  privateKeyEncoding: { type: "pkcs8", format: "pem" },
-});
-const SERVICE_ACCOUNT_KEY = JSON.stringify({
-  client_email: "token-scopes@test.iam.gserviceaccount.com",
-  private_key: SA_PRIVATE_KEY,
-  project_id: "wazoo-test",
-  type: "service_account",
-});
-
-function stubAllowlistFetch(): void {
-  const impl = (url: string): Promise<Response> => {
-    if (url.startsWith("https://oauth2.googleapis.com/token")) {
-      return Promise.resolve(
-        new Response(JSON.stringify({ access_token: "t", expires_in: 3600 }), {
-          status: 200,
-        }),
-      );
-    }
-    if (url.startsWith("https://sheets.googleapis.com/")) {
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            values: [[TEST_EMAIL, "", "", "TRUE"]],
-          }),
-          { status: 200 },
-        ),
-      );
-    }
-    return Promise.reject(new Error(`unexpected fetch: ${url}`));
-  };
-  vi.stubGlobal("fetch", vi.fn(impl));
-}
-
 type TestBindings = Bindings & { DB: TestD1 };
 
 function makeBindings(dbPath: string): TestBindings {
@@ -67,7 +27,6 @@ function makeBindings(dbPath: string): TestBindings {
     WORLDS_API_ADMIN_KEY: "test",
     WAZOO_PLATFORM_ADMIN_TOKEN: ADMIN_TOKEN,
     WAZOO_ENV: "test",
-    GOOGLE_SERVICE_ACCOUNT_KEY: SERVICE_ACCOUNT_KEY,
   };
 }
 
@@ -111,6 +70,7 @@ describe("platform token scopes (wazoo-api#13 / wazoo-api#14)", () => {
           email: TEST_EMAIL,
           displayName: "Beta User",
           ageConfirmed: true,
+          country: "US",
         }),
       },
       env,
@@ -293,6 +253,7 @@ describe("platform token scopes (wazoo-api#13 / wazoo-api#14)", () => {
             email: TEST_EMAIL,
             displayName: "Beta User",
             ageConfirmed: true,
+            country: "US",
           }),
         },
         env,
@@ -301,27 +262,5 @@ describe("platform token scopes (wazoo-api#13 / wazoo-api#14)", () => {
     expect((await attempt(legacy)).status).toBe(403);
     // The real admin token is unaffected by the scope-string change.
     expect((await attempt(ADMIN_TOKEN)).status).toBe(201);
-  });
-
-  it("gives non-approved and unconfigured emails the same login response", async () => {
-    stubAllowlistFetch();
-    const attempt = async (email: string) => {
-      const res = await api(
-        "/v1/auth/login",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email }),
-        },
-        env,
-      );
-      return { status: res.status, body: await res.json() };
-    };
-    const unapproved = await attempt("unapproved-user@example.com");
-    const approved = await attempt(TEST_EMAIL);
-    // The endpoint must not be an oracle for the beta list.
-    expect(unapproved.status).toBe(200);
-    expect(unapproved.body).toEqual({ ok: true });
-    expect(unapproved).toEqual(approved);
   });
 });

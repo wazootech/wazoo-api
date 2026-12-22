@@ -146,6 +146,7 @@ describe("account deletion cancels the Stripe subscription", () => {
           email,
           displayName: "Billing Delete",
           ageConfirmed: true,
+          country: "US",
         }),
       },
       env,

@@ -164,6 +164,7 @@ export function usePlansHarness() {
         email: "plans-user@example.com",
         displayName: "Plans User",
         ageConfirmed: true,
+        country: "US",
       }),
     });
     expect(session.status).toBe(201);

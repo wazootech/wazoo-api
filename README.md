@@ -193,9 +193,8 @@ Secrets live in the Infisical `preview` environment, folder
 `/wazoo-api-preview`: `WORLDS_API_ADMIN_KEY` (preview-only, shared with
 `worlds-api-preview`) and `WAZOO_PLATFORM_ADMIN_TOKEN` (its SHA-256 hash is
 seeded in the preview database). Sign-in also needs WorkOS staging keys
-(`WORKOS_API_KEY`, `WORKOS_CLIENT_ID`), and `RESEND_API_KEY` and
-`GOOGLE_SERVICE_ACCOUNT_KEY` if the email flow is exercised; add those to the
-folder, never prod's values. The Infisical sync of the same name puts the
+(`WORKOS_API_KEY`, `WORKOS_CLIENT_ID`), and `RESEND_API_KEY` if the email flow
+is exercised; add those to the folder, never prod's values. The Infisical sync of the same name puts the
 folder on the Worker (the main deployment). A Preview reads the Preview base
 config instead, so after changing a value, copy it there too without printing
 it:

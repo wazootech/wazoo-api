@@ -1,10 +1,11 @@
-import { adminAuditStatement } from "../../lib/audit";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
-import { db, id, now } from "@/lib/db";
+import { db, now } from "@/lib/db";
+import { readEmail } from "@/lib/email-address";
 import { isAdmin, requireScope, respond } from "@/lib/http";
 import { UserSchema } from "../../lib/schemas";
+import { createAccount } from "../auth/new-account";
 
 const route = createRoute({
   method: "get",
@@ -37,7 +38,8 @@ const route = createRoute({
 export function registerUpsertUser(app: OpenAPIHono<AppEnv>) {
   app.openapi(route, async (c) => {
     requireScope(c, "users.read");
-    const email = c.req.query("email");
+    const asked = c.req.query("email");
+    const email = readEmail(asked) ? asked : undefined;
     const auth = c.var.auth;
 
     if (!auth.userUid && !(isAdmin(c) && email)) {
@@ -80,20 +82,14 @@ export function registerUpsertUser(app: OpenAPIHono<AppEnv>) {
     }
 
     if (isAdmin(c) && email) {
-      const uid = id();
-      const createTime = now();
       const displayName = email.split("@")[0];
-      await database.batch([
-        {
-          sql: "INSERT INTO users (uid, email, display_name, state, create_time) VALUES (?, ?, ?, ?, ?)",
-          args: [uid, email.toLowerCase(), displayName, "active", createTime],
-        },
-        adminAuditStatement(c, {
-          action: "users.create",
-          targetResourceName: `users/${uid}`,
-        }),
-      ]);
-
+      const uid = await createAccount(c, {
+        email: email.toLowerCase(),
+        displayName,
+        ageConfirmed: c.req.query("ageConfirmed") === "true",
+        country: c.req.query("country"),
+      });
+      if (uid instanceof Response) return uid;
       return respond(
         c,
         {
@@ -102,7 +98,7 @@ export function registerUpsertUser(app: OpenAPIHono<AppEnv>) {
             email,
             displayName,
             state: "ACTIVE",
-            createTime,
+            createTime: now(),
           },
         },
         201,

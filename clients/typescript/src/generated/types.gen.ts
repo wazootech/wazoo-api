@@ -5,7 +5,7 @@ export type ClientOptions = {
 };
 
 /**
- * Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint is not an oracle for allowlist membership.
+ * Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint does not reveal which emails have an account.
  */
 export type LoginResponse = {
     ok: true;
@@ -42,6 +42,10 @@ export type VerifyRequest = {
      * Required `true` when the email does not yet have an account (13+ age gate).
      */
     ageConfirmed?: boolean;
+    /**
+     * Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.
+     */
+    country?: string;
 };
 
 export type WorkosSessionResponse = {
@@ -56,6 +60,17 @@ export type WorkosSessionRequest = {
      * Required `true` when the email does not yet have an account (13+ age gate).
      */
     ageConfirmed?: boolean;
+    /**
+     * Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.
+     */
+    country?: string;
+};
+
+/**
+ * ISO 3166-1 alpha-2 codes a new account can be opened from.
+ */
+export type SignupCountries = {
+    countries: Array<string>;
 };
 
 export type User = {
@@ -342,7 +357,7 @@ export type VerifyLoginData = {
 
 export type VerifyLoginErrors = {
     /**
-     * INVALID_ARGUMENT, INVALID_CODE, EXPIRED, or AGE_GATE_REQUIRED
+     * INVALID_ARGUMENT, INVALID_CODE, EXPIRED, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE
      */
     400: ErrorResponse;
     /**
@@ -379,7 +394,7 @@ export type MintWorkosSessionData = {
 
 export type MintWorkosSessionErrors = {
     /**
-     * INVALID_ARGUMENT or AGE_GATE_REQUIRED
+     * INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE
      */
     400: ErrorResponse;
     /**
@@ -412,7 +427,7 @@ export type CreateWorkosSessionData = {
 
 export type CreateWorkosSessionErrors = {
     /**
-     * INVALID_ARGUMENT or AGE_GATE_REQUIRED
+     * INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE
      */
     400: ErrorResponse;
     /**
@@ -435,6 +450,22 @@ export type CreateWorkosSessionResponses = {
 };
 
 export type CreateWorkosSessionResponse = CreateWorkosSessionResponses[keyof CreateWorkosSessionResponses];
+
+export type ListSignupCountriesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/countries';
+};
+
+export type ListSignupCountriesResponses = {
+    /**
+     * Country codes
+     */
+    200: SignupCountries;
+};
+
+export type ListSignupCountriesResponse = ListSignupCountriesResponses[keyof ListSignupCountriesResponses];
 
 export type DeleteUserMeData = {
     body: {
@@ -576,7 +607,15 @@ export type ExportUserMeResponses = {
      * User data export
      */
     200: {
-        user: User;
+        user: {
+            uid: string;
+            email: string;
+            displayName: string | null;
+            state: 'ACTIVE';
+            createTime: string;
+            country: string | null;
+            countryGivenAt: string | null;
+        };
         worlds: Array<{
             id: string;
             displayName: string;

@@ -74,3 +74,13 @@ The Pro plan follows the user's subscription.
 database first, then prod), after `2026-10-27-user-plan.sql`. SQLite has no `ADD COLUMN IF NOT
 EXISTS`: a "duplicate column name" error means that statement is already
 applied, so run the remaining statements one by one.
+
+## 2026-12-22-user-country.sql
+
+Adds `users.country` (ISO 3166-1 alpha-2) and `users.country_given_at`, set when
+an account is created.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod). Until it runs, new accounts fail with a 500; existing users
+can still sign in. A "duplicate column name" error means that statement is
+already applied. Existing users keep `NULL` and are never asked.

@@ -48,19 +48,24 @@ it("requires an admin for unowned token lists and audits admin deletion", async 
 });
 
 it("records each session mint and only audits user creation once", async () => {
-  const path = "/v1/users/me?email=another@example.com";
+  const path =
+    "/v1/users/me?email=another@example.com&ageConfirmed=true&country=US";
   for (const status of [201, 200])
     expect(
       (await api(path, { headers: headers(ADMIN_TOKEN) }, h.env)).status,
     ).toBe(status);
-  for (const action of ["auth.workosSession", "users.create"]) {
+  // The harness signed in one new person, and this test created another.
+  for (const [action, n] of [
+    ["auth.workosSession", 1],
+    ["users.create", 2],
+  ]) {
     expect(
       await h.env.DB.prepare(
         "SELECT COUNT(*) AS n FROM admin_audit_events WHERE action=? AND actor_token_uid='env_admin'",
       )
         .bind(action)
         .first(),
-    ).toEqual({ n: 1 });
+    ).toEqual({ n });
   }
 });
 
@@ -93,7 +98,7 @@ it("rolls back admin writes when audit inserts fail", async () => {
     expect(
       (
         await api(
-          "/v1/users/me?email=blocked@example.com",
+          "/v1/users/me?email=blocked@example.com&ageConfirmed=true&country=US",
           { headers: headers(ADMIN_TOKEN) },
           h.env,
         )

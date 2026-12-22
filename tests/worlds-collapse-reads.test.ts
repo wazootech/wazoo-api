@@ -38,6 +38,7 @@ describe("world ownership collapse (wazoo-api#20)", () => {
           email: "non-owner@example.com",
           displayName: "Non-owner",
           ageConfirmed: true,
+          country: "US",
         }),
       },
       h.env,

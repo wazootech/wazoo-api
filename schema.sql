@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT,
   state TEXT NOT NULL DEFAULT 'active',
   age_confirmed_at TEXT,
+  country TEXT,
+  country_given_at TEXT,
   plan TEXT NOT NULL DEFAULT 'free',
   stripe_customer_id TEXT,
   stripe_subscription_id TEXT,
@@ -73,11 +75,6 @@ CREATE TABLE IF NOT EXISTS world_limits (
   create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   update_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   PRIMARY KEY (world_id, metric)
-);
-
-CREATE TABLE IF NOT EXISTS beta_allowlist (
-  email TEXT PRIMARY KEY,
-  create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
 CREATE TABLE IF NOT EXISTS admin_audit_events (
