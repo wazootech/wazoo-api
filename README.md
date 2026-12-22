@@ -88,6 +88,9 @@ Optional Stripe variables:
 - Full flow: `pnpm run health:beta` (targets `API_BASE_URL`, default
   `http://localhost:8787`, and `WORLDS_API_URL`)
 
+Add `--dry-run` to either, or to `pnpm run canary:prod`, to run it against an
+in-memory mock with no network or token. That checks the script, not a service.
+
 Both require `WAZOO_PLATFORM_ADMIN_TOKEN` to be set. They check `/ready` before
 any world writes; `health:beta` checks readiness on both API services. `/health`
 remains a liveness check and does not certify the schema. The scripts then
