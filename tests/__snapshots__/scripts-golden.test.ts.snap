@@ -1,0 +1,471 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`operational scripts > local-health counts failures 1`] = `
+{
+  "requests": [
+    "GET http://127.0.0.1:9000/ready []",
+    "GET http://127.0.0.1:9000/health []",
+    "GET http://127.0.0.1:9000/openapi.json []",
+    "GET http://127.0.0.1:9000/v1/worlds []",
+    "GET http://127.0.0.1:9000/v1/worlds [["authorization","Bearer wzp_invalidtoken123"]]",
+    "POST http://127.0.0.1:9000/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "POST http://127.0.0.1:9000/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"worldId":"","displayName":"Test"}",
+    "GET http://127.0.0.1:9000/v1/users/me [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://127.0.0.1:9000/v1/users/me?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://127.0.0.1:9000/v1/worlds?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "POST http://127.0.0.1:9000/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"ownerEmail":"health-1800000000000@wazoo.dev","displayName":"Health Test World"}",
+    "GET http://127.0.0.1:9000/v1/worlds/<random world>?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "PATCH http://127.0.0.1:9000/v1/worlds/<random world>?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"updateMask":"displayName","world":{"displayName":"Updated Health World"}}",
+    "DELETE http://127.0.0.1:9000/v1/worlds/<random world>?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "DELETE http://127.0.0.1:9000/v1/worlds/<random world>?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://127.0.0.1:9000/v1/auth/api-tokens [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://127.0.0.1:9000/v1/auth/api-tokens/validate [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "",
+  ],
+  "status": 1,
+  "stderr": [
+    "",
+  ],
+  "stdout": [
+    "",
+    "Wazoo API local health test",
+    "  Base URL: http://127.0.0.1:9000",
+    "  Admin token: set",
+    "",
+    "  PASS  GET /ready confirms canonical world identity schema",
+    "  FAIL  GET /health returns ok",
+    "        Expected 200, got 500: {"error":"injected"}",
+    "        OpenAPI 3.1.0: 1 paths, Mock API",
+    "  PASS  GET /openapi.json returns OpenAPI spec",
+    "  PASS  GET /v1/worlds without token returns 401",
+    "  PASS  GET /v1/worlds with invalid token returns 401",
+    "  FAIL  POST /v1/worlds without body returns 400",
+    "        Expected 400, got 502: {"error":"injected"}",
+    "  FAIL  POST /v1/worlds rejects a client-supplied worldId",
+    "        Expected 400, got 502: {"error":"injected"}",
+    "  PASS  POST /v1/users/me without email returns 400",
+    "        user uid: user-mock",
+    "  PASS  GET /v1/users/me?email=... creates/returns user",
+    "  PASS  GET /v1/worlds returns list (may be empty)",
+    "        SKIP (provisioning failed — the data plane may not be configured)",
+    "  PASS  POST /v1/worlds creates a World",
+    "        SKIP (world not found — may not have been created)",
+    "  PASS  GET /v1/worlds/:worldId returns the World",
+    "        SKIP (world not found)",
+    "  PASS  PATCH /v1/worlds/:worldId updates displayName",
+    "  PASS  DELETE /v1/worlds/:worldId deletes the World",
+    "  PASS  DELETE /v1/worlds/:worldId returns 404 for an unknown canonical ID",
+    "  FAIL  GET /v1/auth/api-tokens lists platform tokens",
+    "        Expected 200, got 403: {"error":"injected"}",
+    "  PASS  GET /v1/auth/api-tokens/validate returns token expiry",
+    "",
+    "15 passed, 4 failed, 19 total",
+    "",
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > local-health passes 1`] = `
+{
+  "requests": [
+    "GET http://localhost:8787/ready []",
+    "GET http://localhost:8787/health []",
+    "GET http://localhost:8787/openapi.json []",
+    "GET http://localhost:8787/v1/worlds []",
+    "GET http://localhost:8787/v1/worlds [["authorization","Bearer wzp_invalidtoken123"]]",
+    "POST http://localhost:8787/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "POST http://localhost:8787/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"worldId":"","displayName":"Test"}",
+    "GET http://localhost:8787/v1/users/me [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://localhost:8787/v1/users/me?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://localhost:8787/v1/worlds?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "POST http://localhost:8787/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"ownerEmail":"health-1800000000000@wazoo.dev","displayName":"Health Test World"}",
+    "GET http://localhost:8787/v1/worlds/w_10000000000000000000000001?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "PATCH http://localhost:8787/v1/worlds/w_10000000000000000000000001?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"updateMask":"displayName","world":{"displayName":"Updated Health World"}}",
+    "DELETE http://localhost:8787/v1/worlds/w_10000000000000000000000001?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "DELETE http://localhost:8787/v1/worlds/<random world>?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://localhost:8787/v1/auth/api-tokens [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://localhost:8787/v1/auth/api-tokens/validate [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "",
+  ],
+  "status": 0,
+  "stderr": [
+    "",
+  ],
+  "stdout": [
+    "",
+    "Wazoo API local health test",
+    "  Base URL: http://localhost:8787",
+    "  Admin token: set",
+    "",
+    "  PASS  GET /ready confirms canonical world identity schema",
+    "  PASS  GET /health returns ok",
+    "        OpenAPI 3.1.0: 1 paths, Mock API",
+    "  PASS  GET /openapi.json returns OpenAPI spec",
+    "  PASS  GET /v1/worlds without token returns 401",
+    "  PASS  GET /v1/worlds with invalid token returns 401",
+    "  PASS  POST /v1/worlds without body returns 400",
+    "  PASS  POST /v1/worlds rejects a client-supplied worldId",
+    "  PASS  POST /v1/users/me without email returns 400",
+    "        user uid: user-mock",
+    "  PASS  GET /v1/users/me?email=... creates/returns user",
+    "  PASS  GET /v1/worlds returns list (may be empty)",
+    "        world id: w_10000000000000000000000001",
+    "  PASS  POST /v1/worlds creates a World",
+    "  PASS  GET /v1/worlds/:worldId returns the World",
+    "  PASS  PATCH /v1/worlds/:worldId updates displayName",
+    "  PASS  DELETE /v1/worlds/:worldId deletes the World",
+    "  PASS  DELETE /v1/worlds/:worldId returns 404 for an unknown canonical ID",
+    "  PASS  GET /v1/auth/api-tokens lists platform tokens",
+    "  PASS  GET /v1/auth/api-tokens/validate returns token expiry",
+    "",
+    "16 passed, 0 failed, 16 total",
+    "",
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > local-health refuses a remote host 1`] = `
+{
+  "requests": [
+    "",
+  ],
+  "status": 1,
+  "stderr": "Error: BASE_URL must be http://localhost or http://127.0.0.1",
+  "stdout": [
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > local-health skips when the quota is exceeded 1`] = `
+{
+  "requests": [
+    "GET http://localhost:8787/ready []",
+    "GET http://localhost:8787/health []",
+    "GET http://localhost:8787/openapi.json []",
+    "GET http://localhost:8787/v1/worlds []",
+    "GET http://localhost:8787/v1/worlds [["authorization","Bearer wzp_invalidtoken123"]]",
+    "POST http://localhost:8787/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "POST http://localhost:8787/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"worldId":"","displayName":"Test"}",
+    "GET http://localhost:8787/v1/users/me [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://localhost:8787/v1/users/me?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://localhost:8787/v1/worlds?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "POST http://localhost:8787/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"ownerEmail":"health-1800000000000@wazoo.dev","displayName":"Health Test World"}",
+    "GET http://localhost:8787/v1/worlds/<random world>?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "PATCH http://localhost:8787/v1/worlds/<random world>?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"updateMask":"displayName","world":{"displayName":"Updated Health World"}}",
+    "DELETE http://localhost:8787/v1/worlds/<random world>?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "DELETE http://localhost:8787/v1/worlds/<random world>?email=health-1800000000000%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://localhost:8787/v1/auth/api-tokens [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "GET http://localhost:8787/v1/auth/api-tokens/validate [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]]",
+    "",
+  ],
+  "status": 1,
+  "stderr": [
+    "",
+  ],
+  "stdout": [
+    "",
+    "Wazoo API local health test",
+    "  Base URL: http://localhost:8787",
+    "  Admin token: set",
+    "",
+    "  PASS  GET /ready confirms canonical world identity schema",
+    "  PASS  GET /health returns ok",
+    "        OpenAPI 3.1.0: 1 paths, Mock API",
+    "  PASS  GET /openapi.json returns OpenAPI spec",
+    "  PASS  GET /v1/worlds without token returns 401",
+    "  PASS  GET /v1/worlds with invalid token returns 401",
+    "  FAIL  POST /v1/worlds without body returns 400",
+    "        Expected 400, got 429: {"error":"injected"}",
+    "  FAIL  POST /v1/worlds rejects a client-supplied worldId",
+    "        Expected 400, got 429: {"error":"injected"}",
+    "  PASS  POST /v1/users/me without email returns 400",
+    "        user uid: user-mock",
+    "  PASS  GET /v1/users/me?email=... creates/returns user",
+    "  PASS  GET /v1/worlds returns list (may be empty)",
+    "        SKIP (quota exceeded)",
+    "  PASS  POST /v1/worlds creates a World",
+    "        SKIP (world not found — may not have been created)",
+    "  PASS  GET /v1/worlds/:worldId returns the World",
+    "        SKIP (world not found)",
+    "  PASS  PATCH /v1/worlds/:worldId updates displayName",
+    "  PASS  DELETE /v1/worlds/:worldId deletes the World",
+    "  PASS  DELETE /v1/worlds/:worldId returns 404 for an unknown canonical ID",
+    "  PASS  GET /v1/auth/api-tokens lists platform tokens",
+    "  PASS  GET /v1/auth/api-tokens/validate returns token expiry",
+    "",
+    "17 passed, 2 failed, 19 total",
+    "",
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > local-health stops when not ready 1`] = `
+{
+  "requests": [
+    "GET http://localhost:8787/ready []",
+    "",
+  ],
+  "status": 1,
+  "stderr": "Error: Expected 200, got 503: {"error":"injected"}",
+  "stdout": [
+    "",
+    "Wazoo API local health test",
+    "  Base URL: http://localhost:8787",
+    "  Admin token: set",
+    "",
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > local-health stops without a token 1`] = `
+{
+  "requests": [
+    "",
+  ],
+  "status": 1,
+  "stderr": "Error: Missing required environment variable: WAZOO_PLATFORM_ADMIN_TOKEN",
+  "stdout": [
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > platform-canary passes 1`] = `
+{
+  "requests": [
+    "GET https://api.wazoo.dev/health [] timeout",
+    "GET https://api.wazoo.dev/ready [] timeout",
+    "GET https://api.wazoo.dev/openapi.json [] timeout",
+    "GET https://api.wazoo.dev/v1/worlds [] timeout",
+    "GET https://data.wazoo.dev/health [] timeout",
+    "GET https://data.wazoo.dev/ready [] timeout",
+    "GET https://data.wazoo.dev/openapi.json [] timeout",
+    "GET https://data.wazoo.dev/worlds [] timeout",
+    "GET https://console.wazoo.dev/api/health [] timeout",
+    "GET https://console.wazoo.dev/worlds [] manual timeout",
+    "",
+  ],
+  "status": 0,
+  "stderr": [
+    "",
+  ],
+  "stdout": [
+    "Canary (prod): https://api.wazoo.dev / https://data.wazoo.dev / https://console.wazoo.dev",
+    "ok   api /health",
+    "ok   api /ready",
+    "ok   api /openapi.json",
+    "ok   api rejects unauthenticated /v1/worlds",
+    "ok   worlds /health",
+    "ok   worlds /ready",
+    "ok   worlds /openapi.json",
+    "ok   worlds rejects unauthenticated /worlds",
+    "ok   console /api/health",
+    "ok   console redirects unauthenticated /worlds",
+    "all 10 canary checks passed",
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > platform-canary refuses another env 1`] = `
+{
+  "requests": [
+    "",
+  ],
+  "status": 1,
+  "stderr": [
+    "CANARY_ENV must be "prod", got "qa"",
+    "",
+  ],
+  "stdout": [
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > platform-canary refuses another host 1`] = `
+{
+  "requests": [
+    "",
+  ],
+  "status": 1,
+  "stderr": [
+    "API_BASE_URL must be https://api.wazoo.dev, got https://example.com",
+    "",
+  ],
+  "stdout": [
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > platform-canary retries, then reports each failure 1`] = `
+{
+  "requests": [
+    "GET https://api.wazoo.dev/health [] timeout",
+    "GET https://api.wazoo.dev/ready [] timeout",
+    "GET https://api.wazoo.dev/openapi.json [] timeout",
+    "GET https://api.wazoo.dev/v1/worlds [] timeout",
+    "GET https://data.wazoo.dev/health [] timeout",
+    "GET https://data.wazoo.dev/ready [] timeout",
+    "GET https://data.wazoo.dev/openapi.json [] timeout",
+    "GET https://data.wazoo.dev/worlds [] timeout",
+    "GET https://console.wazoo.dev/api/health [] timeout",
+    "GET https://console.wazoo.dev/api/health [] timeout",
+    "GET https://console.wazoo.dev/worlds [] manual timeout",
+    "",
+  ],
+  "status": 1,
+  "stderr": [
+    "FAIL api /ready: status 503, body.status undefined",
+    "FAIL worlds /openapi.json: status 500, not an OpenAPI document",
+    "FAIL worlds rejects unauthenticated /worlds: expected 401, got 200",
+    "FAIL console /api/health: request failed: TypeError: fetch failed",
+    "FAIL console redirects unauthenticated /worlds: expected 3xx, got 200",
+    "5 of 10 canary checks failed",
+    "",
+  ],
+  "stdout": [
+    "Canary (prod): https://api.wazoo.dev / https://data.wazoo.dev / https://console.wazoo.dev",
+    "ok   api /health",
+    "ok   api /openapi.json",
+    "ok   api rejects unauthenticated /v1/worlds",
+    "ok   worlds /health",
+    "ok   worlds /ready",
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > private-beta-health passes 1`] = `
+{
+  "requests": [
+    "GET http://localhost:8787/health []",
+    "GET http://localhost:8787/ready []",
+    "GET https://data.wazoo.dev/health []",
+    "GET https://data.wazoo.dev/ready []",
+    "GET http://localhost:8787/v1/users/me?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "POST http://localhost:8787/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"ownerEmail":"health+mywpiww0@wazoo.dev","displayName":"Health World health-mywpiww0"}",
+    "POST http://localhost:8787/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"ownerEmail":"health+mywpiww0@wazoo.dev","displayName":"Health World health-mywpiww0-b"}",
+    "GET http://localhost:8787/v1/worlds?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "GET http://localhost:8787/v1/worlds/w_10000000000000000000000001?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "POST http://localhost:8787/v1/worlds/w_10000000000000000000000001/auth/tokens?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"name":"health-mywpiww0"}",
+    "POST https://data.wazoo.dev/worlds/w_10000000000000000000000001/import [["authorization","Bearer wzw_mock-world"],["content-type","application/json"]] {"contentType":"text/plain","data":"health:alpha\\tWazoo health alpha mywpiww0\\nhealth:beta\\tWazoo health beta mywpiww0"}",
+    "POST https://data.wazoo.dev/worlds/w_10000000000000000000000001/import [["authorization","Bearer wzw_mock-world"],["content-type","application/json"]] {"contentType":"application/json","data":"[{\\"subject\\":\\"urn:wazoo:health:mywpiww0:alpha\\",\\"predicate\\":\\"http://schema.org/name\\",\\"object\\":\\"Alpha mywpiww0\\"},{\\"subject\\":\\"urn:wazoo:health:mywpiww0:alpha\\",\\"predicate\\":\\"http://schema.org/knows\\",\\"object\\":\\"urn:wazoo:health:mywpiww0:beta\\"}]"}",
+    "POST https://data.wazoo.dev/worlds/w_10000000000000000000000001/search [["authorization","Bearer wzw_mock-world"],["content-type","application/json"]] {"query":"alpha mywpiww0","limit":5}",
+    "GET https://data.wazoo.dev/worlds/w_10000000000000000000000001/export?format=text/plain [["authorization","Bearer wzw_mock-world"]]",
+    "GET https://data.wazoo.dev/worlds/w_10000000000000000000000001/export?format=application/json [["authorization","Bearer wzw_mock-world"]]",
+    "POST https://data.wazoo.dev/worlds/w_10000000000000000000000001/sparql [["authorization","Bearer wzw_mock-world"],["content-type","application/json"]] {"query":"SELECT ?name WHERE { <urn:wazoo:health:mywpiww0:alpha> <http://schema.org/name> ?name } LIMIT 5"}",
+    "POST https://data.wazoo.dev/worlds/w_10000000000000000000000001/sparql [["authorization","Bearer wzw_mock-world"],["content-type","application/json"]] {"query":"ASK WHERE { <urn:wazoo:health:mywpiww0:alpha> <http://schema.org/knows> <urn:wazoo:health:mywpiww0:beta> }"}",
+    "POST http://localhost:8787/v1/worlds/w_10000000000000000000000001/usage [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"email":"health+mywpiww0@wazoo.dev","metric":"health.requests","quantity":1,"unit":"request"}",
+    "GET http://localhost:8787/v1/worlds/w_10000000000000000000000001/usage?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "GET http://localhost:8787/v1/worlds/w_10000000000000000000000001/limits?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "GET http://localhost:8787/v1/worlds/w_10000000000000000000000001/billing?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "DELETE http://localhost:8787/v1/worlds/w_10000000000000000000000001/auth/tokens/token-mock?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "DELETE http://localhost:8787/v1/worlds/w_10000000000000000000000001?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "POST http://localhost:8787/v1/worlds/w_10000000000000000000000001/undelete?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "DELETE http://localhost:8787/v1/worlds/w_10000000000000000000000001?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "DELETE http://localhost:8787/v1/worlds/w_10000000000000000000000002?email=health%2Bmywpiww0%40wazoo.dev [["authorization","Bearer wzp_mock-admin"]]",
+    "",
+  ],
+  "status": 0,
+  "stderr": [
+    "",
+  ],
+  "stdout": [
+    "- platform health... 200",
+    "- platform readiness... 200",
+    "- worlds health... 200",
+    "- worlds readiness... 200",
+    "- ensure test user... 200",
+    "- create first world... 201",
+    "- create second world... 201",
+    "- list worlds... 200",
+    "- get world... 200",
+    "- create world token... 201",
+    "- import chunks... 200",
+    "- import quads... 200",
+    "- search world... 200",
+    "- export chunks... 200",
+    "- export quads... 200",
+    "- sparql select... 200",
+    "- sparql ask... 200",
+    "- record usage... 201",
+    "- read usage... 200",
+    "- read limits... 200",
+    "- read billing... 200",
+    "- revoke world token... 200",
+    "- soft-delete first world... 200",
+    "- undelete first world... 200",
+    "- final soft-delete first world... 200",
+    "- final soft-delete second world... 200",
+    "",
+    "Private beta health test passed for user health+mywpiww0@wazoo.dev and worlds health-mywpiww0, health-mywpiww0-b",
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > private-beta-health stops without a token 1`] = `
+{
+  "requests": [
+    "",
+  ],
+  "status": 1,
+  "stderr": [
+    "",
+    "Private beta health test failed: Missing required environment variable: WAZOO_PLATFORM_ADMIN_TOKEN",
+    "",
+  ],
+  "stdout": [
+    "",
+  ],
+}
+`;
+
+exports[`operational scripts > private-beta-health uses every override 1`] = `
+{
+  "requests": [
+    "GET http://localhost:9000/health []",
+    "GET http://localhost:9000/ready []",
+    "GET http://localhost:9001/health []",
+    "GET http://localhost:9001/ready []",
+    "GET http://localhost:9000/v1/users/me?email=a%40b.test [["authorization","Bearer wzp_mock-admin"]]",
+    "POST http://localhost:9000/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"ownerEmail":"a@b.test","displayName":"Health World one"}",
+    "POST http://localhost:9000/v1/worlds [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"ownerEmail":"a@b.test","displayName":"Health World two"}",
+    "GET http://localhost:9000/v1/worlds?email=a%40b.test [["authorization","Bearer wzp_mock-admin"]]",
+    "GET http://localhost:9000/v1/worlds/w_10000000000000000000000001?email=a%40b.test [["authorization","Bearer wzp_mock-admin"]]",
+    "POST http://localhost:9000/v1/worlds/w_10000000000000000000000001/auth/tokens?email=a%40b.test [["authorization","Bearer wzp_mock-admin"],["content-type","application/json"]] {"name":"health-run"}",
+    "POST http://localhost:9001/worlds/w_10000000000000000000000001/import [["authorization","Bearer wzw_mock-world"],["content-type","application/json"]] {"contentType":"text/plain","data":"health:alpha\\tWazoo health alpha run\\nhealth:beta\\tWazoo health beta run"}",
+    "POST http://localhost:9001/worlds/w_10000000000000000000000001/import [["authorization","Bearer wzw_mock-world"],["content-type","application/json"]] {"contentType":"application/json","data":"[{\\"subject\\":\\"urn:wazoo:health:run:alpha\\",\\"predicate\\":\\"http://schema.org/name\\",\\"object\\":\\"Alpha run\\"},{\\"subject\\":\\"urn:wazoo:health:run:alpha\\",\\"predicate\\":\\"http://schema.org/knows\\",\\"object\\":\\"urn:wazoo:health:run:beta\\"}]"}",
+    "POST http://localhost:9001/worlds/w_10000000000000000000000001/search [["authorization","Bearer wzw_mock-world"],["content-type","application/json"]] {"query":"alpha run","limit":5}",
+    "",
+  ],
+  "status": 1,
+  "stderr": [
+    "",
+    "Private beta health test failed: POST /worlds/w_10000000000000000000000001/search failed with 500: {"error":"injected"}",
+    "",
+  ],
+  "stdout": [
+    "- platform health... 200",
+    "- platform readiness... 200",
+    "- worlds health... 200",
+    "- worlds readiness... 200",
+    "- ensure test user... 200",
+    "- create first world... 201",
+    "- create second world... 201",
+    "- list worlds... 200",
+    "- get world... 200",
+    "- create world token... 201",
+    "- import chunks... 200",
+    "- import quads... 200",
+    "- search world... ",
+  ],
+}
+`;

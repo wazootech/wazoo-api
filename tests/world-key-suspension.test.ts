@@ -32,6 +32,24 @@ describe("World key suspension", () => {
       world: { state: "SUSPENDED" },
     });
   }
+  function resume() {
+    return request(`/v1/worlds/${worldId}`, "PATCH", {
+      updateMask: "state",
+      world: { state: "ACTIVE" },
+    });
+  }
+  /** confirmed is worlds-api's answer to a suspend or resume that worked. */
+  function confirmed() {
+    return Response.json({ world: { id: worldId } });
+  }
+  async function localState() {
+    const row = await h.env.DB.prepare(
+      "SELECT state FROM worlds WHERE world_id = ?",
+    )
+      .bind(worldId)
+      .first<{ state: string }>();
+    return row!.state;
+  }
   function mint() {
     return request(`/v1/worlds/${worldId}/auth/tokens`, "POST", {
       name: "Test",
@@ -58,6 +76,7 @@ describe("World key suspension", () => {
     h.worldsApiMock.mockImplementation(async (input, init) => {
       const req = requestFromCall(input, init);
       const url = new URL(req.url);
+      if (url.pathname.endsWith("/suspend")) return confirmed();
       if (req.method === "GET") {
         expect(url.searchParams.get("namespace")).toBe(namespace);
         return Response.json({
@@ -88,21 +107,23 @@ describe("World key suspension", () => {
         { worldId, query: "test" },
       ),
     ).rejects.toThrow("World not found");
-    expect(h.worldsApiMock).toHaveBeenCalledTimes(3);
+    expect(h.worldsApiMock).toHaveBeenCalledTimes(4);
   });
 
   it("keeps issuance blocked when inventory fails and permits a retry", async () => {
     h.worldsApiMock
+      .mockResolvedValueOnce(confirmed())
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(confirmed())
       .mockResolvedValueOnce(Response.json({ keys: [] }));
     expect((await suspend()).status).toBe(502);
     expect((await mint()).status).toBe(409);
     expect((await suspend()).status).toBe(200);
-    expect(h.worldsApiMock).toHaveBeenCalledTimes(2);
+    expect(h.worldsApiMock).toHaveBeenCalledTimes(4);
   });
 
   it("rejects incomplete inventory before revoking any keys", async () => {
-    h.worldsApiMock.mockResolvedValueOnce(
+    h.worldsApiMock.mockResolvedValueOnce(confirmed()).mockResolvedValueOnce(
       Response.json({
         keys: [
           { namespace, worldId, uid: "valid" },
@@ -111,29 +132,32 @@ describe("World key suspension", () => {
       }),
     );
     expect((await suspend()).status).toBe(502);
-    expect(h.worldsApiMock).toHaveBeenCalledTimes(1);
+    expect(h.worldsApiMock).toHaveBeenCalledTimes(2);
   });
 
   it("finishes other revocations after a failure and retries remaining keys", async () => {
     const key = { namespace, worldId, uid: "retry" };
     h.worldsApiMock
+      .mockResolvedValueOnce(confirmed())
       .mockResolvedValueOnce(
         Response.json({ keys: [key, { ...key, uid: "ok" }] }),
       )
       .mockResolvedValueOnce(new Response(null, { status: 500 }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(confirmed())
       .mockResolvedValueOnce(Response.json({ keys: [key] }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     expect((await suspend()).status).toBe(502);
-    expect(h.worldsApiMock).toHaveBeenCalledTimes(3);
+    expect(h.worldsApiMock).toHaveBeenCalledTimes(4);
     expect((await suspend()).status).toBe(200);
-    expect(h.worldsApiMock).toHaveBeenCalledTimes(5);
+    expect(h.worldsApiMock).toHaveBeenCalledTimes(7);
   });
 
   it("revokes an in-flight grant that missed the suspension inventory", async () => {
     const deleted: string[] = [];
     h.worldsApiMock.mockImplementation(async (input, init) => {
       const req = requestFromCall(input, init);
+      if (req.url.endsWith("/suspend")) return confirmed();
       if (req.method === "POST") {
         expect((await suspend()).status).toBe(200);
         return Response.json(
@@ -149,6 +173,41 @@ describe("World key suspension", () => {
     expect(result.status).toBe(409);
     expect(await result.text()).not.toContain("never-returned");
     expect(deleted).toEqual(["/api-keys/late"]);
+  });
+
+  it("suspends and resumes the world in worlds-api", async () => {
+    const calls: string[] = [];
+    h.worldsApiMock.mockImplementation(async (input, init) => {
+      const req = requestFromCall(input, init);
+      calls.push(`${req.method} ${new URL(req.url).pathname}`);
+      return req.method === "GET" ? Response.json({ keys: [] }) : confirmed();
+    });
+    expect((await suspend()).status).toBe(200);
+    expect(await localState()).toBe("suspended");
+    expect((await resume()).status).toBe(200);
+    expect(await localState()).toBe("active");
+    expect(calls).toEqual([
+      `POST /worlds/${worldId}/suspend`,
+      "GET /api-keys",
+      `POST /worlds/${worldId}/resume`,
+    ]);
+  });
+
+  it("changes nothing when worlds-api does not confirm", async () => {
+    h.worldsApiMock.mockImplementation(
+      async () => new Response(null, { status: 503 }),
+    );
+    expect((await suspend()).status).toBe(502);
+    expect(await localState()).toBe("active");
+    expect(h.worldsApiMock).toHaveBeenCalledTimes(1);
+
+    await h.env.DB.prepare(
+      "UPDATE worlds SET state = 'suspended' WHERE world_id = ?",
+    )
+      .bind(worldId)
+      .run();
+    expect((await resume()).status).toBe(502);
+    expect(await localState()).toBe("suspended");
   });
 
   it("does not revoke when state is outside the update mask", async () => {
