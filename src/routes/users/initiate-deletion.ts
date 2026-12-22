@@ -52,8 +52,11 @@ export function registerInitiateDeletion(app: OpenAPIHono<AppEnv>) {
     const { userUid } = requireUserToken(c);
 
     const database = db(c.env);
+    // 'deleting' too: a deletion that failed partway can be started again.
     const existing = await database
-      .prepare("SELECT uid FROM users WHERE uid = ? AND state = 'active'")
+      .prepare(
+        "SELECT uid FROM users WHERE uid = ? AND state IN ('active', 'deleting')",
+      )
       .bind(userUid)
       .first<{ uid: string }>();
     if (!existing) {
