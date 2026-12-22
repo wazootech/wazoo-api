@@ -56,8 +56,8 @@ export function registerCancelWorldSubscription(app: OpenAPIHono<AppEnv>) {
       },
     }),
     async (c) => {
-      // Billing is a beta stub module; session tokens carry billing.read.
-      requireScope(c, "billing.read");
+      // The scope that starts a subscription (checkout) also ends one.
+      requireScope(c, "users.write");
       const query = c.req.valid("query");
       const user = await resolveUser(c, query.email ?? undefined);
       const world = await resolveWorldBilling(

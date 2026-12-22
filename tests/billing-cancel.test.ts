@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import app from "../src/index";
 import type { Bindings } from "../src/env";
+import { TOKEN_DEFAULT_SCOPES } from "../src/lib/scopes";
 
 import { createTestD1, type TestD1 } from "./helpers/d1-test-adapter";
 
@@ -117,6 +118,39 @@ describe("cancel subscription (wazoo-console#53)", () => {
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("FAILED_PRECONDITION");
+  });
+
+  it("refuses a token that can only read billing or change worlds", async () => {
+    const cancel = "/v1/worlds/w_00000000000000000000000020/billing/cancel";
+    const created = await api(
+      "/v1/auth/api-tokens",
+      {
+        method: "POST",
+        headers: authHeaders(sessionToken),
+        body: JSON.stringify({
+          name: "default-scopes",
+          scope: TOKEN_DEFAULT_SCOPES,
+        }),
+      },
+      env,
+    );
+    expect(created.status).toBeLessThan(300);
+    const secret = /wzp_[\w-]+/.exec(await created.text())?.[0] ?? "";
+    const res = await api(
+      cancel,
+      { method: "POST", headers: authHeaders(secret) },
+      env,
+    );
+    expect(res.status).toBe(403);
+    const billing = await api(
+      "/v1/worlds/w_00000000000000000000000020/billing",
+      { headers: authHeaders(secret) },
+      env,
+    );
+    const body = (await billing.json()) as {
+      billing: { subscriptionConfigured: boolean };
+    };
+    expect(body.billing.subscriptionConfigured).toBe(true);
   });
 
   it("cancels a configured subscription without a provider call", async () => {
