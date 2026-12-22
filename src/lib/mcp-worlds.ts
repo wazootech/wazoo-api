@@ -1,7 +1,11 @@
 import { confirmActiveGrant } from "./world-key-revocation";
 import type { AppEnv } from "../env";
 import { db, first } from "./db";
-import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
+import {
+  createApiKey,
+  deleteApiKey,
+  type SearchRequest,
+} from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
@@ -119,14 +123,20 @@ function worldsApiToolError(res: WorldsApiFailure, fallback: string): Error {
   return new Error(`${fallback}: ${detail.code} ${detail.message}`);
 }
 
+/** SearchArgs selects the owned world for a Worlds API search. */
+type SearchArgs = SearchRequest & { worldId: string };
+
+/** runSearchWorlds searches an active world owned by the caller. */
 export async function runSearchWorlds(
   deps: McpDeps,
-  args: { worldId: string; query: string; limit?: number },
+  args: SearchArgs,
 ): Promise<unknown> {
   const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
   if (world?.state !== "active") throw new Error("World not found");
   return callWorld(deps, world.world_id, "search", {
     query: args.query,
+    filter: args.filter,
+    minScore: args.minScore,
     limit: args.limit ?? 10,
   });
 }
