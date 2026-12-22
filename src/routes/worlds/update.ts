@@ -20,6 +20,7 @@ import {
   worldResource,
   type WorldRow,
 } from "./shared";
+import { writeWorldState } from "./state-writes";
 
 const updateRoute = createRoute({
   method: "patch",
@@ -96,6 +97,22 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
         },
         400,
       );
+    }
+
+    // worlds-api enforces the state, so record it here only once it confirms.
+    if (nextState) {
+      const message = await writeWorldState(
+        c.env,
+        existing.world_id,
+        nextState === "SUSPENDED" ? "SUSPENDED" : "ACTIVE",
+      );
+      if (message !== null) {
+        return respond(
+          c,
+          { error: { code: "WORLD_UPDATE_FAILED", message } },
+          502,
+        );
+      }
     }
 
     await db(c.env)
