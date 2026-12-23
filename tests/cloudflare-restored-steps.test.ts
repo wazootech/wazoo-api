@@ -84,6 +84,25 @@ describe.each(STEPS)(
           expect(res.body.error.code).toBe("CLOUDFLARE_LOOK_NEEDED");
         },
       ],
+      [
+        "start empty after a request that was cut off",
+        async () => {
+          const start = () =>
+            h.call("POST", `${CLOUDFLARE}/start-empty`, { lostWorlds: 1 });
+          const cutOff = (expireTime: string) =>
+            h.run(
+              `UPDATE cloudflare_connections SET problem = NULL, setup_id = 'cut', setup_expire_time = '${expireTime}'`,
+            );
+          cutOff("2999-01-01T00:00:00.000Z");
+          expect((await start()).body.error.code).toBe(
+            "CLOUDFLARE_SETUP_RUNNING",
+          );
+          cutOff("2026-01-01T00:00:00.000Z");
+          expect((await start()).body.error.code).toBe(
+            "CLOUDFLARE_LOOK_NEEDED",
+          );
+        },
+      ],
       ["disconnect", () => h.call("DELETE", CLOUDFLARE)],
     ] as [string, null | (() => Promise<unknown>)][])(
       "keeps everything, then: %s",

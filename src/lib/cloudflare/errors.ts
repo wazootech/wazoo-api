@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../../env";
 import { respond } from "../http";
 import { ERRORS } from "./messages";
+import type { Database } from "./store";
 
 /** ConnectErrorCode is an error code of the Cloudflare endpoints. */
 export type ConnectErrorCode = keyof typeof ERRORS;
@@ -21,17 +22,18 @@ export class ConnectError extends Error {
   constructor(
     readonly code: ConnectErrorCode,
     readonly accounts?: CloudflareAccount[],
-    /** What the message is about, for example names in the user's account. */
-    names: string[] = [],
+    /** The copies of our database that the message is about. */
+    readonly databaseCopies?: Database[],
   ) {
-    const about = names.length > 0 ? ` (${names.join(", ")})` : "";
+    const names = databaseCopies?.map(({ name }) => name).join(", ");
+    const about = names ? ` (${names})` : "";
     super(ERRORS[code][1] + about);
   }
 }
 
 /** connectErrorResponse returns the error to the user. */
 export function connectErrorResponse(c: Context<AppEnv>, error: ConnectError) {
-  const { code, message, accounts, accessNotice } = error;
+  const { code, message, accounts, databaseCopies, accessNotice } = error;
   return respond(
     c,
     {
@@ -39,6 +41,7 @@ export function connectErrorResponse(c: Context<AppEnv>, error: ConnectError) {
         code,
         message,
         ...(accounts && { accounts }),
+        ...(databaseCopies && { databaseCopies }),
         ...(accessNotice && { accessNotice }),
       },
     },

@@ -155,7 +155,9 @@ CREATE TABLE IF NOT EXISTS cloudflare_connections (
   setup_expire_time TEXT,
   connect_time TEXT,
   disconnect_time TEXT,
-  create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  -- A JSON list of the copies that the last sign-in found instead of the database.
+  database_copies TEXT NOT NULL DEFAULT '[]'
 );
 
 -- What we created in each Cloudflare account that a user connected. A row stays
@@ -184,5 +186,7 @@ CREATE TABLE IF NOT EXISTS cloudflare_resources (
   unused_databases TEXT NOT NULL DEFAULT '[]',
   -- When a sign-in last looked for the databases. Null from its start until then.
   database_look_time TEXT,
+  -- The database that the Worker surely uses. Null while we are not sure.
+  worker_database_id TEXT,
   PRIMARY KEY (user_uid, account_id)
 );

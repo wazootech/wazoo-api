@@ -133,10 +133,11 @@ first, then prod). Until it runs, finishing a Cloudflare sign-in fails with a
 
 ## 2026-12-23-cloudflare-database-names.sql
 
-Adds four columns to `cloudflare_resources`: the name of the database, the one
-that was lost, unused ones, and when Wazoo last looked for them.
+Adds five columns to `cloudflare_resources`: the name of the database, the one
+that was lost, unused ones, when Wazoo last looked for them, and the one that the
+Worker uses. Adds one to `cloudflare_connections`: copies that a sign-in found.
 
 **Run this before deploying the code that ships with it** (the preview database
 first, then prod), and before anybody connects. Until it runs, connecting fails
 with a 500 and everything else works. A "duplicate column name" error means that
-this column is already there.
+this column is already there: run the statements after it.

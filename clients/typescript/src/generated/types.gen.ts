@@ -129,6 +129,13 @@ export type CloudflareConnection = {
 export type CloudflareProblem = {
     code: string;
     message: string;
+    /**
+     * Only with CLOUDFLARE_DATABASE_UNCLEAR: copies of the Wazoo database that the last sign-in found in the Cloudflare account, while the original was gone or empty. Wazoo does not use them. The database with the ID that Wazoo knows is never in this list; that ID is `databaseId` in the connection's `resources`. Don't tell the user to delete a copy: it may be all that is left of their worlds.
+     */
+    databaseCopies?: Array<{
+        id: string;
+        name: string;
+    }>;
 } | null;
 
 /**
@@ -368,6 +375,13 @@ export type CloudflareError = {
          * Only with CLOUDFLARE_ACCOUNT_CHOICE_NEEDED.
          */
         accounts?: Array<{
+            id: string;
+            name: string;
+        }>;
+        /**
+         * Only with CLOUDFLARE_DATABASE_UNCLEAR: copies of the Wazoo database that the last sign-in found in the Cloudflare account, while the original was gone or empty. Wazoo does not use them. The database with the ID that Wazoo knows is never in this list; that ID is `databaseId` in the connection's `resources`. Don't tell the user to delete a copy: it may be all that is left of their worlds.
+         */
+        databaseCopies?: Array<{
             id: string;
             name: string;
         }>;
@@ -2127,7 +2141,7 @@ export type FinishCloudflareSignInErrors = {
      */
     403: CloudflareError;
     /**
-     * The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something has our name that Wazoo does not recognize; it may hold worlds, so never advise deleting it), CLOUDFLARE_DATABASE_UNCLEAR (several copies of our database, which the message names), CLOUDFLARE_TOO_MANY_DATABASES, CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.
+     * The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something has our name that Wazoo does not recognize; it may hold worlds, so never advise deleting it), CLOUDFLARE_DATABASE_UNCLEAR (the original database is gone or empty, and only the copies in `databaseCopies` are there; never advise deleting one), CLOUDFLARE_TOO_MANY_DATABASES, CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.
      */
     409: CloudflareError;
     /**
@@ -2211,7 +2225,7 @@ export type StartEmptyCloudflareDatabaseErrors = {
      */
     403: CloudflareError;
     /**
-     * CLOUDFLARE_DATABASE_NOT_LOST, CLOUDFLARE_LOOK_NEEDED (the last sign-in is over 15 minutes ago, failed or found the database: sign in again first), or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.
+     * CLOUDFLARE_DATABASE_NOT_LOST, CLOUDFLARE_LOOK_NEEDED (the last sign-in is over 15 minutes ago, failed or found the database or a copy: sign in again first), or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.
      */
     409: CloudflareError;
     /**

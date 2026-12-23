@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { CloudflareConnectionSchema } from "./schemas";
+import { CloudflareConnectionSchema, DatabaseCopiesSchema } from "./schemas";
 
 const ACCESS_NOTICE =
   "Show this text to the user. It is there only when Wazoo could not confirm that its access to the Cloudflare account ended, and says where to remove it.";
@@ -77,6 +77,7 @@ export const CloudflareErrorSchema = z
         .openapi({
           description: "Only with CLOUDFLARE_ACCOUNT_CHOICE_NEEDED.",
         }),
+      databaseCopies: DatabaseCopiesSchema,
       accessNotice: z.string().optional().openapi({
         description: ACCESS_NOTICE,
       }),

@@ -6,7 +6,6 @@ import { status } from "./status";
 import {
   databaseIn,
   isSettingUp,
-  isUnfinished,
   lostIn,
   readConnection,
   type Database,
@@ -56,10 +55,10 @@ async function readUpstream(
   return connections.find((one) => one.id === id);
 }
 
-/** What we created, or null when that is nothing. `started` is after "start empty". */
+/** What we created, or null when that is nothing. */
 function created(
   row: ResourcesRow | null,
-  started = false,
+  storageId?: string | null,
 ): CloudflareConnection["resources"] {
   if (!row) return null;
   const { resource_name: name } = row;
@@ -69,7 +68,7 @@ function created(
   }
   // The one with the worlds counts, not an empty one from after the loss. Until
   // the connection works, the Worker may still use that one, so it isn't unused.
-  const lost = started ? null : lostIn(row);
+  const lost = lostIn(row, storageId);
   const database = lost ?? databaseIn(row);
   const unused = lost ? [] : (JSON.parse(row.unused_databases) as Database[]);
   return {
@@ -99,13 +98,14 @@ export async function connectionView(
     problem: problem && {
       code: problem,
       message: connectErrorMessage(problem),
+      // Saved together with this problem, so they are never from an earlier one.
+      ...(problem === "CLOUDFLARE_DATABASE_UNCLEAR" && {
+        databaseCopies: JSON.parse(row.database_copies) as Database[],
+      }),
     },
     accountId: row.account_id,
     accountName: row.account_name,
-    resources: created(
-      stored.resources,
-      state === "CONNECTED" && isUnfinished(row),
-    ),
+    resources: created(stored.resources, upstream?.storageId),
     earlierAccounts: stored.earlier.flatMap((one) => {
       const resources = created(one);
       const { account_id: accountId, account_name: accountName } = one;

@@ -35,6 +35,7 @@ const NOTHING_YET = {
   lost_database: null,
   unused_databases: "[]",
   database_look_time: null,
+  worker_database_id: null,
   has_index: 0,
   worker_names: "[]",
   address: null,
@@ -110,9 +111,16 @@ export async function install(
   const before = JSON.parse(mine.worker_names) as string[];
   const workers = [...new Set([...before, workerName])];
   await record({ worker_names: JSON.stringify(workers), address });
+  // If the answer gets lost, we don't know which database the Worker uses.
+  if (mine.worker_database_id !== database.id) {
+    await record({ worker_database_id: null });
+  }
   await uploadWorker(place, prepared, database.id, mayCreateIndex);
-  // The Worker uses it now, so there is no other one that could be lost.
-  if (database.emptied) await record({ lost_database: null });
+  await record({
+    worker_database_id: database.id,
+    // The Worker uses it now, so there is no other one that could be lost.
+    ...(database.emptied && { lost_database: null }),
+  });
 
   const target = { connectionId, address, database };
   const hasOld = workers.length > 1 || !!connection.oldWorkers?.length;

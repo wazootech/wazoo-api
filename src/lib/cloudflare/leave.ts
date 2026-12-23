@@ -76,17 +76,19 @@ const NOTHING_DONE = new Set<ConnectErrorCode>([
 export const LOOK_MS = 15 * 60 * 1000;
 
 /**
- * Refuses when in doubt whether the lost database is really gone. Cloudflare can
- * restore it at any time, and only a sign-in can see that. So the last one must
- * be recent, must have looked, and must not have found it. An emptied one needs
- * no look, because worlds-api asks it right before.
+ * Refuses when in doubt whether the database is really gone. Only a sign-in can
+ * see that. So the last one must have looked, and not have stopped at a copy. And
+ * the Worker must use the recorded database, or the new worlds would be in another
+ * one than we think. A deleted database can come back at any time, so that look must
+ * also be recent, and must not have found it. worlds-api itself asks an emptied one.
  */
 function requireLook({ resources }: StoredConnection): void {
+  if (!resources) return;
+  const { database_look_time: looked, database_id: used } = resources;
   const lost = lostIn(resources);
-  if (!lost) return;
   const since = new Date(Date.now() - LOOK_MS).toISOString();
-  const looked = (resources?.database_look_time ?? "") > since;
-  if (!looked || lost.id === resources?.database_id) {
+  const mayBeGone = !lost || (!!looked && looked > since && lost.id !== used);
+  if (!looked || resources.worker_database_id !== used || !mayBeGone) {
     throw new ConnectError("CLOUDFLARE_LOOK_NEEDED");
   }
 }

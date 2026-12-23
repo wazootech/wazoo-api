@@ -15,6 +15,8 @@ export type ConnectionRow = {
   account_id: string;
   account_name: string;
   problem: ConnectErrorCode | null;
+  /** A JSON list of the copies that the problem is about. */
+  database_copies: string;
   setup_id: string | null;
   setup_expire_time: string | null;
   connect_time: string | null;
@@ -39,6 +41,8 @@ export type ResourcesRow = {
   unused_databases: string;
   /** When a sign-in last looked for the databases. Null from its start until then. */
   database_look_time: string | null;
+  /** The one that the Worker surely uses. Null while we are not sure. */
+  worker_database_id: string | null;
   has_index: number;
   /** A JSON list. */
   worker_names: string;
@@ -53,11 +57,21 @@ export const databaseIn = (
     ? { id: row.database_id, name: row.database_name }
     : null;
 
-/** lostIn returns the database that had the worlds, until the connection works. */
+/** Lost is a lost database, with the storage ID that it had. Never show that ID. */
+export type Lost = Database & { storageId?: string };
+
+/**
+ * lostIn returns the database that had the worlds, until the connection works. With
+ * another storage ID in use now, its worlds were given up, so it doesn't count.
+ */
 export const lostIn = (
   row: Pick<ResourcesRow, "lost_database"> | null,
-): Database | null =>
-  row?.lost_database ? (JSON.parse(row.lost_database) as Database) : null;
+  storageId?: string | null,
+): Database | null => {
+  if (!row?.lost_database) return null;
+  const { storageId: earlier, ...lost } = JSON.parse(row.lost_database) as Lost;
+  return storageId && earlier !== storageId ? null : lost;
+};
 
 /** StoredConnection is a connection, with what we created for it and before it. */
 export type StoredConnection = {

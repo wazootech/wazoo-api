@@ -4,6 +4,7 @@ import { isSettingUp, isUnfinished, type StoredConnection } from "./store";
 import { connectorProblem, type UpstreamConnection } from "./worlds-types";
 
 const LOST = "CLOUDFLARE_DATABASE_LOST";
+const UNCLEAR = "CLOUDFLARE_DATABASE_UNCLEAR";
 const CHANGED = "CLOUDFLARE_DATABASE_CHANGED";
 
 /** Status is the state of a connection, and what is wrong with it. */
@@ -36,8 +37,17 @@ export function status(
   if (upstream?.state === "blocked" || failed === CHANGED) {
     return { state: "DATABASE_CHANGED", problem: CHANGED };
   }
-  if (failed === LOST || (problem === LOST && !check?.ok)) {
+  if (
+    (failed === LOST && problem !== UNCLEAR) ||
+    (problem === LOST && !check?.ok)
+  ) {
     return { state: "DATABASE_LOST", problem: LOST };
+  }
+  if (problem === UNCLEAR) {
+    // Solved once the database answers again.
+    return check?.ok
+      ? { state: "CONNECTED", problem: null }
+      : { state: "DATABASE_LOST", problem };
   }
   if (row.disconnect_time) return { state: "DISCONNECTED", problem };
   if (!row.connect_time) {

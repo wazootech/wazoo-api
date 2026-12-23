@@ -10,10 +10,10 @@ export const DATABASE_ERRORS = {
   ],
   CLOUDFLARE_DATABASE_UNCLEAR: [
     409,
-    "Several databases in this Cloudflare account are copies of the Wazoo database, and Wazoo can't tell which one to use. Nothing was changed. Leave only the right one there, then connect again.",
+    "The Wazoo database is gone or empty. This Cloudflare account has a copy of it, but Wazoo doesn't use a copy, because it can be older. Nothing was changed. Restore the original database, then connect Cloudflare again. If you can't, contact Wazoo before you delete the copy.",
   ],
   CLOUDFLARE_TOO_MANY_DATABASES: [
     409,
-    "Too many databases in this Cloudflare account have a name like the Wazoo database, so Wazoo did not look through them. Nothing was changed. Remove those that you don't need, then connect again.",
+    "Too many databases in this Cloudflare account have a name like the Wazoo database, so Wazoo did not look through them. Nothing was changed. Remove those that you don't need, but none that may hold your worlds. Then connect again.",
   ],
 } as const;

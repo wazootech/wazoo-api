@@ -66,6 +66,7 @@ it("removes nothing while worlds-api doesn't say what is in use", async () => {
 it("never shows the ID of a connection to the user", async () => {
   await s.connect();
   s.worlds.connections[0]!.storageId = "db_secret";
+  s.cloudflare.databases[0]!.storageId = "db_secret";
   const status = await s.status();
   expect(status.state).toBe("CONNECTED");
   expect(JSON.stringify([status, h.logged])).not.toContain("db_secret");

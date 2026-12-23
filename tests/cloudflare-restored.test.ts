@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOOK_MS } from "../src/lib/cloudflare/leave";
+import { UNFINISHED } from "../src/lib/cloudflare/store";
 import { CLOUDFLARE } from "./helpers/cloudflare-harness";
 import { useSetupHarness } from "./helpers/cloudflare-setup-harness";
 
@@ -69,12 +70,61 @@ describe("a deleted database that the user restored in Cloudflare", () => {
     },
   );
 
-  it("is found when Cloudflare gave it another ID", async () => {
+  // Until the trial shows that Cloudflare's undelete keeps the ID, and that no
+  // copy can be meant, a user has to restore the one that we know.
+  it("is not replaced by a copy", async () => {
     const { old, fresh } = await lose();
-    s.cloudflare.databases = [fresh, { ...old, uuid: "new-id" }];
-    expect((await s.connect()).status).toBe(200);
-    expect(bound()).toBe("new-id");
+    const copy = { ...old, uuid: "copy", name: `${old.name}-copy` };
+    s.cloudflare.databases = [fresh, copy];
+    const { error } = (await s.connect()).body;
+    expect(error.code).toBe("CLOUDFLARE_DATABASE_UNCLEAR");
+    expect(error.message).toContain(copy.name);
+    const databaseCopies = [{ id: copy.uuid, name: copy.name }];
+    expect(error).toMatchObject({ databaseCopies });
+    expect(bound()).toBe(fresh.uuid);
+    // Kept until it is solved, next to the ID of the one to restore.
+    expect(await s.status()).toMatchObject({
+      state: "DATABASE_LOST",
+      problem: { code: "CLOUDFLARE_DATABASE_UNCLEAR", databaseCopies },
+      resources: { databaseId: old.uuid },
+    });
+    s.cloudflare.databases = [copy, fresh, old];
+    const solved = (await s.connect()).body;
+    expect(solved.databaseRestored).toBe(true);
+    expect(solved.connection.problem).toBeNull();
+    expect(bound()).toBe(old.uuid);
   });
+
+  it.each(["deleted", "emptied"])(
+    "is not given up while only a copy of it is left, after it was %s",
+    async (how) => {
+      await s.connect();
+      const connection = s.worlds.connections[0]!;
+      connection.worlds.push("w_kept");
+      const [old] = s.cloudflare.databases;
+      const copy = { ...old!, uuid: "copy", name: `${old!.name}-copy` };
+      s.cloudflare.databases =
+        how === "deleted" ? [copy] : [{ ...old!, storageId: undefined }, copy];
+      await s.connect();
+      const unclear = {
+        state: "DATABASE_LOST",
+        problem: {
+          code: "CLOUDFLARE_DATABASE_UNCLEAR",
+          databaseCopies: [{ id: copy.uuid, name: copy.name }],
+        },
+        resources: { databaseId: old!.uuid },
+      };
+      expect(await s.status()).toMatchObject(unclear);
+      expect((await startEmpty()).body.error.code).toBe(
+        "CLOUDFLARE_LOOK_NEEDED",
+      );
+      // A failed "check again" changes nothing about it.
+      await h.call("POST", `${CLOUDFLARE}/recheck`);
+      expect(await s.status()).toMatchObject(unclear);
+      expect((await startEmpty()).status).toBe(409);
+      expect(connection.worlds).toEqual(["w_kept"]);
+    },
+  );
 
   it("is not used when it has no ID or another one", async () => {
     const { old, fresh } = await lose();
@@ -95,6 +145,26 @@ describe("a deleted database that the user restored in Cloudflare", () => {
     s.cloudflare.databases = [{ ...fresh, storageId: storageId! }, old];
     expect((await s.connect()).body.databaseRestored).toBe(false);
     expect(bound()).toBe(fresh.uuid);
+  });
+
+  it("is the new one, once its worlds were given up without an answer", async () => {
+    const { old } = await lose();
+    s.worlds.loseAnswer = true;
+    await startEmpty();
+    s.worlds.loseAnswer = false;
+    // Wazoo waits 2 minutes after an answer that got lost.
+    h.run("UPDATE cloudflare_connections SET setup_expire_time = NULL");
+    // Now that one gets worlds, and is lost too.
+    s.worlds.connections[0]!.worlds.push("w_new");
+    const [second] = s.cloudflare.databases;
+    expect((await s.status()).resources!.databaseId).toBe(second!.uuid);
+    s.cloudflare.databases = [];
+    await s.connect();
+    expect((await s.status()).resources!.databaseId).toBe(second!.uuid);
+    s.cloudflare.databases.push(old, second!);
+    const { body } = await s.connect();
+    expect(body).toMatchObject({ databaseRestored: true });
+    expect(bound()).toBe(second!.uuid);
   });
 
   it("is looked for again before its worlds are given up", async () => {
@@ -174,13 +244,29 @@ describe("a deleted database that the user restored in Cloudflare", () => {
     s.cloudflare.failure = { on: /PUT .*\/scripts\//, answer: null };
     await s.connect();
     s.cloudflare.databases.push({ ...old, name: "renamed" });
+    // Also when it finishes a "start empty" that never gave anything up.
+    h.run(`UPDATE cloudflare_connections SET problem = '${UNFINISHED}'`);
     const recheck = await h.call("POST", `${CLOUDFLARE}/recheck`);
     expect(recheck.body.connection).toMatchObject({
       state: "CONNECTED",
       resources: { databaseId: old.uuid, unusedDatabaseNames: [] },
     });
+    // Emptied in place. The record names another one than the Worker has, so only
+    // a sign-in can put that right.
+    const renamed = s.cloudflare.databases[1]!;
+    renamed.storageId = undefined;
+    expect((await startEmpty()).body.error.code).toBe("CLOUDFLARE_LOOK_NEEDED");
+    expect((await s.connect()).body.error.code).toBe(
+      "CLOUDFLARE_DATABASE_LOST",
+    );
+    const { connection: after } = (await startEmpty()).body;
+    expect(after).toMatchObject({
+      state: "CONNECTED",
+      resources: { databaseId: bound() },
+    });
+    // The next sign-in keeps the one with the new worlds.
     expect((await s.connect()).status).toBe(200);
-    expect(bound()).toBe(old.uuid);
+    expect(bound()).toBe(after.resources!.databaseId);
   });
 
   it("does not call a database unused that holds an ID", async () => {

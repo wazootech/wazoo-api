@@ -10,8 +10,10 @@ type Connection = {
   /** The newest key is last. The name of a Worker belongs to its key. */
   keys: { key: string; workerName: string }[];
   address?: string;
-  /** The database that has this connection's ID in it. */
-  database?: string;
+  /** Whether a database ever had this connection's ID in it. */
+  used?: boolean;
+  /** Whether the ID is a new one, which no database has yet. */
+  unclaimed?: boolean;
   /** Names the database in use. Another one after starting empty. */
   storageId?: string;
   worlds: string[];
@@ -182,10 +184,10 @@ export class FakeWorldsConnections {
     });
   }
 
-  private boundDatabase(c: Connection): string | undefined {
+  private boundDatabase(c: Connection) {
     const worker = this.worker(c);
     const id = worker?.metadata.bindings.find((b) => b.name === "DB")?.id;
-    return this.cloudflare.databases.find(({ uuid }) => uuid === id)?.uuid;
+    return this.cloudflare.databases.find(({ uuid }) => uuid === id);
   }
 
   private problem(c: Connection): string | null {
@@ -196,12 +198,10 @@ export class FakeWorldsConnections {
       return "CONNECTOR_REFUSED";
     const database = this.boundDatabase(c);
     if (!database) return "CONNECTOR_UNREACHABLE";
-    const holds = this.cloudflare.databases.find(
-      ({ uuid }) => uuid === database,
-    )?.storageId;
-    if (c.database && c.database !== database && holds !== c.storageId) {
-      return "DATABASE_LOST";
-    }
+    // Like the real one, it goes by the ID in the database.
+    const { storageId } = database;
+    if (storageId && storageId !== c.storageId) return "DATABASE_MISMATCH";
+    if (!storageId && c.used) return "DATABASE_LOST";
     return this.objects.length > 0 ? "DATABASE_CHANGED" : null;
   }
 
@@ -219,8 +219,10 @@ export class FakeWorldsConnections {
       return no(code.startsWith("DATABASE") ? 409 : 502, code);
     c.state = code ? "blocked" : "active";
     c.address = address;
-    c.database = this.boundDatabase(c);
     c.storageId ??= crypto.randomUUID();
+    this.boundDatabase(c)!.storageId = c.storageId;
+    c.used = true;
+    c.unclaimed = false;
     c.replaced.push(...c.keys.slice(0, -1).map((k) => k.workerName));
     c.replaced = c.replaced.filter((name) => !deleted.includes(name));
     c.keys = c.keys.slice(-1);
@@ -233,13 +235,17 @@ export class FakeWorldsConnections {
     if (c.removed.length > 0 && !lostNow) {
       return reply({ connection: this.show(c), removedWorldIds: c.removed });
     }
+    if (this.problem(c) === "DATABASE_MISMATCH") {
+      return no(409, "DATABASE_MISMATCH");
+    }
     if (!lostNow) return no(409, "DATABASE_NOT_LOST");
     if (lost !== c.worlds.length) return no(409, "LOST_WORLDS_CHANGED");
     // A repeat after a failure keeps the new one.
-    if (c.worlds.length > 0) c.storageId = crypto.randomUUID();
+    if (!c.unclaimed) c.storageId = crypto.randomUUID();
+    c.unclaimed = true;
     c.removed.push(...c.worlds.splice(0));
     if (this.failClaim) return no(502, "CONNECTOR_UNREACHABLE");
-    c.database = undefined;
+    c.used = false;
     this.activate(c, address);
     return reply({ connection: this.show(c), removedWorldIds: c.removed });
   }

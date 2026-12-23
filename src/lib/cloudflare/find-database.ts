@@ -51,9 +51,8 @@ export async function listAll(place: Place): Promise<Database[]> {
 }
 
 /**
- * findHolder finds the database that holds the storage ID. One that we know always wins: a
- * copy has the same ID, but maybe not the newest facts. Among others, it never
- * guesses.
+ * findHolder finds the one of our databases that holds the storage ID. A copy
+ * has the same ID, but maybe not the newest facts. So it is never used, only named.
  */
 export async function findHolder(
   place: Place,
@@ -67,10 +66,9 @@ export async function findHolder(
     throw new ConnectError("CLOUDFLARE_TOO_MANY_DATABASES");
   }
   const answers = await Promise.all(others.map(holds));
-  const holders = others.filter((_, index) => answers[index]);
-  if (holders.length > 1) {
-    const names = holders.map(({ name }) => name);
-    throw new ConnectError("CLOUDFLARE_DATABASE_UNCLEAR", undefined, names);
+  const copies = others.filter((_, index) => answers[index]);
+  if (copies.length > 0) {
+    throw new ConnectError("CLOUDFLARE_DATABASE_UNCLEAR", undefined, copies);
   }
-  return holders[0];
+  return undefined;
 }

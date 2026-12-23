@@ -51,13 +51,14 @@ export async function startSetup(
     requireCurrent: () => save({ setup_id: setupId }),
     saveResources: (row) =>
       write(
-        `INSERT INTO cloudflare_resources (user_uid, account_id, account_name, connection_id, resource_name, database_id, database_name, lost_database, unused_databases, database_look_time, has_index, worker_names, address)
-         SELECT user_uid, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM cloudflare_connections WHERE ${CURRENT}
+        `INSERT INTO cloudflare_resources (user_uid, account_id, account_name, connection_id, resource_name, database_id, database_name, lost_database, unused_databases, database_look_time, worker_database_id, has_index, worker_names, address)
+         SELECT user_uid, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM cloudflare_connections WHERE ${CURRENT}
          ON CONFLICT (user_uid, account_id) DO UPDATE SET
            account_name = excluded.account_name, connection_id = excluded.connection_id,
            resource_name = excluded.resource_name, database_id = excluded.database_id,
            database_name = excluded.database_name, lost_database = excluded.lost_database,
            unused_databases = excluded.unused_databases, database_look_time = excluded.database_look_time,
+           worker_database_id = excluded.worker_database_id,
            has_index = excluded.has_index,
            worker_names = excluded.worker_names, address = excluded.address`,
         [
@@ -70,6 +71,7 @@ export async function startSetup(
           row.lost_database,
           row.unused_databases,
           row.database_look_time,
+          row.worker_database_id,
           row.has_index,
           row.worker_names,
           row.address,
@@ -77,7 +79,8 @@ export async function startSetup(
       ),
     forgetLost: () =>
       write(
-        `UPDATE cloudflare_resources SET lost_database = NULL WHERE (user_uid, account_id) IN
+        `UPDATE cloudflare_resources SET lost_database = NULL
+         WHERE worker_database_id = database_id AND (user_uid, account_id) IN
            (SELECT user_uid, account_id FROM cloudflare_connections WHERE ${CURRENT})`,
         [],
       ),

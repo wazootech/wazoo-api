@@ -42,7 +42,9 @@ export async function ensureDatabase(
   save: (values: Progress) => Promise<void>,
 ): Promise<Chosen> {
   const used = databaseIn(progress);
-  const lost = lostIn(progress);
+  const lost = lostIn(progress, place.storageId);
+  const asLost = (one: Database | null) =>
+    one && JSON.stringify({ ...one, storageId: place.storageId });
   const unused = JSON.parse(progress.unused_databases) as Database[];
   // Its name is random and saved before we ask for it. So this one is ours, even
   // if the answer with its ID got lost.
@@ -71,7 +73,7 @@ export async function ensureDatabase(
     save({
       database_id: one.id,
       database_name: one.name,
-      lost_database: progress.lost_database,
+      lost_database: asLost(lost),
       unused_databases: JSON.stringify(left),
       database_look_time: now(),
       ...more,
@@ -88,15 +90,14 @@ export async function ensureDatabase(
     if (isUnused) left.push(current);
     await record(chosen, {
       // It counts as lost until it works: the Worker still uses another one.
-      ...(restored && { lost_database: JSON.stringify(chosen) }),
+      ...(restored && { lost_database: asLost(chosen) }),
       unused_databases: JSON.stringify(left.filter((d) => d.id !== chosen.id)),
     });
     const emptied = !holder && lost?.id === chosen.id;
     return { id: chosen.id, holdsStorage: !!holder, restored, emptied };
   }
   const name = asked ?? `${place.name}-${crypto.randomUUID().slice(0, 8)}`;
-  const before = lost ?? used;
-  const lost_database = before && JSON.stringify(before);
+  const lost_database = asLost(lost ?? used);
   await record({ id: null, name }, { lost_database });
   const { result } = await place.api<Listed>("POST", pathOf(place), { name });
   await record({ id: result.uuid, name }, { lost_database });

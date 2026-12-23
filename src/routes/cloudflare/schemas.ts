@@ -12,8 +12,21 @@ export const CONNECTION_STATES = [
   "DISCONNECTED",
 ] as const;
 
+/** DatabaseCopiesSchema names copies of the connection's database. */
+export const DatabaseCopiesSchema = z
+  .array(z.object({ id: z.string(), name: z.string() }))
+  .optional()
+  .openapi({
+    description:
+      "Only with CLOUDFLARE_DATABASE_UNCLEAR: copies of the Wazoo database that the last sign-in found in the Cloudflare account, while the original was gone or empty. Wazoo does not use them. The database with the ID that Wazoo knows is never in this list; that ID is `databaseId` in the connection's `resources`. Don't tell the user to delete a copy: it may be all that is left of their worlds.",
+  });
+
 const ProblemSchema = z
-  .object({ code: z.string(), message: z.string() })
+  .object({
+    code: z.string(),
+    message: z.string(),
+    databaseCopies: DatabaseCopiesSchema,
+  })
   .openapi("CloudflareProblem");
 
 const ResourcesSchema = z

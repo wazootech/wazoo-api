@@ -102,7 +102,14 @@ export async function finishSignIn(
     const keepsProblem =
       WRONG_ACCOUNT.has(error.code) || isUnfinished(earlier?.row);
     await setup
-      ?.end(keepsProblem ? {} : { problem: error.code })
+      ?.end(
+        keepsProblem
+          ? {}
+          : {
+              problem: error.code,
+              database_copies: JSON.stringify(error.databaseCopies ?? []),
+            },
+      )
       // Another setup took over: its result counts, not this one's.
       .catch(() => {});
     throw error;
