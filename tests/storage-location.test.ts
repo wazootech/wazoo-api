@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TestD1 } from "./helpers/d1-test-adapter";
 import {
   api,
@@ -52,16 +52,23 @@ describe("where a world is stored (worlds-api#331)", () => {
     call("POST", `/v1/worlds/w_${id.padStart(26, "0")}/undelete`);
 
   /** Makes worlds-api say where it stored a new world. */
-  function worldsApiSays(storage: unknown) {
+  function worldsApiSays(storage: unknown, storageId?: unknown) {
     const fallback = h.worldsApiMock.getMockImplementation() as typeof fetch;
     h.worldsApiMock.mockImplementation(async (input, init) => {
       const req = requestFromCall(input, init);
-      if (req.url.endsWith("/undelete")) return Response.json({});
+      if (req.url.endsWith("/undelete") || req.method === "PATCH") {
+        return Response.json({});
+      }
+      if (new URL(req.url).pathname.endsWith("/usage")) {
+        const none = { requests: 0, sparqlRuns: 0 };
+        const total = { ...none, quadsImported: 0, quadsExported: 0 };
+        return Response.json({ total, days: [] });
+      }
       const res = await fallback(input, init);
       if (!req.url.endsWith("/worlds") || req.method !== "POST") return res;
       const world = (await res.json()) as object;
       return Response.json(
-        { ...world, storageLocation: storage },
+        { ...world, storageLocation: storage, storageId },
         { status: 201 },
       );
     });
@@ -191,5 +198,53 @@ describe("where a world is stored (worlds-api#331)", () => {
     for (let n = 4; n <= 11; n++) seed(String(n), "CLOUDFLARE");
     seed("12", "CLOUDFLARE", "deleted");
     expect((await restore("12")).status).toBe(429);
+  });
+
+  describe("the ID of the database that has it", () => {
+    const recorded = () => {
+      const db = new DatabaseSync((h.env.DB as TestD1).path);
+      const rows = db.prepare("SELECT storage_id FROM worlds").all();
+      db.close();
+      return rows.map((row) => row.storage_id);
+    };
+
+    it("is recorded once and never shown", async () => {
+      const logs = (["log", "warn", "error"] as const).map((level) =>
+        vi.spyOn(console, level).mockImplementation(() => {}),
+      );
+      worldsApiSays("CLOUDFLARE", "database-secret");
+      const created = await create();
+      const path = `/v1/worlds/${created.world?.id}`;
+      worldsApiSays("CLOUDFLARE", "database-other");
+      const world = { displayName: "Renamed" };
+      const answers = [
+        created,
+        await call("GET", path),
+        await call("GET", "/v1/worlds"),
+        await call("PATCH", path, { world, updateMask: "displayName" }),
+        await call("DELETE", path),
+        await call("POST", `${path}/undelete`),
+        await call("GET", "/v1/users/me/export"),
+      ];
+      expect(answers.map(({ status }) => status)).toEqual([
+        201,
+        ...Array(6).fill(200),
+      ]);
+      expect(recorded()).toEqual(["database-secret"]);
+      const shown = JSON.stringify([answers, logs.map((l) => l.mock.calls)]);
+      expect(shown).not.toMatch(/database-|storage_?id/i);
+      const spec = await (await api("/openapi.json", {}, h.env)).text();
+      expect(spec).not.toMatch(/storage_?id/i);
+      logs.forEach((log) => log.mockRestore());
+    });
+
+    it.each([undefined, null, "", 1, {}])(
+      "stays empty when worlds-api sends %s",
+      async (storageId) => {
+        worldsApiSays("CLOUDFLARE", storageId);
+        expect((await create()).status).toBe(201);
+        expect(recorded()).toEqual([null]);
+      },
+    );
   });
 });

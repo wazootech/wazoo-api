@@ -108,6 +108,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
     const canonicalWorldId = parsedWorld.data.id;
 
     const storageLocation = storageLocationOf(parsedWorld.data.storageLocation);
+    const { storageId } = parsedWorld.data;
 
     // The count above is only a fast path. This conditional insert is the
     // atomic gate: it re-counts inside the same statement (wazoo-api#150).
@@ -117,6 +118,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       displayName: world.displayName,
       region: world.region,
       storageLocation,
+      storageId: typeof storageId === "string" ? storageId : undefined,
       now: world.now,
       maxWorlds: isAdmin(c) ? undefined : await maxWorldsOf(c, user.uid),
     });
