@@ -62,8 +62,33 @@ describe.each(LIMITS)("the limit %s of a Cloudflare plan", (limit, code) => {
       h.call("POST", `${CLOUDFLARE}/start-empty`, { lostWorlds: 0 });
     expect(await recheck()).toMatchObject(refused);
     expect(await start()).toMatchObject(refused);
+    // A check that meets the limit can't see the loss, so our record has to.
+    s.worlds.checkCode = limit;
     expect((await s.status()).state).toBe("DATABASE_LOST");
+    s.worlds.checkCode = null;
     end();
     expect((await start()).body.connection.state).toBe("CONNECTED");
+  });
+
+  it("lets the hourly check finish when worlds were given up before it", async () => {
+    await s.connect();
+    s.worlds.connections[0]!.worlds.push("w_lost");
+    s.cloudflare.databases = [];
+    await s.connect();
+    const handle = s.worlds.handle.bind(s.worlds);
+    s.worlds.failClaim = true;
+    s.worlds.handle = async (req, url) => {
+      const answer = await handle(req, url);
+      return url.pathname.endsWith("/start-empty")
+        ? Response.json({ error: { code: limit } }, { status: 502 })
+        : answer;
+    };
+    const lostWorlds = 1;
+    expect(
+      await h.call("POST", `${CLOUDFLARE}/start-empty`, { lostWorlds }),
+    ).toMatchObject(refused);
+    expect(h.rows("SELECT problem FROM cloudflare_connections")).toEqual([
+      { problem: "CLOUDFLARE_START_EMPTY_UNFINISHED" },
+    ]);
   });
 });
