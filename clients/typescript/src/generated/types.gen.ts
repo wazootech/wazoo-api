@@ -81,6 +81,67 @@ export type User = {
     createTime: string;
 };
 
+/**
+ * The user's Cloudflare connection, or null. Deleting the account deletes Wazoo's key for it, but not its `resources`: tell the user before they confirm.
+ */
+export type CloudflareConnection = {
+    /**
+     * NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DATABASE_CHANGED: the database has something that Wazoo did not create, so its worlds are not read or written until the user removes `databaseObjects` or restores the database, and recheckCloudflareConnection succeeds. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.
+     */
+    state: 'NOT_CONNECTED' | 'SETTING_UP' | 'SETUP_FAILED' | 'CONNECTED' | 'UNREACHABLE' | 'DATABASE_LOST' | 'DATABASE_CHANGED' | 'DISCONNECTED';
+    problem: CloudflareProblem;
+    accountId: string | null;
+    accountName: string | null;
+    resources: CloudflareResources;
+    /**
+     * Other Cloudflare accounts that were used before and still have something that Wazoo created.
+     */
+    earlierAccounts: Array<EarlierCloudflareAccount>;
+    /**
+     * How many worlds are stored in this connection's database.
+     */
+    worldCount: number;
+    /**
+     * What Wazoo did not create in the database. Only with DATABASE_CHANGED, otherwise empty.
+     */
+    databaseObjects: Array<string>;
+    /**
+     * Workers of a replaced key that are not known to be deleted. While there are any, the replacement is unfinished and the old key may still work. A new sign-in deletes them, except one that lost the tag Wazoo gave it: the user has to delete that one in Cloudflare. One that the user deleted stays here until the next sign-in.
+     */
+    oldWorkers: Array<string>;
+    /**
+     * Whether a search index is connected. False when the user declined that permission.
+     */
+    searchByMeaning: boolean;
+    updateAvailable: boolean;
+    databaseBytes: number | null;
+    connectTime: string | null;
+    disconnectTime: string | null;
+} | null;
+
+/**
+ * Why the connection doesn't work, or why the last update failed. Null when all is well.
+ */
+export type CloudflareProblem = {
+    code: string;
+    message: string;
+} | null;
+
+/**
+ * What Wazoo created in the Cloudflare account. Wazoo only ever deletes the Worker of a replaced key. Null means that it was not created.
+ */
+export type CloudflareResources = {
+    databaseName: string | null;
+    workerNames: Array<string>;
+    indexName: string | null;
+} | null;
+
+export type EarlierCloudflareAccount = {
+    accountId: string;
+    accountName: string;
+    resources: CloudflareResources;
+};
+
 export type EmbeddingProviderList = {
     providers: Array<EmbeddingCredential>;
 };
@@ -281,6 +342,63 @@ export type BillingSessionUrl = {
      * The Stripe-hosted page to send the user to. It is single-use and expires.
      */
     url: string;
+};
+
+export type CloudflareError = {
+    error: {
+        code: string;
+        message: string;
+        /**
+         * Only with CLOUDFLARE_ACCOUNT_CHOICE_NEEDED.
+         */
+        accounts?: Array<{
+            id: string;
+            name: string;
+        }>;
+        /**
+         * Show this text to the user. It is there only when Wazoo could not confirm that its access to the Cloudflare account ended, and says where to remove it.
+         */
+        accessNotice?: string;
+    };
+};
+
+export type CloudflareSignIn = {
+    /**
+     * Cloudflare's sign-in page. It works once.
+     */
+    url: string;
+    expireTime: string;
+};
+
+export type StartCloudflareSignInRequest = {
+    /**
+     * The Cloudflare account to use, when the user gave access to several (CLOUDFLARE_ACCOUNT_CHOICE_NEEDED).
+     */
+    accountId?: string;
+    /**
+     * Also replace the key and the address that Wazoo uses, for example after one of them leaked. This deletes the old Worker.
+     */
+    replaceKey?: boolean;
+};
+
+export type FinishedCloudflareSignIn = {
+    connection: CloudflareConnection;
+    /**
+     * Show this text to the user. It is there only when Wazoo could not confirm that its access to the Cloudflare account ended, and says where to remove it.
+     */
+    accessNotice: string | null;
+};
+
+export type FinishCloudflareSignInRequest = {
+    state: string;
+    code: string;
+};
+
+export type StartEmptyRequest = {
+    /**
+     * The `worldCount` that the user saw and confirmed. With another number nothing changes.
+     */
+    lostWorlds: number;
 };
 
 export type GetHealthData = {
@@ -495,6 +613,10 @@ export type DeleteUserMeErrors = {
             message: string;
         };
     };
+    /**
+     * A Cloudflare setup is still running (CLOUDFLARE_SETUP_RUNNING). It ends within 2 minutes.
+     */
+    409: ErrorResponse;
 };
 
 export type DeleteUserMeError = DeleteUserMeErrors[keyof DeleteUserMeErrors];
@@ -557,6 +679,10 @@ export type InitiateAccountDeletionErrors = {
             message: string;
         };
     };
+    /**
+     * The worlds data API didn't answer about the Cloudflare connection (WORLDS_UNAVAILABLE). Try again.
+     */
+    502: ErrorResponse;
 };
 
 export type InitiateAccountDeletionError = InitiateAccountDeletionErrors[keyof InitiateAccountDeletionErrors];
@@ -572,6 +698,7 @@ export type InitiateAccountDeletionResponses = {
         };
         confirmationToken: string;
         message: string;
+        cloudflareConnection: CloudflareConnection;
     };
 };
 
@@ -595,7 +722,7 @@ export type ExportUserMeErrors = {
         };
     };
     /**
-     * The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), so there is no export. Try again.
+     * The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), or about the Cloudflare connection (WORLDS_UNAVAILABLE), so there is no export. Try again.
      */
     502: ErrorResponse;
 };
@@ -620,6 +747,7 @@ export type ExportUserMeResponses = {
             stripeCustomerId: string | null;
             stripeSubscriptionId: string | null;
         };
+        cloudflareConnection: CloudflareConnection & unknown;
         worlds: Array<{
             id: string;
             displayName: string;
@@ -1788,3 +1916,257 @@ export type CreateBillingPortalSessionResponses = {
 };
 
 export type CreateBillingPortalSessionResponse = CreateBillingPortalSessionResponses[keyof CreateBillingPortalSessionResponses];
+
+export type DisconnectCloudflareData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare';
+};
+
+export type DisconnectCloudflareErrors = {
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * A setup is still running (CLOUDFLARE_SETUP_RUNNING).
+     */
+    409: CloudflareError;
+    /**
+     * The worlds data API didn't answer (WORLDS_UNAVAILABLE).
+     */
+    502: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type DisconnectCloudflareError = DisconnectCloudflareErrors[keyof DisconnectCloudflareErrors];
+
+export type DisconnectCloudflareResponses = {
+    /**
+     * The connection
+     */
+    200: {
+        connection: CloudflareConnection;
+    };
+};
+
+export type DisconnectCloudflareResponse = DisconnectCloudflareResponses[keyof DisconnectCloudflareResponses];
+
+export type GetCloudflareConnectionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare';
+};
+
+export type GetCloudflareConnectionErrors = {
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * The worlds data API didn't answer (WORLDS_UNAVAILABLE).
+     */
+    502: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type GetCloudflareConnectionError = GetCloudflareConnectionErrors[keyof GetCloudflareConnectionErrors];
+
+export type GetCloudflareConnectionResponses = {
+    /**
+     * The connection
+     */
+    200: {
+        connection: CloudflareConnection;
+    };
+};
+
+export type GetCloudflareConnectionResponse = GetCloudflareConnectionResponses[keyof GetCloudflareConnectionResponses];
+
+export type StartCloudflareSignInData = {
+    body: StartCloudflareSignInRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare/sign-in';
+};
+
+export type StartCloudflareSignInErrors = {
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * A setup is still running (CLOUDFLARE_SETUP_RUNNING).
+     */
+    409: CloudflareError;
+    /**
+     * Too many sign-ins (RESOURCE_EXHAUSTED).
+     */
+    429: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type StartCloudflareSignInError = StartCloudflareSignInErrors[keyof StartCloudflareSignInErrors];
+
+export type StartCloudflareSignInResponses = {
+    /**
+     * Where to send the user
+     */
+    200: CloudflareSignIn;
+};
+
+export type StartCloudflareSignInResponse = StartCloudflareSignInResponses[keyof StartCloudflareSignInResponses];
+
+export type FinishCloudflareSignInData = {
+    body: FinishCloudflareSignInRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare/finish';
+};
+
+export type FinishCloudflareSignInErrors = {
+    /**
+     * The return is forged, expired, already used or from another session (CLOUDFLARE_SIGN_IN_INVALID).
+     */
+    400: CloudflareError;
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something has our name that Wazoo does not recognize; it may hold worlds, so never advise deleting it), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.
+     */
+    409: CloudflareError;
+    /**
+     * CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes), CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_DATABASE_MISMATCH or WORLDS_UNAVAILABLE.
+     */
+    502: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type FinishCloudflareSignInError = FinishCloudflareSignInErrors[keyof FinishCloudflareSignInErrors];
+
+export type FinishCloudflareSignInResponses = {
+    /**
+     * The connection
+     */
+    200: FinishedCloudflareSignIn;
+};
+
+export type FinishCloudflareSignInResponse = FinishCloudflareSignInResponses[keyof FinishCloudflareSignInResponses];
+
+export type RecheckCloudflareConnectionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare/recheck';
+};
+
+export type RecheckCloudflareConnectionErrors = {
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * CLOUDFLARE_SIGN_IN_NEEDED (there is no Worker to check yet), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.
+     */
+    409: CloudflareError;
+    /**
+     * The Worker or database can't be used (the codes of `problem`), or WORLDS_UNAVAILABLE.
+     */
+    502: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type RecheckCloudflareConnectionError = RecheckCloudflareConnectionErrors[keyof RecheckCloudflareConnectionErrors];
+
+export type RecheckCloudflareConnectionResponses = {
+    /**
+     * The connection
+     */
+    200: {
+        connection: CloudflareConnection;
+    };
+};
+
+export type RecheckCloudflareConnectionResponse = RecheckCloudflareConnectionResponses[keyof RecheckCloudflareConnectionResponses];
+
+export type StartEmptyCloudflareDatabaseData = {
+    body: StartEmptyRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare/start-empty';
+};
+
+export type StartEmptyCloudflareDatabaseErrors = {
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * CLOUDFLARE_DATABASE_NOT_LOST, or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.
+     */
+    409: CloudflareError;
+    /**
+     * The Worker or database can't be used (the codes of `problem`), or WORLDS_UNAVAILABLE.
+     */
+    502: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type StartEmptyCloudflareDatabaseError = StartEmptyCloudflareDatabaseErrors[keyof StartEmptyCloudflareDatabaseErrors];
+
+export type StartEmptyCloudflareDatabaseResponses = {
+    /**
+     * The connection
+     */
+    200: {
+        connection: CloudflareConnection;
+    };
+};
+
+export type StartEmptyCloudflareDatabaseResponse = StartEmptyCloudflareDatabaseResponses[keyof StartEmptyCloudflareDatabaseResponses];

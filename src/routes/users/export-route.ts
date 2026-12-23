@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { CloudflareConnectionSchema } from "../cloudflare/schemas";
 import { ErrorResponseSchema, UserSchema } from "../../lib/schemas";
 
 export const exportRoute = createRoute({
@@ -28,6 +29,9 @@ export const exportRoute = createRoute({
               stripeCustomerId: z.string().nullable(),
               stripeSubscriptionId: z.string().nullable(),
             }),
+            cloudflareConnection: CloudflareConnectionSchema.nullable().openapi(
+              { description: "Null when there never was one." },
+            ),
             worlds: z.array(
               z.object({
                 id: z.string(),
@@ -69,7 +73,7 @@ export const exportRoute = createRoute({
     },
     502: {
       description:
-        "The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), so there is no export. Try again.",
+        "The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), or about the Cloudflare connection (WORLDS_UNAVAILABLE), so there is no export. Try again.",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
   },
