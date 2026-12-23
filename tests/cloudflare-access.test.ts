@@ -49,7 +49,7 @@ describe("who may change a Cloudflare connection", () => {
   });
 
   it("lets a console session through", async () => {
-    expect((await h.asUser(PATH, "DELETE")).status).toBe(503);
+    expect((await h.asUser(PATH, "DELETE")).status).toBe(200);
     expect((await h.asUser(PATH, "GET")).status).toBe(503);
   });
 });

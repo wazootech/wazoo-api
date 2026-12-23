@@ -78,6 +78,11 @@ export function worldsConnections(
       }),
     get: (id: string) =>
       call<{ connection: UpstreamConnection }>("GET", one(id)),
+    startEmpty: (id: string, address: string, lostWorlds: number) =>
+      call<{ removedWorldIds: string[] }>("POST", `${one(id)}/start-empty`, {
+        address,
+        lostWorlds,
+      }),
     remove: (id: string) =>
       call<{ connection: UpstreamConnection }>("DELETE", one(id)),
   };

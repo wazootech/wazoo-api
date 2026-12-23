@@ -88,6 +88,14 @@ export const ERRORS = {
     409,
     "Wazoo has no working connection to this Cloudflare account. Sign in to Cloudflare again.",
   ],
+  CLOUDFLARE_DATABASE_NOT_LOST: [
+    409,
+    "There is no new, empty database to start with. If you deleted the old one, connect again first.",
+  ],
+  CLOUDFLARE_LOST_WORLDS_CHANGED: [
+    409,
+    "The number of lost worlds changed. Check it and confirm again.",
+  ],
   WORLDS_UNAVAILABLE: [
     502,
     "Wazoo's data service did not answer. Please try again.",
