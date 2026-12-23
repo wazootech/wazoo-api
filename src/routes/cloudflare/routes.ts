@@ -1,7 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
+import { common, connection, failure, jsonBody, shared } from "./responses";
 import {
-  CloudflareConnectionResponseSchema,
-  CloudflareErrorSchema,
   FinishSignInBodySchema,
   SignInSchema,
   StartEmptyBodySchema,
@@ -9,38 +8,6 @@ import {
 } from "./schemas";
 
 const PATH = "/v1/users/me/cloudflare";
-
-const common = {
-  tags: ["Cloudflare"],
-  security: [{ bearerPlatformToken: [] }],
-};
-
-const failure = (description: string) => ({
-  description,
-  content: { "application/json": { schema: CloudflareErrorSchema } },
-});
-
-const jsonBody = <T>(schema: T) => ({
-  required: true,
-  content: { "application/json": { schema } },
-});
-
-const connection = {
-  description: "The connection",
-  content: {
-    "application/json": { schema: CloudflareConnectionResponseSchema },
-  },
-};
-
-const shared = {
-  401: failure("Not signed in as a user."),
-  403: failure(
-    "The token lacks the scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. A session from before this feature lacks it: sign in to Wazoo again.",
-  ),
-  503: failure(
-    "Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).",
-  ),
-};
 
 export const getConnectionRoute = createRoute({
   ...common,
