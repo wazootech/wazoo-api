@@ -42,6 +42,23 @@ export const createRouteDef = createRoute({
       description: "World provisioning failed",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
+    503: {
+      description:
+        "The database for the World is lost or can't be reached (code WORLD_DATABASE_UNAVAILABLE). Nothing was created.",
+      content: {
+        "application/json": {
+          schema: z.object({
+            error: z.object({
+              code: z.string(),
+              message: z.string(),
+              retryable: z.boolean().optional().openapi({
+                description: "Whether the same request can work later.",
+              }),
+            }),
+          }),
+        },
+      },
+    },
 
     429: {
       description: "Quota exceeded",

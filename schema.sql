@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS worlds (
   delete_time TEXT,
   expire_time TEXT,
   purge_status TEXT NOT NULL DEFAULT 'none',
+  -- 'WAZOO' or 'CLOUDFLARE'; NULL when worlds-api did not say: stored with us.
+  storage_location TEXT,
+  -- worlds-api's ID of the database that has the world. NULL when unknown, and
+  -- never changed once known. Users don't see it.
+  storage_id TEXT,
   create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   update_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );

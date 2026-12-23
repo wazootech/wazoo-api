@@ -7,11 +7,14 @@ import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { limitAccountStorage } from "../../lib/account-storage";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
-import { isNewAccount } from "../../lib/world-limit";
+import { isNewAccount, maxWorldsOf } from "../../lib/world-limit";
 import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import { worldId as worldIdSchema } from "../../lib/schemas";
+import { readStorageId } from "../../lib/storage-id";
+import { storageLocationOf } from "../../lib/storage-location";
+import { provisioningError } from "../../lib/world-provisioning-error";
 import { insertWorldRow } from "./insert";
 import { rollbackProvisioning, revokeProvisioningKey } from "./rollback";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "../../lib/world-token-policy";
@@ -96,7 +99,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
     } finally {
       if (mintedKey.uid) await revokeProvisioningKey(c.env, mintedKey.uid);
     }
-    if (res.error) return failed(worldsApiError(res));
+    if (res.error) return provisioningError(c, res);
     const parsedWorld = z
       .object({ id: worldIdSchema })
       .passthrough()
@@ -105,6 +108,12 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       return failed("worlds-api did not return a canonical world ID");
     const canonicalWorldId = parsedWorld.data.id;
 
+    const storageLocation = storageLocationOf(parsedWorld.data.storageLocation);
+    const storageId =
+      storageLocation === "CLOUDFLARE"
+        ? await readStorageId(c.env, canonicalWorldId)
+        : undefined;
+
     // The count above is only a fast path. This conditional insert is the
     // atomic gate: it re-counts inside the same statement (wazoo-api#150).
     const inserted = await insertWorldRow(database, {
@@ -112,8 +121,10 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       userUid: user.uid,
       displayName: world.displayName,
       region: world.region,
+      storageLocation,
+      storageId,
       now: world.now,
-      maxWorlds: isAdmin(c) ? undefined : quota.limitQuantity,
+      maxWorlds: isAdmin(c) ? undefined : await maxWorldsOf(c, user.uid),
     });
     if (!inserted) {
       await rollbackProvisioning(c.env, canonicalWorldId);
@@ -125,7 +136,10 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
         throw new HTTPException(409, {
           message: "Account deletion in progress",
         });
-      return worldLimitError(c, await quotaStatus(c, user.uid));
+      return worldLimitError(
+        c,
+        await quotaStatus(c, user.uid, storageLocation ?? "WAZOO"),
+      );
     }
 
     if (isAdmin(c) && quota.state !== "OK" && quota.state !== "WARN") {

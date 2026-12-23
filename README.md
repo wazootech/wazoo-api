@@ -90,6 +90,12 @@ invalid value uses the default in
 [`src/lib/world-limit.ts`](src/lib/world-limit.ts), which is also where the limit
 of an account is decided. An account over its limit keeps its worlds.
 
+These limits are about worlds on our storage. All of the worlds of an account
+together, wherever they are stored, are limited to 10. `storageLocation` in a
+world says where it is; it is absent when worlds-api did not say, and that counts as ours.
+While an account is connected to its own Cloudflare, new worlds go there, so only
+the 10 matter for them.
+
 A deleted world does not count, but restoring it does. Admin tokens, which
 `health:beta` uses, can go past the limit; `POST /v1/worlds` audits it.
 

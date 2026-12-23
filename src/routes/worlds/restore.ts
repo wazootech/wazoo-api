@@ -1,6 +1,7 @@
 import { getWorld, undeleteWorld } from "@wazootech/worlds-client";
 import type { Bindings } from "../../env";
 import type { Database } from "../../lib/db";
+import { roomForWorld, storageLocationOf } from "../../lib/storage-location";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import type { WorldRow } from "./shared";
 
@@ -15,20 +16,20 @@ export async function claimRestore(
   at: string,
   maxWorlds?: number,
 ): Promise<boolean> {
-  const capped = maxWorlds !== undefined;
+  const room =
+    maxWorlds === undefined
+      ? undefined
+      : roomForWorld(
+          world.user_uid,
+          storageLocationOf(world.storage_location),
+          maxWorlds,
+        );
   const { changes } = await database
     .prepare(
       "UPDATE worlds SET state = 'active', delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'deleted'" +
-        (capped
-          ? " AND (SELECT COUNT(*) FROM worlds WHERE user_uid = ? AND state != 'deleted') < ?"
-          : ""),
+        (room ? ` AND ${room.sql}` : ""),
     )
-    .bind(
-      at,
-      world.user_uid,
-      world.world_id,
-      ...(capped ? [world.user_uid, maxWorlds] : []),
-    )
+    .bind(at, world.user_uid, world.world_id, ...(room?.args ?? []))
     .run();
   return changes > 0;
 }
