@@ -7,16 +7,16 @@ import type { AccessReport } from "./tokens";
 const IN_USE_MS = 60_000;
 
 /**
- * whileNoted does `work` with a sign-in, and keeps a note of it unless its
- * access surely ended. The note is written first, so that it is there when the
- * server stops halfway. It has no part of the access.
+ * noteAccess notes that we are about to use an access. Call it before that, so
+ * that the note is there when the server stops halfway. It has no part of the
+ * access. Then call what it returns, which deletes the note unless the access may
+ * still be open.
  */
-export async function whileNoted<T>(
+export async function noteAccess(
   env: Bindings,
   userUid: string,
   report: AccessReport,
-  work: () => Promise<T>,
-): Promise<T> {
+): Promise<() => Promise<void>> {
   const uid = id();
   await db(env)
     .prepare(
@@ -24,18 +24,15 @@ export async function whileNoted<T>(
     )
     .bind(uid, userUid, now())
     .run();
-  try {
-    return await work();
-  } finally {
-    if (!report.mayRemain) {
-      await db(env)
-        .prepare("DELETE FROM cloudflare_open_access WHERE uid = ?")
-        .bind(uid)
-        .run()
-        // The user then gets a warning too many, which is better than no setup.
-        .catch(() => console.error("could not delete the note of a sign-in"));
-    }
-  }
+  return async () => {
+    if (report.mayRemain) return;
+    await db(env)
+      .prepare("DELETE FROM cloudflare_open_access WHERE uid = ?")
+      .bind(uid)
+      .run()
+      // The user then gets a warning too many, which is better than no setup.
+      .catch(() => console.error("could not delete the note of a sign-in"));
+  };
 }
 
 /** accessUnconfirmedTime is when the user last signed in with an access that we don't know to have ended. */
