@@ -6,6 +6,7 @@ import { CloudflareApiError } from "./api";
 import { ConnectError, type ConnectErrorCode } from "./errors";
 import { install, markConnected } from "./install";
 import type { OAuthConfig } from "./oauth";
+import { whileNoted } from "./open-access";
 import { startSetup, type RunningSetup } from "./running-setup";
 import { takeSignIn, type Caller } from "./sign-ins";
 import { isSettingUp, readConnection } from "./store";
@@ -50,11 +51,9 @@ export async function finishSignIn(
   const pending: Pending = { changes: 0 };
   let setup: RunningSetup | undefined;
   try {
-    const target = await withCloudflareAccess(
-      config,
-      { code: back.code, codeVerifier: signIn.codeVerifier },
-      report,
-      async (access) => {
+    const codes = { code: back.code, codeVerifier: signIn.codeVerifier };
+    const target = await whileNoted(env, userUid, report, () =>
+      withCloudflareAccess(config, codes, report, async (access) => {
         const { api, deadline } = access;
         const earlierId = earlier?.row.account_id ?? null;
         const account = await chooseAccount(api, signIn.accountId, earlierId);
@@ -65,7 +64,7 @@ export async function finishSignIn(
         const { replaceKey } = signIn;
         const worlds = worldsConnections(env, userUid, pending, deadline);
         return install(access, { worlds, setup, stored, account, replaceKey });
-      },
+      }),
     );
     const worlds = worldsConnections(env, userUid, pending);
     await activate(worlds, setup!, target, ACTIVATION.waitMs);

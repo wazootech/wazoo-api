@@ -17,6 +17,7 @@ import { registerCloudflareRoutes } from "./routes/cloudflare";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
 import { runHourlyJobs } from "./lib/hourly-jobs";
+import { cleanUpPrivateData } from "./lib/privacy-cleanup";
 import { repeatSuspensions } from "./lib/repeat-suspensions";
 import { alertOnDatabaseSize } from "./lib/size-alert";
 
@@ -93,5 +94,9 @@ app.doc("/openapi.json", openApiDocOptions);
 /** The Worker: the API, and the hourly jobs. */
 export default Object.assign(app, {
   scheduled: (_event: unknown, env: Bindings) =>
-    runHourlyJobs(env, [alertOnDatabaseSize, repeatSuspensions]),
+    runHourlyJobs(env, [
+      alertOnDatabaseSize,
+      repeatSuspensions,
+      cleanUpPrivateData,
+    ]),
 });

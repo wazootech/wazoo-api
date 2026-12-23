@@ -117,6 +117,10 @@ export type CloudflareConnection = {
     databaseBytes: number | null;
     connectTime: string | null;
     disconnectTime: string | null;
+    /**
+     * When the user last signed in to Cloudflare without Wazoo being able to confirm that its access ended. The user can end it in Cloudflare, under Connected Applications. Null when every access ended, during the first minute, and after 30 days. Wazoo can't see whether the user ended it.
+     */
+    accessUnconfirmedTime: string | null;
 } | null;
 
 /**
@@ -752,10 +756,22 @@ export type ExportUserMeResponses = {
             stripeSubscriptionId: string | null;
         };
         cloudflareConnection: CloudflareConnection & unknown;
+        /**
+         * The database and the Worker's address that Wazoo stored for each Cloudflare account that was ever connected.
+         */
+        cloudflareResources: Array<{
+            accountId: string;
+            databaseId: string | null;
+            workerAddress: string | null;
+        }>;
         worlds: Array<{
             id: string;
             displayName: string;
             state: string;
+            /**
+             * Where the world's data is stored: `WAZOO` for our storage, `CLOUDFLARE` for the user's own Cloudflare account.
+             */
+            storageLocation: 'WAZOO' | 'CLOUDFLARE';
             createTime?: string;
             deleteTime?: string | null;
         }>;
