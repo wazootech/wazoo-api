@@ -1,6 +1,7 @@
 import type { Bindings } from "../../env";
 import type { CloudflareConnection } from "../../routes/cloudflare/schemas";
 import { connectErrorMessage } from "./errors";
+import { accessUnconfirmedTime } from "./open-access";
 import { status } from "./status";
 import {
   isSettingUp,
@@ -26,6 +27,7 @@ const NOT_CONNECTED: CloudflareConnection = {
   databaseBytes: null,
   connectTime: null,
   disconnectTime: null,
+  accessUnconfirmedTime: null,
 };
 
 /** readUpstream asks worlds-api, and through it the Worker when that is in use. */
@@ -71,7 +73,8 @@ export async function connectionView(
   userUid: string,
 ): Promise<CloudflareConnection> {
   const stored = await readConnection(env, userUid);
-  if (!stored) return NOT_CONNECTED;
+  const unconfirmed = await accessUnconfirmedTime(env, userUid);
+  if (!stored) return { ...NOT_CONNECTED, accessUnconfirmedTime: unconfirmed };
   const { row } = stored;
   const upstream = await readUpstream(env, userUid, stored);
   const { state, problem } = status(stored, upstream);
@@ -102,5 +105,6 @@ export async function connectionView(
     databaseBytes: check?.ok ? (check.databaseBytes ?? null) : null,
     connectTime: row.connect_time,
     disconnectTime: row.disconnect_time,
+    accessUnconfirmedTime: unconfirmed,
   };
 }

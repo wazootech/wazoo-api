@@ -11,6 +11,7 @@ export interface WorldRow extends Record<string, unknown> {
   region: string;
   storage_location?: string | null;
   state: string;
+  suspended_by_platform?: number;
   create_time?: string;
   update_time?: string;
   delete_time?: string | null;

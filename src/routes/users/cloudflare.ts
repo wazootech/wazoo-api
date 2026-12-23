@@ -18,7 +18,8 @@ export async function connectionOrError(
 > {
   try {
     const connection = await connectionView(c.env, userUid);
-    const never = connection.state === "NOT_CONNECTED";
+    const never =
+      connection.state === "NOT_CONNECTED" && !connection.accessUnconfirmedTime;
     return { connection: never ? null : connection };
   } catch (error) {
     if (!(error instanceof ConnectError)) throw error;

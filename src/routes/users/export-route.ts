@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { CloudflareConnectionSchema } from "../cloudflare/schemas";
+import { StorageLocationSchema } from "../../lib/storage-location";
 import { ErrorResponseSchema, UserSchema } from "../../lib/schemas";
 
 export const exportRoute = createRoute({
@@ -32,11 +33,27 @@ export const exportRoute = createRoute({
             cloudflareConnection: CloudflareConnectionSchema.nullable().openapi(
               { description: "Null when there never was one." },
             ),
+            cloudflareResources: z
+              .array(
+                z.object({
+                  accountId: z.string(),
+                  databaseId: z.string().nullable(),
+                  workerAddress: z.string().nullable(),
+                }),
+              )
+              .openapi({
+                description:
+                  "The database and the Worker's address that Wazoo stored for each Cloudflare account that was ever connected.",
+              }),
             worlds: z.array(
               z.object({
                 id: z.string(),
                 displayName: z.string(),
                 state: z.string(),
+                storageLocation: StorageLocationSchema.openapi({
+                  description:
+                    "Where the world's data is stored: `WAZOO` for our storage, `CLOUDFLARE` for the user's own Cloudflare account.",
+                }),
                 createTime: z.string().optional(),
                 deleteTime: z.string().nullable().optional(),
               }),

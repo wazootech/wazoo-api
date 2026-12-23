@@ -1,18 +1,17 @@
-import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
+import {
+  holdPlatformSuspension,
+  requireNoPlatformSuspension,
+} from "../../lib/platform-suspension";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
 import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
-import {
-  ErrorResponseSchema,
-  WorldSingleSchema,
-  worldIdParam,
-  emailQuery,
-} from "../../lib/schemas";
 import { claimRestore, releaseRestore, restoreInWorldsApi } from "./restore";
+import { respondRefusal } from "./restore-refusal";
+import { undeleteRoute } from "./undelete-route";
 import {
   currentUser,
   notFound,
@@ -20,37 +19,6 @@ import {
   worldResource,
   type WorldRow,
 } from "./shared";
-
-const undeleteRoute = createRoute({
-  method: "post",
-  path: "/v1/worlds/{worldId}/undelete",
-  tags: ["Worlds"],
-  operationId: "undeleteWorld",
-  summary: "Undelete world",
-  "x-mint": { metadata: { title: "Undelete world" } },
-  security: [{ bearerPlatformToken: [] }],
-  request: { params: worldIdParam, query: emailQuery },
-  responses: {
-    200: {
-      description: "Restored World",
-      content: { "application/json": { schema: WorldSingleSchema } },
-    },
-    400: {
-      description: "Bad request",
-      content: {
-        "application/json": {
-          schema: z.object({
-            error: z.object({ code: z.string(), message: z.string() }),
-          }),
-        },
-      },
-    },
-    429: {
-      description: "The account has no room for another World",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-  },
-});
 
 export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
   app.openapi(undeleteRoute, async (c) => {
@@ -71,17 +39,20 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         },
         400,
       );
-    const failed = (message: string) =>
-      respond(c, { error: { code: "WORLD_UNDELETE_FAILED", message } }, 502);
+    const restore = async () => {
+      const result = await restoreInWorldsApi(c.env, existing.world_id);
+      await holdPlatformSuspension(c, existing);
+      return result;
+    };
     if (existing.state !== "deleted") {
       // It may be deleted in worlds-api only, with its own key. Here it is
       // active and has a place, so restoring it takes no other one.
       if (existing.state !== "active") return notDeleted();
-      const result = await restoreInWorldsApi(c.env, existing.world_id);
+      const result = await restore();
       if (result === "active") return notDeleted();
       return result === "restored"
         ? respond(c, { world: worldResource(existing) })
-        : failed(result.failure);
+        : respondRefusal(c, result);
     }
     if (
       existing.expire_time &&
@@ -98,6 +69,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         400,
       );
     }
+    requireNoPlatformSuspension(c, existing);
     const database = db(c.env);
     const quota = await quotaStatus(
       c,
@@ -113,14 +85,15 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
     );
     if (!claimed) {
       const current = await worldForUser(c, user.uid, worldId);
+      if (current) requireNoPlatformSuspension(c, current);
       return current?.state === "deleted"
         ? worldLimitError(c, quota)
         : notDeleted();
     }
-    const result = await restoreInWorldsApi(c.env, existing.world_id);
+    const result = await restore();
     if (typeof result === "object") {
       await releaseRestore(database, existing, claimedAt);
-      return failed(result.failure);
+      return respondRefusal(c, result);
     }
 
     const row = await first<WorldRow>(

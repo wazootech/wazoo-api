@@ -12,7 +12,7 @@ import {
   worldResource,
   type WorldRow,
 } from "./shared";
-import { writeWorldState } from "./state-writes";
+import { changeState } from "./change-state";
 import { updateRoute } from "./update-route";
 
 export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
@@ -70,32 +70,29 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
       );
     }
 
-    // worlds-api enforces the state, so record it here only once it confirms.
     if (nextState) {
-      const message = await writeWorldState(
-        c.env,
-        existing.world_id,
-        nextState === "SUSPENDED" ? "SUSPENDED" : "ACTIVE",
+      const change = await changeState(
+        c,
+        existing,
+        nextState === "ACTIVE" ? "ACTIVE" : "SUSPENDED",
       );
-      if (message !== null) {
+      if (change === "deleted") return deleted();
+      if (change !== "changed") {
         return respond(
           c,
-          { error: { code: "WORLD_UPDATE_FAILED", message } },
+          { error: { code: "WORLD_UPDATE_FAILED", message: change.failure } },
           502,
         );
       }
     }
 
-    // A suspended world counts toward the limit, so resuming it takes no place.
-    // A deleted one does not, so only restoring it can make it active.
     const { changes } = await db(c.env)
       .prepare(
-        "UPDATE worlds SET display_name = COALESCE(?, display_name), region = COALESCE(?, region), state = COALESCE(?, state), update_time = ? WHERE user_uid = ? AND world_id = ? AND state != 'deleted'",
+        "UPDATE worlds SET display_name = COALESCE(?, display_name), region = COALESCE(?, region), update_time = ? WHERE user_uid = ? AND world_id = ? AND state != 'deleted'",
       )
       .bind(
         updateMask.includes("displayName") ? (patch.displayName ?? null) : null,
         updateMask.includes("region") ? (patch.region ?? null) : null,
-        nextState?.toLowerCase() ?? null,
         now(),
         user.uid,
         existing.world_id,
