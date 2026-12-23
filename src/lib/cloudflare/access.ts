@@ -1,10 +1,6 @@
 import { cloudflareApi, type CloudflareApi } from "./api";
-import {
-  exchangeCode,
-  revokeToken,
-  type AccessReport,
-  type OAuthConfig,
-} from "./oauth";
+import type { OAuthConfig } from "./oauth";
+import { exchangeCode, revokeToken, type AccessReport } from "./tokens";
 
 /**
  * A Worker keeps running for about 30 seconds after its request is dropped. The
@@ -20,9 +16,11 @@ export async function withCloudflareAccess<T>(
   work: (api: CloudflareApi, mayCreateIndex: boolean) => Promise<T>,
 ): Promise<T> {
   const { code, codeVerifier } = signIn;
+  // Starts here, so that a slow sign-in takes from the same time.
+  const deadline = AbortSignal.timeout(ACCESS_MS);
   const access = await exchangeCode(config, code, codeVerifier, report);
   try {
-    const api = cloudflareApi(access.token, AbortSignal.timeout(ACCESS_MS));
+    const api = cloudflareApi(access.token, deadline);
     return await work(api, access.mayCreateIndex);
   } finally {
     await revokeToken(config, access.token, report);
