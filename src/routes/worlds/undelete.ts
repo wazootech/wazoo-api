@@ -3,7 +3,10 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
-import { requireNoPlatformSuspension } from "../../lib/platform-suspension";
+import {
+  holdPlatformSuspension,
+  requireNoPlatformSuspension,
+} from "../../lib/platform-suspension";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
 import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
@@ -74,11 +77,16 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
       );
     const failed = (message: string) =>
       respond(c, { error: { code: "WORLD_UNDELETE_FAILED", message } }, 502);
+    const restore = async () => {
+      const result = await restoreInWorldsApi(c.env, existing.world_id);
+      await holdPlatformSuspension(c, existing);
+      return result;
+    };
     if (existing.state !== "deleted") {
       // It may be deleted in worlds-api only, with its own key. Here it is
       // active and has a place, so restoring it takes no other one.
       if (existing.state !== "active") return notDeleted();
-      const result = await restoreInWorldsApi(c.env, existing.world_id);
+      const result = await restore();
       if (result === "active") return notDeleted();
       return result === "restored"
         ? respond(c, { world: worldResource(existing) })
@@ -119,7 +127,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         ? worldLimitError(c, quota)
         : notDeleted();
     }
-    const result = await restoreInWorldsApi(c.env, existing.world_id);
+    const result = await restore();
     if (typeof result === "object") {
       await releaseRestore(database, existing, claimedAt);
       return failed(result.failure);
