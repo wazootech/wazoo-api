@@ -1,0 +1,56 @@
+import type { ConnectErrorCode } from "./errors";
+
+/** ConnectorCheck is what worlds-api found when it asked the user's Worker. */
+export type ConnectorCheck =
+  | { ok: true; databaseBytes?: number }
+  | { ok: false; code: string; objects?: string[] };
+
+/** UpstreamConnection is a connection in worlds-api, which keeps its keys. */
+export type UpstreamConnection = {
+  id: string;
+  state: "prepared" | "active" | "blocked" | "disconnected";
+  version?: string;
+  latestVersion?: string;
+  vectors?: boolean;
+  worlds: number;
+  /** Workers of replaced keys that still answer, and accept their old key. */
+  oldWorkers?: string[];
+  check?: ConnectorCheck;
+};
+
+/** Prepared is what a setup creates and uploads. */
+export type Prepared = {
+  connection: UpstreamConnection;
+  /** The name of the database and the index. It never changes. */
+  name: string;
+  /** The name of the Worker. Each key has its own. */
+  workerName: string;
+  keys: string;
+  worker: {
+    file: string;
+    content: string;
+    sha256: string;
+    compatibilityDate: string;
+  };
+};
+
+/** Our code for each worlds-api code that says something about the user's side. */
+const CODES: Record<string, ConnectErrorCode> = {
+  CONNECTION_EXISTS: "CLOUDFLARE_DISCONNECT_FIRST",
+  WORLDS_IN_OTHER_ACCOUNT: "CLOUDFLARE_ACCOUNT_MISMATCH",
+  DATABASE_LOST: "CLOUDFLARE_DATABASE_LOST",
+  DATABASE_MISMATCH: "CLOUDFLARE_DATABASE_MISMATCH",
+  CONNECTOR_REFUSED: "CLOUDFLARE_WORKER_REFUSED",
+  CONNECTOR_UNSUPPORTED: "CLOUDFLARE_WORKER_OUTDATED",
+  CONNECTOR_UNREACHABLE: "CLOUDFLARE_WORKER_UNREACHABLE",
+  DATABASE_CHANGED: "CLOUDFLARE_DATABASE_CHANGED",
+  // Also the answer for an account that was deleted.
+  CONNECTION_NOT_FOUND: "CLOUDFLARE_SIGN_IN_NEEDED",
+  NAMESPACE_DELETED: "CLOUDFLARE_SIGN_IN_NEEDED",
+  DAILY_LIMIT: "CLOUDFLARE_DAILY_LIMIT",
+};
+
+/** connectorProblem translates a code from worlds-api. */
+export function connectorProblem(code: string): ConnectErrorCode | undefined {
+  return CODES[code];
+}

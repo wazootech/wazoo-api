@@ -6,6 +6,10 @@ import { ERRORS } from "./messages";
 /** ConnectErrorCode is an error code of the Cloudflare endpoints. */
 export type ConnectErrorCode = keyof typeof ERRORS;
 
+/** connectErrorMessage is what the user reads. */
+export const connectErrorMessage = (code: ConnectErrorCode): string =>
+  ERRORS[code][1];
+
 /** CloudflareAccount is an account that the user gave access to. */
 export type CloudflareAccount = { id: string; name: string };
 

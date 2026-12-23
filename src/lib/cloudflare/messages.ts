@@ -28,4 +28,68 @@ export const ERRORS = {
     409,
     "A setup is still running. It ends within 2 minutes.",
   ],
+  CLOUDFLARE_ACCOUNT_MISMATCH: [
+    409,
+    "Your worlds are stored in the Cloudflare account that was connected before. Sign in with that one.",
+  ],
+  CLOUDFLARE_DISCONNECT_FIRST: [
+    409,
+    "Another Cloudflare account is connected. Disconnect it first.",
+  ],
+  CLOUDFLARE_SUBDOMAIN_MISSING: [
+    409,
+    "This Cloudflare account has no workers.dev address yet. Open Workers in the Cloudflare dashboard once, then try again.",
+  ],
+  CLOUDFLARE_LIMIT_REACHED: [
+    409,
+    "The Cloudflare plan allows no more databases, indexes or Workers. Remove one or upgrade, then try again.",
+  ],
+  CLOUDFLARE_NAME_TAKEN: [
+    409,
+    "The Cloudflare account has something with our name that Wazoo does not recognize, so nothing was changed. Do not delete it: it may hold your worlds.",
+  ],
+  CLOUDFLARE_SETUP_FAILED: [
+    502,
+    "Cloudflare did not complete the setup. Please try again.",
+  ],
+  CLOUDFLARE_SETUP_INTERRUPTED: [
+    502,
+    "The setup was cut off. Sign in to Cloudflare again to continue it.",
+  ],
+  CLOUDFLARE_DATABASE_LOST: [
+    409,
+    "The Wazoo database was deleted in Cloudflare, and the worlds in it are gone.",
+  ],
+  CLOUDFLARE_DATABASE_MISMATCH: [
+    502,
+    "The database in Cloudflare belongs to another Wazoo connection.",
+  ],
+  CLOUDFLARE_WORKER_UNREACHABLE: [
+    502,
+    "The Wazoo Worker in Cloudflare does not answer. A new one can take a few minutes.",
+  ],
+  CLOUDFLARE_WORKER_REFUSED: [
+    502,
+    "The Wazoo Worker in Cloudflare does not accept our key. Sign in again to update it.",
+  ],
+  CLOUDFLARE_WORKER_OUTDATED: [
+    502,
+    "The Wazoo Worker in Cloudflare is out of date. Sign in again to update it.",
+  ],
+  CLOUDFLARE_DAILY_LIMIT: [
+    502,
+    "The Cloudflare account used up its free daily requests. They start again at midnight UTC.",
+  ],
+  CLOUDFLARE_DATABASE_CHANGED: [
+    409,
+    "The Wazoo database in Cloudflare has something that Wazoo did not create. Remove it or restore the database, then check again.",
+  ],
+  CLOUDFLARE_SIGN_IN_NEEDED: [
+    409,
+    "Wazoo has no working connection to this Cloudflare account. Sign in to Cloudflare again.",
+  ],
+  WORLDS_UNAVAILABLE: [
+    502,
+    "Wazoo's data service did not answer. Please try again.",
+  ],
 } as const;

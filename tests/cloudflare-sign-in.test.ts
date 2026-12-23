@@ -39,7 +39,7 @@ describe("Cloudflare sign-in", () => {
       config(),
       { code: back.code, codeVerifier: signIn.codeVerifier },
       report,
-      (api) => chooseAccount(api, signIn.accountId, earlier),
+      ({ api }) => chooseAccount(api, signIn.accountId, earlier),
     );
   };
 
@@ -126,7 +126,7 @@ describe("Cloudflare sign-in", () => {
         config(),
         { code: back.code, codeVerifier },
         report,
-        async (_api, mayCreateIndex) => mayCreateIndex,
+        async ({ mayCreateIndex }) => mayCreateIndex,
       );
     };
     expect(await allowed("d1.write workers-scripts.write")).toBe(false);

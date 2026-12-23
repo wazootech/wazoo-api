@@ -4,7 +4,12 @@ import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../env";
 import { ConnectError, connectErrorResponse } from "../lib/cloudflare/errors";
 import { oauthConfig } from "../lib/cloudflare/oauth";
+import { finishSignIn } from "../lib/cloudflare/setup";
+import { connectionView } from "../lib/cloudflare/view";
+import { recordAdminAudit } from "../lib/audit";
+import type { CloudflareConnection } from "./cloudflare/schemas";
 import { startSignIn, type Caller } from "../lib/cloudflare/sign-ins";
+import { ACCESS_NOTICE, type AccessReport } from "../lib/cloudflare/tokens";
 import { requireScope, respond } from "../lib/http";
 import { rateLimit } from "../lib/ratelimit";
 import {
@@ -48,11 +53,30 @@ function requireUser(c: Context<AppEnv>, access: "read" | "write"): Caller {
 const notAvailable = (c: Context<AppEnv>) =>
   connectErrorResponse(c, new ConnectError("CLOUDFLARE_NOT_AVAILABLE"));
 
+/** Answers with the connection, or with the reason why it failed. */
+async function attempt(
+  c: Context<AppEnv>,
+  work: () => Promise<CloudflareConnection>,
+) {
+  try {
+    return respond(c, { connection: await work() });
+  } catch (error) {
+    if (error instanceof ConnectError) return connectErrorResponse(c, error);
+    throw error;
+  }
+}
+
 /** registerCloudflareRoutes adds the endpoints of a user's own Cloudflare account. */
 export function registerCloudflareRoutes(app: OpenAPIHono<AppEnv>) {
-  app.openapi(getConnectionRoute, (c) => {
-    requireUser(c, "read");
-    return notAvailable(c);
+  app.openapi(getConnectionRoute, async (c) => {
+    const { userUid } = requireUser(c, "read");
+    return attempt(c, async () => {
+      const connection = await connectionView(c.env, userUid);
+      if (connection.state === "NOT_CONNECTED" && !oauthConfig(c.env)) {
+        throw new ConnectError("CLOUDFLARE_NOT_AVAILABLE");
+      }
+      return connection;
+    });
   });
 
   app.openapi(startSignInRoute, async (c) => {
@@ -71,12 +95,33 @@ export function registerCloudflareRoutes(app: OpenAPIHono<AppEnv>) {
     return signIn ? respond(c, signIn) : notAvailable(c);
   });
 
-  for (const route of [
-    finishSignInRoute,
-    recheckRoute,
-    startEmptyRoute,
-    disconnectRoute,
-  ]) {
+  app.openapi(finishSignInRoute, async (c) => {
+    const caller = requireUser(c, "write");
+    const config = oauthConfig(c.env);
+    if (!config) return notAvailable(c);
+    const back = c.req.valid("json");
+    const report: AccessReport = { mayRemain: false };
+    const setup = finishSignIn(c.env, config, caller, back, report).then(() =>
+      recordAdminAudit(c, {
+        action: "cloudflare.connect",
+        targetResourceName: `users/${caller.userUid}`,
+      }),
+    );
+    // Keeps it running for a while when the user closes the tab.
+    c.executionCtx.waitUntil(setup.catch(() => {}));
+    try {
+      await setup;
+      const connection = await connectionView(c.env, caller.userUid);
+      const accessNotice = report.mayRemain ? ACCESS_NOTICE : null;
+      return respond(c, { connection, accessNotice });
+    } catch (error) {
+      if (!(error instanceof ConnectError)) throw error;
+      if (report.mayRemain) error.accessNotice = ACCESS_NOTICE;
+      return connectErrorResponse(c, error);
+    }
+  });
+
+  for (const route of [recheckRoute, startEmptyRoute, disconnectRoute]) {
     app.openapi(route, (c) => {
       requireUser(c, "write");
       return notAvailable(c);
