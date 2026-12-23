@@ -53,9 +53,9 @@ export async function isNewAccount(
 }
 
 /**
- * maxWorldsOf is how many worlds an account can have on our storage. It is the
- * only place that decides this. A connected Cloudflare account will raise it to MAX_WORLDS
- * here (wazoo-api#247).
+ * maxWorldsOf is how many worlds an account can have. It is the only place
+ * that decides this. It is about worlds on our storage: worlds in a user's own
+ * Cloudflare account count only toward MAX_WORLDS (wazoo-api#247).
  */
 export async function maxWorldsOf(
   c: Context<AppEnv>,

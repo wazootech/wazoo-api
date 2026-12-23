@@ -22,6 +22,18 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
     const user = await currentUser(c, query.email, query.email);
     const existing = await worldForUser(c, user.uid, c.req.param("worldId"));
     if (!existing) return notFound(c);
+    const deleted = () =>
+      respond(
+        c,
+        {
+          error: {
+            code: "FAILED_PRECONDITION",
+            message: "World is deleted. Restore it first.",
+          },
+        },
+        400,
+      );
+    if (existing.state === "deleted") return deleted();
 
     const body = c.req.valid("json");
     const updateMask = body.updateMask
@@ -74,9 +86,11 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
       }
     }
 
-    await db(c.env)
+    // A suspended world counts toward the limit, so resuming it takes no place.
+    // A deleted one does not, so only restoring it can make it active.
+    const { changes } = await db(c.env)
       .prepare(
-        "UPDATE worlds SET display_name = COALESCE(?, display_name), region = COALESCE(?, region), state = COALESCE(?, state), update_time = ? WHERE user_uid = ? AND world_id = ?",
+        "UPDATE worlds SET display_name = COALESCE(?, display_name), region = COALESCE(?, region), state = COALESCE(?, state), update_time = ? WHERE user_uid = ? AND world_id = ? AND state != 'deleted'",
       )
       .bind(
         updateMask.includes("displayName") ? (patch.displayName ?? null) : null,
@@ -87,6 +101,7 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
         existing.world_id,
       )
       .run();
+    if (changes === 0) return deleted();
 
     // Block new grants before listing keys. Repeating SUSPENDED retries a partial sweep.
     if (nextState === "SUSPENDED") {
