@@ -4,6 +4,7 @@ import type { AppEnv } from "../../env";
 import { createToken, sha256Hex } from "../../lib/crypto";
 import { db, id } from "@/lib/db";
 import { requireScope, respond } from "@/lib/http";
+import { CloudflareConnectionSchema } from "../cloudflare/schemas";
 import { DELETION_TOKEN_TTL_MS, requireUserToken } from "./shared";
 
 const initiateDeletionRoute = createRoute({
@@ -29,6 +30,12 @@ const initiateDeletionRoute = createRoute({
             // a hash. Mirrors the email-confirmation pattern.
             confirmationToken: z.string(),
             message: z.string(),
+            cloudflareConnection: CloudflareConnectionSchema.nullable().openapi(
+              {
+                description:
+                  "The user's Cloudflare connection, or null. Deleting the account deletes Wazoo's key for it, but not its `resources`: tell the user before they confirm.",
+              },
+            ),
           }),
         },
       },
@@ -91,6 +98,7 @@ export function registerInitiateDeletion(app: OpenAPIHono<AppEnv>) {
       {
         deletion: { uid: requestUid, expiresAt },
         confirmationToken: token,
+        cloudflareConnection: null,
         message:
           "Account deletion requested. Confirm within 15 minutes to permanently delete the account and its data.",
       },

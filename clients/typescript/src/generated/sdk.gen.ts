@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.ts';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.ts';
-import type { CancelWorldSubscriptionData, CancelWorldSubscriptionErrors, CancelWorldSubscriptionResponses, CreateBillingPortalSessionData, CreateBillingPortalSessionErrors, CreateBillingPortalSessionResponses, CreateCheckoutSessionData, CreateCheckoutSessionErrors, CreateCheckoutSessionResponses, CreateNamedPlatformTokenData, CreateNamedPlatformTokenResponses, CreatePlatformTokenData, CreatePlatformTokenErrors, CreatePlatformTokenResponses, CreateWorkosSessionData, CreateWorkosSessionErrors, CreateWorkosSessionResponses, CreateWorldData, CreateWorldErrors, CreateWorldResponses, CreateWorldTokenData, CreateWorldTokenErrors, CreateWorldTokenResponses, DeleteEmbeddingProviderCredentialData, DeleteEmbeddingProviderCredentialErrors, DeleteEmbeddingProviderCredentialResponses, DeletePlatformTokenData, DeletePlatformTokenResponses, DeleteUserMeData, DeleteUserMeErrors, DeleteUserMeResponses, DeleteWorldData, DeleteWorldErrors, DeleteWorldResponses, DeleteWorldTokenData, DeleteWorldTokenResponses, ExportUserMeData, ExportUserMeErrors, ExportUserMeResponses, GetEmbeddingProviderCredentialData, GetEmbeddingProviderCredentialErrors, GetEmbeddingProviderCredentialResponses, GetHealthData, GetHealthResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetUserMeData, GetUserMeErrors, GetUserMeResponses, GetUserPlanData, GetUserPlanErrors, GetUserPlanResponses, GetWorldBillingData, GetWorldBillingResponses, GetWorldData, GetWorldErrors, GetWorldLimitsData, GetWorldLimitsResponses, GetWorldResponses, GetWorldUsageData, GetWorldUsageErrors, GetWorldUsageResponses, InitiateAccountDeletionData, InitiateAccountDeletionErrors, InitiateAccountDeletionResponses, ListAdminAuditEventsData, ListAdminAuditEventsErrors, ListAdminAuditEventsResponses, ListEmbeddingProvidersData, ListEmbeddingProvidersErrors, ListEmbeddingProvidersResponses, ListPlatformTokensData, ListPlatformTokensResponses, ListSignupCountriesData, ListSignupCountriesResponses, ListWorldInvoicesData, ListWorldInvoicesResponses, ListWorldsData, ListWorldsResponses, ListWorldTokensData, ListWorldTokensResponses, LoginData, LoginResponses, MintWorkosSessionData, MintWorkosSessionErrors, MintWorkosSessionResponses, OpenWorldBillingPortalData, OpenWorldBillingPortalErrors, RecordWorldUsageData, RecordWorldUsageErrors, RecordWorldUsageResponses, SetEmbeddingProviderCredentialData, SetEmbeddingProviderCredentialErrors, SetEmbeddingProviderCredentialResponses, SetUserPlanData, SetUserPlanErrors, SetUserPlanResponses, UndeleteWorldData, UndeleteWorldErrors, UndeleteWorldResponses, UpdateWorldData, UpdateWorldErrors, UpdateWorldResponses, ValidatePlatformTokenData, ValidatePlatformTokenResponses, VerifyLoginData, VerifyLoginErrors, VerifyLoginResponses } from './types.gen.ts';
+import type { CancelWorldSubscriptionData, CancelWorldSubscriptionErrors, CancelWorldSubscriptionResponses, CreateBillingPortalSessionData, CreateBillingPortalSessionErrors, CreateBillingPortalSessionResponses, CreateCheckoutSessionData, CreateCheckoutSessionErrors, CreateCheckoutSessionResponses, CreateNamedPlatformTokenData, CreateNamedPlatformTokenResponses, CreatePlatformTokenData, CreatePlatformTokenErrors, CreatePlatformTokenResponses, CreateWorkosSessionData, CreateWorkosSessionErrors, CreateWorkosSessionResponses, CreateWorldData, CreateWorldErrors, CreateWorldResponses, CreateWorldTokenData, CreateWorldTokenErrors, CreateWorldTokenResponses, DeleteEmbeddingProviderCredentialData, DeleteEmbeddingProviderCredentialErrors, DeleteEmbeddingProviderCredentialResponses, DeletePlatformTokenData, DeletePlatformTokenResponses, DeleteUserMeData, DeleteUserMeErrors, DeleteUserMeResponses, DeleteWorldData, DeleteWorldErrors, DeleteWorldResponses, DeleteWorldTokenData, DeleteWorldTokenResponses, DisconnectCloudflareData, DisconnectCloudflareErrors, DisconnectCloudflareResponses, ExportUserMeData, ExportUserMeErrors, ExportUserMeResponses, FinishCloudflareSignInData, FinishCloudflareSignInErrors, FinishCloudflareSignInResponses, GetCloudflareConnectionData, GetCloudflareConnectionErrors, GetCloudflareConnectionResponses, GetEmbeddingProviderCredentialData, GetEmbeddingProviderCredentialErrors, GetEmbeddingProviderCredentialResponses, GetHealthData, GetHealthResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetUserMeData, GetUserMeErrors, GetUserMeResponses, GetUserPlanData, GetUserPlanErrors, GetUserPlanResponses, GetWorldBillingData, GetWorldBillingResponses, GetWorldData, GetWorldErrors, GetWorldLimitsData, GetWorldLimitsResponses, GetWorldResponses, GetWorldUsageData, GetWorldUsageErrors, GetWorldUsageResponses, InitiateAccountDeletionData, InitiateAccountDeletionErrors, InitiateAccountDeletionResponses, ListAdminAuditEventsData, ListAdminAuditEventsErrors, ListAdminAuditEventsResponses, ListEmbeddingProvidersData, ListEmbeddingProvidersErrors, ListEmbeddingProvidersResponses, ListPlatformTokensData, ListPlatformTokensResponses, ListSignupCountriesData, ListSignupCountriesResponses, ListWorldInvoicesData, ListWorldInvoicesResponses, ListWorldsData, ListWorldsResponses, ListWorldTokensData, ListWorldTokensResponses, LoginData, LoginResponses, MintWorkosSessionData, MintWorkosSessionErrors, MintWorkosSessionResponses, OpenWorldBillingPortalData, OpenWorldBillingPortalErrors, RecordWorldUsageData, RecordWorldUsageErrors, RecordWorldUsageResponses, SetEmbeddingProviderCredentialData, SetEmbeddingProviderCredentialErrors, SetEmbeddingProviderCredentialResponses, SetUserPlanData, SetUserPlanErrors, SetUserPlanResponses, StartCloudflareSignInData, StartCloudflareSignInErrors, StartCloudflareSignInResponses, StartEmptyCloudflareDatabaseData, StartEmptyCloudflareDatabaseErrors, StartEmptyCloudflareDatabaseResponses, UndeleteWorldData, UndeleteWorldErrors, UndeleteWorldResponses, UpdateWorldData, UpdateWorldErrors, UpdateWorldResponses, ValidatePlatformTokenData, ValidatePlatformTokenResponses, VerifyLoginData, VerifyLoginErrors, VerifyLoginResponses } from './types.gen.ts';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -455,4 +455,71 @@ export const createBillingPortalSession = <ThrowOnError extends boolean = false>
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/users/me/billing/portal',
     ...options
+});
+
+/**
+ * Disconnect the Cloudflare account
+ *
+ * Deletes Wazoo's key. Deletes nothing in the Cloudflare account: `resources` in the answer says what is left there. The worlds stay listed as disconnected until the same account is connected again. Safe to repeat.
+ */
+export const disconnectCloudflare = <ThrowOnError extends boolean = false>(options?: Options<DisconnectCloudflareData, ThrowOnError>): RequestResult<DisconnectCloudflareResponses, DisconnectCloudflareErrors, ThrowOnError> => (options?.client ?? client).delete<DisconnectCloudflareResponses, DisconnectCloudflareErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/users/me/cloudflare',
+    ...options
+});
+
+/**
+ * Show the connected Cloudflare account
+ *
+ * Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned.
+ */
+export const getCloudflareConnection = <ThrowOnError extends boolean = false>(options?: Options<GetCloudflareConnectionData, ThrowOnError>): RequestResult<GetCloudflareConnectionResponses, GetCloudflareConnectionErrors, ThrowOnError> => (options?.client ?? client).get<GetCloudflareConnectionResponses, GetCloudflareConnectionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/users/me/cloudflare',
+    ...options
+});
+
+/**
+ * Start a Cloudflare sign-in
+ *
+ * The one way to connect, continue a failed setup, update and reconnect: what happens depends on the connection. Send the user to `url`. Cloudflare returns them to the console, which calls finishCloudflareSignIn with the same session. If they decline, Cloudflare returns `error=access_denied` without a code, and there is nothing to finish.
+ */
+export const startCloudflareSignIn = <ThrowOnError extends boolean = false>(options: Options<StartCloudflareSignInData, ThrowOnError>): RequestResult<StartCloudflareSignInResponses, StartCloudflareSignInErrors, ThrowOnError> => (options.client ?? client).post<StartCloudflareSignInResponses, StartCloudflareSignInErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/users/me/cloudflare/sign-in',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Finish a Cloudflare sign-in and set up the connection
+ *
+ * Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. Wazoo's access to the Cloudflare account ends when it returns, also after an error. Any error can be tried again with a new sign-in, without duplicates.
+ */
+export const finishCloudflareSignIn = <ThrowOnError extends boolean = false>(options: Options<FinishCloudflareSignInData, ThrowOnError>): RequestResult<FinishCloudflareSignInResponses, FinishCloudflareSignInErrors, ThrowOnError> => (options.client ?? client).post<FinishCloudflareSignInResponses, FinishCloudflareSignInErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/users/me/cloudflare/finish',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Give up the worlds of a deleted database and start empty
+ *
+ * Only for the state DATABASE_LOST, after the user reconnected and explicitly confirmed it. Removes the lost worlds from the account for good and uses the new, empty database. A normal reconnect never does this.
+ */
+export const startEmptyCloudflareDatabase = <ThrowOnError extends boolean = false>(options: Options<StartEmptyCloudflareDatabaseData, ThrowOnError>): RequestResult<StartEmptyCloudflareDatabaseResponses, StartEmptyCloudflareDatabaseErrors, ThrowOnError> => (options.client ?? client).post<StartEmptyCloudflareDatabaseResponses, StartEmptyCloudflareDatabaseErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/users/me/cloudflare/start-empty',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

@@ -81,6 +81,49 @@ export type User = {
     createTime: string;
 };
 
+/**
+ * The user's Cloudflare connection, or null. Deleting the account deletes Wazoo's key for it, but not its `resources`: tell the user before they confirm.
+ */
+export type CloudflareConnection = {
+    /**
+     * NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DISCONNECTED: the user disconnected; the same Cloudflare account can be connected again.
+     */
+    state: 'NOT_CONNECTED' | 'SETTING_UP' | 'SETUP_FAILED' | 'CONNECTED' | 'UNREACHABLE' | 'DATABASE_LOST' | 'DISCONNECTED';
+    problem: CloudflareProblem;
+    accountId: string | null;
+    accountName: string | null;
+    resources: CloudflareResources;
+    /**
+     * How many worlds are stored in this connection's database.
+     */
+    worldCount: number;
+    /**
+     * Whether a search index is connected. False when the user declined that permission.
+     */
+    searchByMeaning: boolean;
+    updateAvailable: boolean;
+    databaseBytes: number | null;
+    connectTime: string | null;
+    disconnectTime: string | null;
+} | null;
+
+/**
+ * Why the connection doesn't work, or why the last update failed. Null when all is well.
+ */
+export type CloudflareProblem = {
+    code: string;
+    message: string;
+} | null;
+
+/**
+ * What Wazoo created in the Cloudflare account. Wazoo never deletes it. Null means that it was not created.
+ */
+export type CloudflareResources = {
+    databaseName: string | null;
+    workerName: string | null;
+    indexName: string | null;
+} | null;
+
 export type EmbeddingProviderList = {
     providers: Array<EmbeddingCredential>;
 };
@@ -281,6 +324,51 @@ export type BillingSessionUrl = {
      * The Stripe-hosted page to send the user to. It is single-use and expires.
      */
     url: string;
+};
+
+export type CloudflareError = {
+    error: {
+        code: string;
+        message: string;
+        /**
+         * Only with CLOUDFLARE_ACCOUNT_CHOICE_NEEDED.
+         */
+        accounts?: Array<{
+            id: string;
+            name: string;
+        }>;
+    };
+};
+
+export type CloudflareSignIn = {
+    /**
+     * Cloudflare's sign-in page. It works once.
+     */
+    url: string;
+    expireTime: string;
+};
+
+export type StartCloudflareSignInRequest = {
+    /**
+     * The Cloudflare account to use, when the user gave access to several (CLOUDFLARE_ACCOUNT_CHOICE_NEEDED).
+     */
+    accountId?: string;
+    /**
+     * Also replace the key that Wazoo uses for this connection.
+     */
+    replaceKey?: boolean;
+};
+
+export type FinishCloudflareSignInRequest = {
+    state: string;
+    code: string;
+};
+
+export type StartEmptyRequest = {
+    /**
+     * The `worldCount` that the user saw and confirmed. With another number nothing changes.
+     */
+    lostWorlds: number;
 };
 
 export type GetHealthData = {
@@ -572,6 +660,7 @@ export type InitiateAccountDeletionResponses = {
         };
         confirmationToken: string;
         message: string;
+        cloudflareConnection: CloudflareConnection;
     };
 };
 
@@ -620,6 +709,7 @@ export type ExportUserMeResponses = {
             stripeCustomerId: string | null;
             stripeSubscriptionId: string | null;
         };
+        cloudflareConnection: CloudflareConnection & unknown;
         worlds: Array<{
             id: string;
             displayName: string;
@@ -1780,3 +1870,216 @@ export type CreateBillingPortalSessionResponses = {
 };
 
 export type CreateBillingPortalSessionResponse = CreateBillingPortalSessionResponses[keyof CreateBillingPortalSessionResponses];
+
+export type DisconnectCloudflareData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare';
+};
+
+export type DisconnectCloudflareErrors = {
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks the scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. A session from before this feature lacks it: sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * A setup is still running (CLOUDFLARE_SETUP_RUNNING).
+     */
+    409: CloudflareError;
+    /**
+     * The worlds data API didn't answer (WORLDS_UNAVAILABLE).
+     */
+    502: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type DisconnectCloudflareError = DisconnectCloudflareErrors[keyof DisconnectCloudflareErrors];
+
+export type DisconnectCloudflareResponses = {
+    /**
+     * The connection
+     */
+    200: {
+        connection: CloudflareConnection;
+    };
+};
+
+export type DisconnectCloudflareResponse = DisconnectCloudflareResponses[keyof DisconnectCloudflareResponses];
+
+export type GetCloudflareConnectionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare';
+};
+
+export type GetCloudflareConnectionErrors = {
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks the scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. A session from before this feature lacks it: sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * The worlds data API didn't answer (WORLDS_UNAVAILABLE).
+     */
+    502: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type GetCloudflareConnectionError = GetCloudflareConnectionErrors[keyof GetCloudflareConnectionErrors];
+
+export type GetCloudflareConnectionResponses = {
+    /**
+     * The connection
+     */
+    200: {
+        connection: CloudflareConnection;
+    };
+};
+
+export type GetCloudflareConnectionResponse = GetCloudflareConnectionResponses[keyof GetCloudflareConnectionResponses];
+
+export type StartCloudflareSignInData = {
+    body: StartCloudflareSignInRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare/sign-in';
+};
+
+export type StartCloudflareSignInErrors = {
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks the scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. A session from before this feature lacks it: sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * A setup is still running (CLOUDFLARE_SETUP_RUNNING).
+     */
+    409: CloudflareError;
+    /**
+     * Too many sign-ins (RESOURCE_EXHAUSTED).
+     */
+    429: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type StartCloudflareSignInError = StartCloudflareSignInErrors[keyof StartCloudflareSignInErrors];
+
+export type StartCloudflareSignInResponses = {
+    /**
+     * Where to send the user
+     */
+    200: CloudflareSignIn;
+};
+
+export type StartCloudflareSignInResponse = StartCloudflareSignInResponses[keyof StartCloudflareSignInResponses];
+
+export type FinishCloudflareSignInData = {
+    body: FinishCloudflareSignInRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare/finish';
+};
+
+export type FinishCloudflareSignInErrors = {
+    /**
+     * The return is forged, expired, already used or from another session (CLOUDFLARE_SIGN_IN_INVALID).
+     */
+    400: CloudflareError;
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks the scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. A session from before this feature lacks it: sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (not the account that was connected before), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something that Wazoo did not create has the name), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.
+     */
+    409: CloudflareError;
+    /**
+     * CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes) or WORLDS_UNAVAILABLE.
+     */
+    502: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type FinishCloudflareSignInError = FinishCloudflareSignInErrors[keyof FinishCloudflareSignInErrors];
+
+export type FinishCloudflareSignInResponses = {
+    /**
+     * The connection
+     */
+    200: {
+        connection: CloudflareConnection;
+    };
+};
+
+export type FinishCloudflareSignInResponse = FinishCloudflareSignInResponses[keyof FinishCloudflareSignInResponses];
+
+export type StartEmptyCloudflareDatabaseData = {
+    body: StartEmptyRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/users/me/cloudflare/start-empty';
+};
+
+export type StartEmptyCloudflareDatabaseErrors = {
+    /**
+     * Not signed in as a user.
+     */
+    401: CloudflareError;
+    /**
+     * The token lacks the scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. A session from before this feature lacks it: sign in to Wazoo again.
+     */
+    403: CloudflareError;
+    /**
+     * CLOUDFLARE_DATABASE_NOT_LOST, or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.
+     */
+    409: CloudflareError;
+    /**
+     * CLOUDFLARE_WORKER_UNREACHABLE or WORLDS_UNAVAILABLE.
+     */
+    502: CloudflareError;
+    /**
+     * Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).
+     */
+    503: CloudflareError;
+};
+
+export type StartEmptyCloudflareDatabaseError = StartEmptyCloudflareDatabaseErrors[keyof StartEmptyCloudflareDatabaseErrors];
+
+export type StartEmptyCloudflareDatabaseResponses = {
+    /**
+     * The connection
+     */
+    200: {
+        connection: CloudflareConnection;
+    };
+};
+
+export type StartEmptyCloudflareDatabaseResponse = StartEmptyCloudflareDatabaseResponses[keyof StartEmptyCloudflareDatabaseResponses];

@@ -76,6 +76,7 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
         stripeCustomerId: user.stripe_customer_id,
         stripeSubscriptionId: user.stripe_subscription_id,
       },
+      cloudflareConnection: null,
       worlds: (worlds.results ?? []).map((w) => ({
         id: w.world_id,
         displayName: w.display_name,

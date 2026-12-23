@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { CloudflareConnectionSchema } from "../cloudflare/schemas";
 import { ErrorResponseSchema, UserSchema } from "../../lib/schemas";
 
 export const exportRoute = createRoute({
@@ -28,6 +29,9 @@ export const exportRoute = createRoute({
               stripeCustomerId: z.string().nullable(),
               stripeSubscriptionId: z.string().nullable(),
             }),
+            cloudflareConnection: CloudflareConnectionSchema.nullable().openapi(
+              { description: "Null when there never was one." },
+            ),
             worlds: z.array(
               z.object({
                 id: z.string(),
