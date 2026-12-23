@@ -34,7 +34,8 @@ export function worldsConnections(
     let code: string;
     const limits = [AbortSignal.timeout(15_000)];
     if (deadline) limits.push(deadline);
-    // Activating the same Worker late changes nothing.
+    // A late activation is safe: it can only choose the Worker we just uploaded,
+    // and confirm old Workers that are surely gone.
     const counts = method !== "GET" && !path.endsWith("/activate");
     try {
       deadline?.throwIfAborted();

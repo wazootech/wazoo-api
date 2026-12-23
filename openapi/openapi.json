@@ -255,7 +255,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Workers of a replaced key that are not known to be deleted. While there are any, the replacement is unfinished and the old key may still work. A new sign-in deletes them. One that the user deleted in Cloudflare also stays here until the next sign-in."
+            "description": "Workers of a replaced key that are not known to be deleted. While there are any, the replacement is unfinished and the old key may still work. A new sign-in deletes them, except one that lost the tag Wazoo gave it: the user has to delete that one in Cloudflare. One that the user deleted stays here until the next sign-in."
           },
           "searchByMeaning": {
             "type": "boolean",
