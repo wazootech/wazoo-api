@@ -21,6 +21,7 @@ function makeBindings(dbPath: string): TestBindings {
     WORLDS_API_ADMIN_KEY: "test",
     WAZOO_PLATFORM_ADMIN_TOKEN: ADMIN_TOKEN,
     WAZOO_ENV: "test",
+    WORLD_LIMIT_SINCE: "2100-01-01T00:00:00Z",
   };
 }
 
@@ -79,6 +80,9 @@ function worldsApiMockHandler(input: RequestInfo | URL, init?: RequestInit) {
       JSON.stringify({ uid: "key-1", token: "wzw_test-key" }),
       { status: 201, headers: { "content-type": "application/json" } },
     );
+  }
+  if (url.endsWith("/storage-limit")) {
+    return Response.json({ totalBytes: 60_000_000 });
   }
   if (url.includes("/write-budget") && method === "PUT") {
     return budgetAppliedResponse();

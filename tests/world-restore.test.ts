@@ -1,0 +1,136 @@
+import { DatabaseSync } from "node:sqlite";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { TestD1 } from "./helpers/d1-test-adapter";
+import {
+  api,
+  requestFromCall,
+  useWorldsHarness,
+} from "./helpers/worlds-harness";
+
+const id = (n: number) => `w_${String(9000 + n).padStart(26, "0")}`;
+
+describe("the ways back to an active world (wazoo-api#248)", () => {
+  const h = useWorldsHarness();
+  /** What worlds-api has: the state of each world, and the calls it got. */
+  let remote: Record<string, "active" | "deleted">;
+  let calls: string[];
+  let loseReply: boolean;
+
+  function run(sql: string) {
+    const db = new DatabaseSync((h.env.DB as TestD1).path);
+    db.exec(sql);
+    db.close();
+  }
+  function stateOf(n: number) {
+    const db = new DatabaseSync((h.env.DB as TestD1).path);
+    const row = db
+      .prepare("SELECT state FROM worlds WHERE world_id = ?")
+      .get(id(n)) as { state: string };
+    db.close();
+    return row.state;
+  }
+  function seed(n: number, state: string, inWorldsApi = state) {
+    remote[id(n)] = inWorldsApi === "deleted" ? "deleted" : "active";
+    run(
+      `INSERT INTO worlds (world_id, user_uid, display_name, state, expire_time)
+       SELECT '${id(n)}', uid, 'W', '${state}', '2999-01-01T00:00:00.000Z' FROM users`,
+    );
+  }
+  async function call(method: string, path: string, body?: object) {
+    const res = await api(
+      `/v1/worlds/${path}`,
+      {
+        method,
+        headers: {
+          authorization: `Bearer ${h.sessionToken}`,
+          "content-type": "application/json",
+        },
+        body: body && JSON.stringify(body),
+      },
+      h.env,
+    );
+    const { error } = (await res.json()) as { error?: { code: string } };
+    return [res.status, error?.code];
+  }
+  const restore = (n: number) => call("POST", `${id(n)}/undelete`);
+  const patch = (n: number, world: Record<string, string>) =>
+    call("PATCH", id(n), { world, updateMask: Object.keys(world).join(",") });
+
+  beforeEach(() => {
+    run("DELETE FROM worlds");
+    remote = {};
+    calls = [];
+    loseReply = false;
+    h.env.NEW_ACCOUNT_MAX_WORLDS = "1";
+    h.env.WORLD_LIMIT_SINCE = "2000-01-01T00:00:00Z";
+    h.worldsApiMock.mockImplementation((input, init) => {
+      const { method, url } = requestFromCall(input, init);
+      const [, world = "", action = ""] =
+        /worlds\/([^/]+)\/?(.*)$/.exec(url) ?? [];
+      calls.push(`${method} ${action}`.trim());
+      const missing = Response.json({ error: {} }, { status: 404 });
+      if (action === "undelete") {
+        if (remote[world] !== "deleted") return missing;
+        remote[world] = "active";
+        if (loseReply) throw new Error("connection lost");
+      } else if (remote[world] === "deleted") return missing;
+      return Response.json({ id: world, state: remote[world] });
+    });
+  });
+
+  it.each([
+    ["its state", { state: "ACTIVE" }],
+    ["its state to suspended", { state: "SUSPENDED" }],
+    ["its name", { displayName: "Renamed" }],
+  ])("refuses to change %s while a world is deleted", async (_what, world) => {
+    seed(1, "deleted", "active");
+    expect(await patch(1, world as Record<string, string>)).toEqual([
+      400,
+      "FAILED_PRECONDITION",
+    ]);
+    expect(stateOf(1)).toBe("deleted");
+    expect(calls).toEqual([]);
+  });
+
+  it("counts a suspended world, so resuming needs no other place", async () => {
+    seed(1, "suspended");
+    seed(2, "deleted");
+    expect(await restore(2)).toEqual([429, "RESOURCE_EXHAUSTED"]);
+    expect(await patch(1, { state: "ACTIVE" })).toEqual([200, undefined]);
+    expect(await restore(2)).toEqual([429, "RESOURCE_EXHAUSTED"]);
+  });
+
+  it("leaves a world deleted that was deleted while it was resumed", async () => {
+    seed(1, "suspended");
+    const answer = h.worldsApiMock.getMockImplementation() as typeof fetch;
+    h.worldsApiMock.mockImplementation((input, init) => {
+      run("UPDATE worlds SET state = 'deleted'");
+      return answer(input, init);
+    });
+    expect(await patch(1, { state: "ACTIVE" })).toEqual([
+      400,
+      "FAILED_PRECONDITION",
+    ]);
+    expect(stateOf(1)).toBe("deleted");
+  });
+
+  it("restores a world when the reply of worlds-api was lost", async () => {
+    seed(1, "deleted");
+    loseReply = true;
+    expect(await restore(1)).toEqual([200, undefined]);
+    expect(stateOf(1)).toBe("active");
+  });
+
+  it("restores a world that worlds-api restored before", async () => {
+    seed(1, "deleted", "active");
+    expect(await restore(1)).toEqual([200, undefined]);
+    expect(stateOf(1)).toBe("active");
+  });
+
+  it("restores a world that was deleted with its own key", async () => {
+    seed(1, "active", "deleted");
+    expect(await restore(1)).toEqual([200, undefined]);
+    expect(remote[id(1)]).toBe("active");
+    expect(await restore(1)).toEqual([400, "FAILED_PRECONDITION"]);
+  });
+});

@@ -21,6 +21,10 @@ export type Bindings = {
   WORKOS_API_KEY?: string;
   WORKOS_CLIENT_ID?: string;
   WAZOO_PLATFORM_ADMIN_TOKEN?: string;
+  /** Worlds an account created since `WORLD_LIMIT_SINCE` can have (see lib/world-limit.ts). */
+  NEW_ACCOUNT_MAX_WORLDS?: string;
+  /** An ISO 8601 time. Accounts created before it can have 10 worlds. */
+  WORLD_LIMIT_SINCE?: string;
   /** "true" lets users connect their own Cloudflare account. */
   CLOUDFLARE_CONNECT_ENABLED?: string;
   /** Our OAuth client at Cloudflare. */
@@ -56,6 +60,8 @@ export function bindingsFromProcessEnv(): Bindings {
     "WORKOS_API_KEY",
     "WORKOS_CLIENT_ID",
     "WAZOO_PLATFORM_ADMIN_TOKEN",
+    "NEW_ACCOUNT_MAX_WORLDS",
+    "WORLD_LIMIT_SINCE",
     "CLOUDFLARE_CONNECT_ENABLED",
     "CLOUDFLARE_OAUTH_CLIENT_ID",
     "CLOUDFLARE_OAUTH_CLIENT_SECRET",

@@ -2720,6 +2720,10 @@
                         },
                         "usagePercent": {
                           "type": "number"
+                        },
+                        "limitQuantity": {
+                          "type": "number",
+                          "description": "How many Worlds the account can have."
                         }
                       },
                       "required": [
@@ -3115,6 +3119,16 @@
                   "required": [
                     "error"
                   ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The account has no room for another World",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

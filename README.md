@@ -82,6 +82,27 @@ Optional Stripe variables:
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRICE_ID`
 
+## How many worlds an account can have
+
+Accounts created since `WORLD_LIMIT_SINCE` can have `NEW_ACCOUNT_MAX_WORLDS`
+worlds, and earlier ones 10. Both are set in `wrangler.toml`. A missing or
+invalid value uses the default in
+[`src/lib/world-limit.ts`](src/lib/world-limit.ts), which is also where the limit
+of an account is decided. An account over its limit keeps its worlds.
+
+A deleted world does not count, but restoring it does. Admin tokens, which
+`health:beta` uses, can go past the limit; `POST /v1/worlds` audits it.
+
+A deleted world can only be restored, not patched. Restoring goes through
+`POST /v1/worlds/{worldId}/undelete`, which counts it.
+
+The worlds of a new account can store 60 MB together, twice what one world can.
+A deleted world counts for 30 days, until `worlds-api` erases it. `POST
+/v1/worlds` sets this limit in `worlds-api` before it creates a world, and
+creates none if that fails. A limit that was chosen for the account stays, also
+when it was cleared with `null`. Admin tokens skip this, so health checks keep
+the default. Worlds in a user's own Cloudflare account do not count.
+
 ## Credential access and account deletion
 
 Reading embedding provider credentials requires `users.write`. The list and
