@@ -93,6 +93,12 @@ of an account is decided. An account over its limit keeps its worlds.
 A deleted world does not count, but restoring it does. Admin tokens, which
 `health:beta` uses, can go past the limit; `POST /v1/worlds` audits it.
 
+The worlds of a new account can store 60 MB together, twice what one world can.
+A deleted world counts for 30 days, until `worlds-api` erases it. `POST
+/v1/worlds` sets this limit in `worlds-api` before it creates a world, and
+creates none if that fails. A limit already set for the account stays. Admin
+tokens skip this, so health checks keep the default.
+
 ## Credential access and account deletion
 
 Reading embedding provider credentials requires `users.write`. The list and

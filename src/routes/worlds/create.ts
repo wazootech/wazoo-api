@@ -5,7 +5,9 @@ import type { AppEnv } from "../../env";
 import { recordAdminAudit } from "../../lib/audit";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
+import { limitAccountStorage } from "../../lib/account-storage";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
+import { isNewAccount } from "../../lib/world-limit";
 import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
@@ -32,6 +34,16 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
     const quota = await quotaStatus(c, user.uid);
     if (!isAdmin(c) && quota.state === "THROTTLED") {
       return worldLimitError(c, quota);
+    }
+
+    // Without this limit, someone could fill and delete worlds without end. So
+    // no world is created when it can't be set.
+    if (
+      !isAdmin(c) &&
+      (await isNewAccount(c.env, user.uid)) &&
+      !(await limitAccountStorage(c.env, user.uid))
+    ) {
+      return failed("Your World was not created. Try again in a moment.");
     }
 
     const database = db(c.env);
