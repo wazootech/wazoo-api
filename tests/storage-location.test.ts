@@ -9,8 +9,8 @@ import {
 
 interface Answer {
   status: number;
-  world?: { id: string; storage?: string };
-  worlds?: { storage?: string }[];
+  world?: { id: string; storageLocation?: string };
+  worlds?: { storageLocation?: string }[];
   quota?: { limitQuantity: number };
   error?: { code: string; message: string; retryable?: boolean };
 }
@@ -45,7 +45,7 @@ describe("where a world is stored (worlds-api#331)", () => {
   const create = () => call("POST", "/v1/worlds", { displayName: "New" });
   const seed = (id: string, storage: string | null, state = "active") =>
     run(
-      `INSERT INTO worlds (world_id, user_uid, display_name, state, storage, expire_time)
+      `INSERT INTO worlds (world_id, user_uid, display_name, state, storage_location, expire_time)
        SELECT 'w_${id.padStart(26, "0")}', uid, 'W', '${state}', ${storage ? `'${storage}'` : "NULL"}, '2999-01-01T00:00:00.000Z' FROM users`,
     );
   const restore = (id: string) =>
@@ -60,7 +60,10 @@ describe("where a world is stored (worlds-api#331)", () => {
       const res = await fallback(input, init);
       if (!req.url.endsWith("/worlds") || req.method !== "POST") return res;
       const world = (await res.json()) as object;
-      return Response.json({ ...world, storage }, { status: 201 });
+      return Response.json(
+        { ...world, storageLocation: storage },
+        { status: 201 },
+      );
     });
   }
 
@@ -73,11 +76,11 @@ describe("where a world is stored (worlds-api#331)", () => {
   it.each(["WAZOO", "CLOUDFLARE"])("passes on %s", async (storage) => {
     worldsApiSays(storage);
     const { world } = await create();
-    expect(world?.storage).toBe(storage);
+    expect(world?.storageLocation).toBe(storage);
     const read = await call("GET", `/v1/worlds/${world?.id}`);
-    expect(read.world?.storage).toBe(storage);
+    expect(read.world?.storageLocation).toBe(storage);
     const list = await call("GET", "/v1/worlds");
-    expect(list.worlds?.map((w) => w.storage)).toEqual([storage]);
+    expect(list.worlds?.map((w) => w.storageLocation)).toEqual([storage]);
   });
 
   it.each([undefined, null, "d1-world", 1])(
@@ -86,7 +89,7 @@ describe("where a world is stored (worlds-api#331)", () => {
       worldsApiSays(storage);
       const created = await create();
       expect(created.status).toBe(201);
-      expect(created.world).not.toHaveProperty("storage");
+      expect(created.world).not.toHaveProperty("storageLocation");
       expect((await create()).status).toBe(429);
     },
   );
@@ -134,7 +137,7 @@ describe("where a world is stored (worlds-api#331)", () => {
     seed("2", "CLOUDFLARE", "deleted");
     seed("3", "WAZOO", "deleted");
     expect((await restore("3")).status).toBe(429);
-    expect((await restore("2")).world?.storage).toBe("CLOUDFLARE");
+    expect((await restore("2")).world?.storageLocation).toBe("CLOUDFLARE");
     for (let n = 4; n <= 11; n++) seed(String(n), "CLOUDFLARE");
     seed("12", "CLOUDFLARE", "deleted");
     expect((await restore("12")).status).toBe(429);

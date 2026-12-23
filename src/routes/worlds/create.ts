@@ -12,7 +12,7 @@ import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import { worldId as worldIdSchema } from "../../lib/schemas";
-import { worldStorageOf } from "../../lib/world-storage";
+import { storageLocationOf } from "../../lib/storage-location";
 import { provisioningError } from "../../lib/world-provisioning-error";
 import { insertWorldRow } from "./insert";
 import { rollbackProvisioning, revokeProvisioningKey } from "./rollback";
@@ -114,7 +114,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       userUid: user.uid,
       displayName: world.displayName,
       region: world.region,
-      storage: worldStorageOf(parsedWorld.data),
+      storageLocation: storageLocationOf(parsedWorld.data.storageLocation),
       now: world.now,
       maxWorlds: isAdmin(c) ? undefined : await maxWorldsOf(c, user.uid),
     });

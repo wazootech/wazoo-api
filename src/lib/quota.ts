@@ -3,7 +3,7 @@ import type { AppEnv } from "../env";
 import { all, db } from "./db";
 import { respond } from "./http";
 import { MAX_WORLDS, maxWorldsOf } from "./world-limit";
-import { worldCounts } from "./world-storage";
+import { worldCounts } from "./storage-location";
 
 export type QuotaStatus = {
   state: "OK" | "WARN" | "THROTTLED" | "SUSPENDED";

@@ -85,9 +85,9 @@ first, then prod). Until it runs, new accounts fail with a 500; existing users
 can still sign in. A "duplicate column name" error means that statement is
 already applied. Existing users keep `NULL` and are never asked.
 
-## 2026-12-23-world-storage.sql
+## 2026-12-23-world-storage-location.sql
 
-Adds `worlds.storage`, where a world's data is stored (`WAZOO` or `CLOUDFLARE`),
+Adds `worlds.storage_location`, where a world's data is stored (`WAZOO` or `CLOUDFLARE`),
 as worlds-api says when it creates the world.
 
 **Run this before deploying the code that ships with it** (the preview database

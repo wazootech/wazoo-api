@@ -91,8 +91,8 @@ invalid value uses the default in
 of an account is decided. An account over its limit keeps its worlds.
 
 These limits are about worlds on our storage. All of the worlds of an account
-together, wherever they are stored, are limited to 10. `storage` in a world says
-where it is; it is absent when worlds-api did not say, and that counts as ours.
+together, wherever they are stored, are limited to 10. `storageLocation` in a
+world says where it is; it is absent when worlds-api did not say, and that counts as ours.
 
 A deleted world does not count, but restoring it does. Admin tokens, which
 `health:beta` uses, can go past the limit; `POST /v1/worlds` audits it.

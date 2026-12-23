@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { WorldStorageSchema } from "./world-storage";
+import { StorageLocationSchema } from "./storage-location";
 import {
   WORLD_TOKEN_MAX_TTL_SECONDS,
   WORLD_TOKEN_SCOPES,
@@ -48,7 +48,7 @@ export const WorldSchema = z
     state: z.enum(["ACTIVE", "SUSPENDED", "DELETED"]),
     restorable: z.boolean(),
     backend: z.enum(["worlds-api"]),
-    storage: WorldStorageSchema.optional(),
+    storageLocation: StorageLocationSchema.optional(),
     createTime: z.string().datetime().optional(),
     updateTime: z.string().datetime().optional(),
     deleteTime: z.string().datetime().optional(),

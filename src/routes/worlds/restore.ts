@@ -1,5 +1,5 @@
 import type { Database } from "../../lib/db";
-import { roomForWorld, worldStorageOf } from "../../lib/world-storage";
+import { roomForWorld, storageLocationOf } from "../../lib/storage-location";
 import type { WorldRow } from "./shared";
 
 /**
@@ -16,7 +16,11 @@ export async function claimRestore(
   const room =
     maxWorlds === undefined
       ? undefined
-      : roomForWorld(world.user_uid, worldStorageOf(world), maxWorlds);
+      : roomForWorld(
+          world.user_uid,
+          storageLocationOf(world.storage_location),
+          maxWorlds,
+        );
   const { changes } = await database
     .prepare(
       "UPDATE worlds SET state = 'active', delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'deleted'" +

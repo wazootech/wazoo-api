@@ -7,4 +7,4 @@
 --
 -- Deploy order: run this BEFORE deploying the code that ships with it. Until it
 -- runs, creating and restoring worlds and reading their billing fail with 500.
-ALTER TABLE worlds ADD COLUMN storage TEXT;
+ALTER TABLE worlds ADD COLUMN storage_location TEXT;

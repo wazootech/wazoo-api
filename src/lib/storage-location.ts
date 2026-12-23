@@ -2,20 +2,18 @@ import { z } from "@hono/zod-openapi";
 import type { Database } from "./db";
 import { MAX_WORLDS } from "./world-limit";
 
-/** WorldStorageSchema is where a world's data is: with Wazoo, or in the account owner's Cloudflare account. */
-export const WorldStorageSchema = z.enum(["WAZOO", "CLOUDFLARE"]).openapi({
+/** StorageLocationSchema is where a world's data is: with Wazoo, or in the account owner's Cloudflare account. */
+export const StorageLocationSchema = z.enum(["WAZOO", "CLOUDFLARE"]).openapi({
   description:
     "Where the World's data is stored: `WAZOO` for our storage, `CLOUDFLARE` for the Cloudflare account of its owner. Absent when it was not recorded.",
 });
 
-/** WorldStorage is a place where worlds-api can store a world. */
-export type WorldStorage = z.infer<typeof WorldStorageSchema>;
+/** StorageLocation is a place where worlds-api can store a world. */
+export type StorageLocation = z.infer<typeof StorageLocationSchema>;
 
-/** worldStorageOf reads the place from a worlds-api answer or a stored row; undefined when absent or unknown. */
-export function worldStorageOf(
-  world: Record<string, unknown>,
-): WorldStorage | undefined {
-  return WorldStorageSchema.safeParse(world.storage).data;
+/** storageLocationOf reads the place worlds-api sent or we stored; undefined when absent or unknown. */
+export function storageLocationOf(value: unknown): StorageLocation | undefined {
+  return StorageLocationSchema.safeParse(value).data;
 }
 
 /** WorldCounts is how many worlds an account has that are not deleted. */
@@ -32,7 +30,7 @@ export async function worldCounts(
 ): Promise<WorldCounts> {
   const row = await database
     .prepare(
-      "SELECT COUNT(*) AS total, COUNT(CASE WHEN storage = 'CLOUDFLARE' THEN NULL ELSE 1 END) AS ours FROM worlds WHERE user_uid = ? AND state != 'deleted'",
+      "SELECT COUNT(*) AS total, COUNT(CASE WHEN storage_location = 'CLOUDFLARE' THEN NULL ELSE 1 END) AS ours FROM worlds WHERE user_uid = ? AND state != 'deleted'",
     )
     .bind(userUid)
     .first<WorldCounts>();
@@ -41,23 +39,23 @@ export async function worldCounts(
 
 /**
  * roomForWorld is an SQL condition, and its arguments, that holds while an
- * account has room for one more world stored in `storage`. All worlds count
+ * account has room for one more world stored in `location`. All worlds count
  * toward MAX_WORLDS, and the ones on our storage also toward `maxOurs`. Put it
  * in the statement that adds the world, so parallel requests can't pass it.
  */
 export function roomForWorld(
   userUid: string,
-  storage: WorldStorage | undefined,
+  location: StorageLocation | undefined,
   maxOurs: number,
 ): { sql: string; args: (string | number)[] } {
   const count =
     "(SELECT COUNT(*) FROM worlds WHERE user_uid = ? AND state != 'deleted'";
   const total = `${count}) < ?`;
-  if (storage === "CLOUDFLARE") {
+  if (location === "CLOUDFLARE") {
     return { sql: total, args: [userUid, MAX_WORLDS] };
   }
   return {
-    sql: `${total} AND ${count} AND storage IS NOT 'CLOUDFLARE') < ?`,
+    sql: `${total} AND ${count} AND storage_location IS NOT 'CLOUDFLARE') < ?`,
     args: [userUid, MAX_WORLDS, userUid, maxOurs],
   };
 }

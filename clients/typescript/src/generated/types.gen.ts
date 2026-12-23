@@ -108,7 +108,7 @@ export type World = {
     /**
      * Where the World's data is stored: `WAZOO` for our storage, `CLOUDFLARE` for the Cloudflare account of its owner. Absent when it was not recorded.
      */
-    storage?: 'WAZOO' | 'CLOUDFLARE';
+    storageLocation?: 'WAZOO' | 'CLOUDFLARE';
     createTime?: string;
     updateTime?: string;
     deleteTime?: string;
