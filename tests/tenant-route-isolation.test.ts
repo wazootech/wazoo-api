@@ -96,15 +96,22 @@ for (const route of [
   `GET ${CLOUDFLARE}`,
   `POST ${CLOUDFLARE}/sign-in`,
   `POST ${CLOUDFLARE}/finish`,
-  `POST ${CLOUDFLARE}/recheck`,
-  `POST ${CLOUDFLARE}/start-empty`,
-  `DELETE ${CLOUDFLARE}`,
 ]) {
   OWNER_EXPECTED[route] = {
     status: 503,
     why: "the Cloudflare sign-in is not configured in tests",
   };
 }
+
+OWNER_EXPECTED[`POST ${CLOUDFLARE}/start-empty`] = {
+  status: 409,
+  why: "the owner has no lost database",
+};
+
+OWNER_EXPECTED[`POST ${CLOUDFLARE}/recheck`] = {
+  status: 409,
+  why: "the owner has no connection",
+};
 
 /** A body each route's schema accepts; $EMAIL is the email the caller names. */
 const BODIES: Record<string, unknown> = {
