@@ -129,4 +129,4 @@ that we don't know to have ended. The connection's status reads it.
 
 **Run this before deploying the code that ships with it** (the preview database
 first, then prod). Until it runs, finishing a Cloudflare sign-in fails with a
-500, and everything else works. Running it again changes nothing.
+500 before the sign-in is used up, and everything else works. Running it again changes nothing.

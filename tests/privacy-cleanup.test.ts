@@ -58,6 +58,22 @@ describe("what a user is told and what is erased", () => {
     expect(await unconfirmed()).toBeNull();
   });
 
+  it("keeps the sign-in when the note can't be written", async () => {
+    const back = h.signIn.approve(await h.start());
+    const finish = () => h.call("POST", `${CLOUDFLARE}/finish`, back);
+    h.run("ALTER TABLE cloudflare_open_access RENAME TO away");
+    expect(await finish()).toMatchObject({
+      status: 500,
+      body: { error: { code: "INTERNAL" } },
+    });
+    expect(h.signIn.issued).toEqual([]);
+    h.run("ALTER TABLE away RENAME TO cloudflare_open_access");
+    expect((await finish()).status).toBe(200);
+    // A sign-in that was used before leaves no note either.
+    expect((await finish()).body.error.code).toBe("CLOUDFLARE_SIGN_IN_INVALID");
+    expect(count("cloudflare_open_access")).toBe(0);
+  });
+
   it("notes nothing when the access ended", async () => {
     await s.connect();
     await s.connect({ scopes: "d1.write" });
