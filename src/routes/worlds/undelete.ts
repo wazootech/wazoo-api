@@ -11,12 +11,14 @@ import { quotaStatus, worldLimitError } from "../../lib/quota";
 import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
 import {
+  DatabaseUnavailableSchema,
   ErrorResponseSchema,
   WorldSingleSchema,
   worldIdParam,
   emailQuery,
 } from "../../lib/schemas";
 import { claimRestore, releaseRestore, restoreInWorldsApi } from "./restore";
+import { respondRefusal } from "./restore-refusal";
 import {
   currentUser,
   notFound,
@@ -49,9 +51,23 @@ const undeleteRoute = createRoute({
         },
       },
     },
+    409: {
+      description:
+        "The World can't be restored as things are now (code WORLD_RESTORE_BLOCKED). The message says why.",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    410: {
+      description: "The World's data no longer exists (code WORLD_GONE)",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     429: {
       description: "The account has no room for another World",
       content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    503: {
+      description:
+        "The World's database is lost or can't be reached (code WORLD_DATABASE_UNAVAILABLE). `retryable` says whether trying again can help.",
+      content: { "application/json": { schema: DatabaseUnavailableSchema } },
     },
   },
 });
@@ -75,8 +91,6 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         },
         400,
       );
-    const failed = (message: string) =>
-      respond(c, { error: { code: "WORLD_UNDELETE_FAILED", message } }, 502);
     const restore = async () => {
       const result = await restoreInWorldsApi(c.env, existing.world_id);
       await holdPlatformSuspension(c, existing);
@@ -90,7 +104,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
       if (result === "active") return notDeleted();
       return result === "restored"
         ? respond(c, { world: worldResource(existing) })
-        : failed(result.failure);
+        : respondRefusal(c, result);
     }
     if (
       existing.expire_time &&
@@ -131,7 +145,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
     const result = await restore();
     if (typeof result === "object") {
       await releaseRestore(database, existing, claimedAt);
-      return failed(result.failure);
+      return respondRefusal(c, result);
     }
 
     const row = await first<WorldRow>(

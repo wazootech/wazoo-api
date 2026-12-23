@@ -15,6 +15,8 @@ describe("the ways back to an active world (wazoo-api#248)", () => {
   let remote: Record<string, "active" | "deleted">;
   let calls: string[];
   let loseReply: boolean;
+  /** How worlds-api refuses a restore. */
+  let refusal: { status: number; error: object } | undefined;
 
   function run(sql: string) {
     const db = new DatabaseSync((h.env.DB as TestD1).path);
@@ -61,6 +63,7 @@ describe("the ways back to an active world (wazoo-api#248)", () => {
     remote = {};
     calls = [];
     loseReply = false;
+    refusal = undefined;
     h.env.NEW_ACCOUNT_MAX_WORLDS = "1";
     h.env.WORLD_LIMIT_SINCE = "2000-01-01T00:00:00Z";
     h.worldsApiMock.mockImplementation((input, init) => {
@@ -70,10 +73,11 @@ describe("the ways back to an active world (wazoo-api#248)", () => {
       calls.push(`${method} ${action}`.trim());
       const missing = Response.json({ error: {} }, { status: 404 });
       if (action === "undelete") {
+        if (refusal) return Response.json(refusal, { status: refusal.status });
         if (remote[world] !== "deleted") return missing;
         remote[world] = "active";
         if (loseReply) throw new Error("connection lost");
-      } else if (remote[world] === "deleted") return missing;
+      } else if (remote[world] !== "active") return missing;
       return Response.json({ id: world, state: remote[world] });
     });
   });
@@ -133,4 +137,54 @@ describe("the ways back to an active world (wazoo-api#248)", () => {
     expect(remote[id(1)]).toBe("active");
     expect(await restore(1)).toEqual([400, "FAILED_PRECONDITION"]);
   });
+
+  const message = "Reconnect the same account to use the world.";
+  it.each([
+    [
+      409,
+      { code: "WORLD_RESTORE_BLOCKED", message, retryable: false },
+      409,
+      { code: "WORLD_RESTORE_BLOCKED", message },
+    ],
+    ...[true, false].map((retryable) => [
+      503,
+      { code: "SERVICE_UNAVAILABLE", message, retryable },
+      503,
+      { code: "WORLD_DATABASE_UNAVAILABLE", message, retryable },
+    ]),
+    // Not about this world, or not known: these stay a failure of ours.
+    [409, { code: "OTHER", message }, 502, { code: "WORLD_UNDELETE_FAILED" }],
+    [403, { code: "FORBIDDEN", message }, 502, { message }],
+    [500, { code: "INTERNAL", message }, 502, { message }],
+  ] as [number, object, number, object][])(
+    "answers a restore that worlds-api refuses with %s %o",
+    async (status, error, expected, shown) => {
+      refusal = { status, error };
+      for (const state of ["deleted", "active"]) {
+        run("DELETE FROM worlds");
+        seed(1, state, "deleted");
+        const res = await api(
+          `/v1/worlds/${id(1)}/undelete`,
+          {
+            method: "POST",
+            headers: { authorization: `Bearer ${h.sessionToken}` },
+          },
+          h.env,
+        );
+        expect(res.status).toBe(expected);
+        expect(await res.json()).toMatchObject({ error: shown });
+        expect(stateOf(1)).toBe(state);
+      }
+    },
+  );
+
+  it.each(["deleted", "active"])(
+    "says that a world is gone when worlds-api has none, while it is %s here",
+    async (state) => {
+      seed(1, state);
+      delete remote[id(1)];
+      expect(await restore(1)).toEqual([410, "WORLD_GONE"]);
+      expect(stateOf(1)).toBe(state);
+    },
+  );
 });
