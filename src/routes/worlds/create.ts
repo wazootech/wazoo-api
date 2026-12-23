@@ -5,11 +5,15 @@ import type { AppEnv } from "../../env";
 import { recordAdminAudit } from "../../lib/audit";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
-import { privateBetaQuota, quotaError, quotaStatus } from "../../lib/quota";
+import { limitAccountStorage } from "../../lib/account-storage";
+import { quotaStatus, worldLimitError } from "../../lib/quota";
+import { isNewAccount, maxWorldsOf } from "../../lib/world-limit";
 import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import { worldId as worldIdSchema } from "../../lib/schemas";
+import { storageLocationOf } from "../../lib/storage-location";
+import { provisioningError } from "../../lib/world-provisioning-error";
 import { insertWorldRow } from "./insert";
 import { rollbackProvisioning, revokeProvisioningKey } from "./rollback";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "../../lib/world-token-policy";
@@ -31,7 +35,17 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       throw new HTTPException(409, { message: "Account deletion in progress" });
     const quota = await quotaStatus(c, user.uid);
     if (!isAdmin(c) && quota.state === "THROTTLED") {
-      return quotaError(c, "User has reached the alpha World limit", quota);
+      return worldLimitError(c, quota);
+    }
+
+    // Without this limit, someone could fill and delete worlds without end. So
+    // no world is created when it can't be set.
+    if (
+      !isAdmin(c) &&
+      (await isNewAccount(c.env, user.uid)) &&
+      !(await limitAccountStorage(c.env, user.uid))
+    ) {
+      return failed("Your World was not created. Try again in a moment.");
     }
 
     const database = db(c.env);
@@ -84,7 +98,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
     } finally {
       if (mintedKey.uid) await revokeProvisioningKey(c.env, mintedKey.uid);
     }
-    if (res.error) return failed(worldsApiError(res));
+    if (res.error) return provisioningError(c, res);
     const parsedWorld = z
       .object({ id: worldIdSchema })
       .passthrough()
@@ -93,6 +107,8 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       return failed("worlds-api did not return a canonical world ID");
     const canonicalWorldId = parsedWorld.data.id;
 
+    const storageLocation = storageLocationOf(parsedWorld.data.storageLocation);
+
     // The count above is only a fast path. This conditional insert is the
     // atomic gate: it re-counts inside the same statement (wazoo-api#150).
     const inserted = await insertWorldRow(database, {
@@ -100,8 +116,9 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       userUid: user.uid,
       displayName: world.displayName,
       region: world.region,
+      storageLocation,
       now: world.now,
-      maxWorlds: isAdmin(c) ? undefined : privateBetaQuota.maxWorlds,
+      maxWorlds: isAdmin(c) ? undefined : await maxWorldsOf(c, user.uid),
     });
     if (!inserted) {
       await rollbackProvisioning(c.env, canonicalWorldId);
@@ -113,10 +130,9 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
         throw new HTTPException(409, {
           message: "Account deletion in progress",
         });
-      return quotaError(
+      return worldLimitError(
         c,
-        "User has reached the alpha World limit",
-        await quotaStatus(c, user.uid),
+        await quotaStatus(c, user.uid, storageLocation ?? "WAZOO"),
       );
     }
 

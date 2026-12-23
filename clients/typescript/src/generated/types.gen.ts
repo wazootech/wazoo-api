@@ -166,6 +166,10 @@ export type World = {
     state: 'ACTIVE' | 'SUSPENDED' | 'DELETED';
     restorable: boolean;
     backend: 'worlds-api';
+    /**
+     * Where the World's data is stored: `WAZOO` for our storage, `CLOUDFLARE` for the Cloudflare account of its owner. Absent when it was not recorded.
+     */
+    storageLocation?: 'WAZOO' | 'CLOUDFLARE';
     createTime?: string;
     updateTime?: string;
     deleteTime?: string;
@@ -1040,12 +1044,29 @@ export type CreateWorldErrors = {
             state: string;
             reason?: string;
             usagePercent?: number;
+            /**
+             * How many Worlds the account can have.
+             */
+            limitQuantity?: number;
         };
     };
     /**
      * World provisioning failed
      */
     502: ErrorResponse;
+    /**
+     * The database for the World is lost or can't be reached (code WORLD_DATABASE_UNAVAILABLE). Nothing was created.
+     */
+    503: {
+        error: {
+            code: string;
+            message: string;
+            /**
+             * Whether the same request can work later.
+             */
+            retryable?: boolean;
+        };
+    };
 };
 
 export type CreateWorldError = CreateWorldErrors[keyof CreateWorldErrors];
@@ -1214,6 +1235,10 @@ export type UndeleteWorldErrors = {
             message: string;
         };
     };
+    /**
+     * The account has no room for another World
+     */
+    429: ErrorResponse;
 };
 
 export type UndeleteWorldError = UndeleteWorldErrors[keyof UndeleteWorldErrors];

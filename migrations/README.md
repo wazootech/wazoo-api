@@ -102,3 +102,13 @@ pnpm exec wrangler d1 execute wazoo-api --remote --file migrations/2026-12-23-cl
 It only adds tables, so running it again changes nothing, and older code ignores
 them. To roll back, roll back the code and leave the tables: they hold the names
 of what we created in users' Cloudflare accounts.
+
+## 2026-12-23-world-storage-location.sql
+
+Adds `worlds.storage_location`, where a world's data is stored (`WAZOO` or `CLOUDFLARE`),
+as worlds-api says when it creates the world.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod). Until it runs, creating and restoring worlds fails with a 500.
+A "duplicate column name" error means it is already applied. Existing worlds keep
+`NULL` and count as stored with us.

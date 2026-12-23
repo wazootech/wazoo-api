@@ -446,6 +446,14 @@
               "worlds-api"
             ]
           },
+          "storageLocation": {
+            "type": "string",
+            "enum": [
+              "WAZOO",
+              "CLOUDFLARE"
+            ],
+            "description": "Where the World's data is stored: `WAZOO` for our storage, `CLOUDFLARE` for the Cloudflare account of its owner. Absent when it was not recorded."
+          },
           "createTime": {
             "type": "string",
             "format": "date-time"
@@ -2720,6 +2728,10 @@
                         },
                         "usagePercent": {
                           "type": "number"
+                        },
+                        "limitQuantity": {
+                          "type": "number",
+                          "description": "How many Worlds the account can have."
                         }
                       },
                       "required": [
@@ -2741,6 +2753,40 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database for the World is lost or can't be reached (code WORLD_DATABASE_UNAVAILABLE). Nothing was created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean",
+                          "description": "Whether the same request can work later."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -3115,6 +3161,16 @@
                   "required": [
                     "error"
                   ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The account has no room for another World",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
