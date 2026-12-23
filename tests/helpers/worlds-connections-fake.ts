@@ -1,0 +1,194 @@
+import { createHash } from "node:crypto";
+import type { FakeCloudflareApi } from "./cloudflare-api-fake";
+import { reply } from "./cloudflare-fake";
+
+type Connection = {
+  id: string;
+  state: "prepared" | "active" | "blocked" | "disconnected";
+  account: string;
+  name: string;
+  /** The newest key is last. The name of a Worker belongs to its key. */
+  keys: { key: string; workerName: string }[];
+  address?: string;
+  /** The database that has this connection's ID in it. */
+  database?: string;
+  worlds: string[];
+  /** Workers of replaced keys. */
+  replaced: string[];
+  version?: string;
+};
+
+const no = (status: number, code: string) =>
+  reply({ error: { code, message: code } }, status);
+
+/**
+ * A fake of worlds-api's setup API (docs/connector-setup-api.md in worlds-api).
+ * It looks into the fake Cloudflare instead of asking a real Worker.
+ */
+export class FakeWorldsConnections {
+  connections: Connection[] = [];
+  latestVersion = "0.1.0";
+  /** How many activations still find that the address is dead. */
+  unreachable = 0;
+  down = false;
+  /** What a check finds, when not what the fake Cloudflare has. */
+  checkCode: string | null = null;
+  /** What the databases have that isn't ours. */
+  objects: string[] = [];
+  /** Whether the account was deleted. */
+  deleted = false;
+  /** Set to make the next prepare wait until it is called. */
+  slowPrepare: { release: () => void } | null = null;
+
+  constructor(private readonly cloudflare: FakeCloudflareApi) {}
+
+  async handle(req: Request, url: URL): Promise<Response> {
+    if (this.down) return no(503, "UNAVAILABLE");
+    const [, id, action] = url.pathname
+      .replace(/^\/admin\/namespaces\/[^/]+\/connections/, "")
+      .split("/");
+    const body = (req.method === "POST" ? await req.json() : {}) as Record<
+      string,
+      never
+    >;
+    if (!id && req.method === "GET") {
+      return reply({ connections: this.connections.map((c) => this.show(c)) });
+    }
+    if (!id) {
+      const slow = this.slowPrepare;
+      if (slow) await new Promise<void>((done) => (slow.release = done));
+      if (this.deleted) return no(410, "NAMESPACE_DELETED");
+      return this.prepare(body.cloudflareAccountId, body.replaceKey);
+    }
+    const connection = this.connections.find((c) => c.id === id);
+    if (!connection) return no(404, "CONNECTION_NOT_FOUND");
+    if (action === "activate") return this.activate(connection, body.address);
+    if (action === "start-empty") {
+      return this.startEmpty(connection, body.address, body.lostWorlds);
+    }
+    if (req.method === "DELETE") {
+      connection.state = "disconnected";
+      connection.replaced.push(...connection.keys.map((k) => k.workerName));
+      connection.keys = [];
+      return reply({ connection: this.show(connection) });
+    }
+    const code = this.checkCode ?? this.problem(connection);
+    const check = code
+      ? { ok: false, code, objects: this.objects }
+      : { ok: true, databaseBytes: 4096 };
+    return reply({ connection: { ...this.show(connection), check } });
+  }
+
+  /** Deletes everything, as the end of an account does. */
+  erase(): void {
+    this.deleted = true;
+    this.connections = [];
+  }
+
+  private worker(c: Connection) {
+    return this.cloudflare.scripts.get(c.keys.at(-1)?.workerName ?? "");
+  }
+
+  private show(c: Connection) {
+    const worker = this.worker(c);
+    return {
+      id: c.id,
+      state: c.state,
+      cloudflareAccountId: c.account,
+      version: c.version,
+      latestVersion: this.latestVersion,
+      vectors: worker?.metadata.bindings.some((b) => b.name === "VECTORS"),
+      worlds: c.worlds.length,
+      oldWorkers: c.replaced.filter((n) => this.cloudflare.scripts.has(n)),
+    };
+  }
+
+  private prepare(account: string, replaceKey: boolean): Response {
+    const others = this.connections.filter((c) => c.account !== account);
+    if (others.some((c) => c.state !== "disconnected")) {
+      return no(409, "CONNECTION_EXISTS");
+    }
+    if (others.some((c) => c.worlds.length > 0)) {
+      return no(409, "WORLDS_IN_OTHER_ACCOUNT");
+    }
+    let c = this.connections.find((one) => one.account === account);
+    if (!c) {
+      const id = `con_${crypto.randomUUID().slice(0, 8)}`;
+      const name = `wazoo-${crypto.randomUUID().slice(0, 8)}`;
+      c = {
+        id,
+        name,
+        account,
+        state: "prepared",
+        keys: [],
+        worlds: [],
+        replaced: [],
+      };
+      this.connections.push(c);
+    }
+    if (c.state === "disconnected") c.state = "prepared";
+    if (c.keys.length === 0 || (replaceKey && c.keys.length === 1)) {
+      const workerName = `wazoo-${crypto.randomUUID().slice(0, 8)}`;
+      c.keys.push({ key: crypto.randomUUID(), workerName });
+    }
+    const content = `export default "${this.latestVersion}"`;
+    return reply({
+      connection: this.show(c),
+      name: c.name,
+      workerName: c.keys.at(-1)!.workerName,
+      keys: JSON.stringify([c.keys.at(-1)!.key]),
+      worker: {
+        file: "connector.js",
+        content,
+        sha256: createHash("sha256").update(content).digest("hex"),
+        version: this.latestVersion,
+        compatibilityDate: "2026-07-18",
+      },
+    });
+  }
+
+  private boundDatabase(c: Connection): string | undefined {
+    const worker = this.worker(c);
+    const id = worker?.metadata.bindings.find((b) => b.name === "DB")?.id;
+    return this.cloudflare.databases.find(({ uuid }) => uuid === id)?.uuid;
+  }
+
+  private problem(c: Connection): string | null {
+    const worker = this.worker(c);
+    if (!worker?.subdomain?.enabled) return "CONNECTOR_UNREACHABLE";
+    const keys = worker.metadata.bindings.find((b) => b.name === "KEYS")?.text;
+    if (!keys?.includes(c.keys.at(-1)?.key ?? "none"))
+      return "CONNECTOR_REFUSED";
+    const database = this.boundDatabase(c);
+    if (!database) return "CONNECTOR_UNREACHABLE";
+    if (c.database && c.database !== database) return "DATABASE_LOST";
+    return this.objects.length > 0 ? "DATABASE_CHANGED" : null;
+  }
+
+  private activate(c: Connection, address: string): Response {
+    if (this.unreachable > 0) {
+      this.unreachable--;
+      return no(502, "CONNECTOR_UNREACHABLE");
+    }
+    const code = this.problem(c);
+    if (code && code !== "DATABASE_CHANGED")
+      return no(code.startsWith("DATABASE") ? 409 : 502, code);
+    c.state = code ? "blocked" : "active";
+    c.address = address;
+    c.database = this.boundDatabase(c);
+    c.replaced.push(...c.keys.slice(0, -1).map((k) => k.workerName));
+    c.keys = c.keys.slice(-1);
+    c.version = this.latestVersion;
+    return reply({ connection: this.show(c) });
+  }
+
+  private startEmpty(c: Connection, address: string, lost: number): Response {
+    if (this.problem(c) !== "DATABASE_LOST")
+      return no(409, "DATABASE_NOT_LOST");
+    if (lost !== c.worlds.length) return no(409, "LOST_WORLDS_CHANGED");
+    c.database = undefined;
+    this.activate(c, address);
+    const removedWorldIds = c.worlds.splice(0);
+    return reply({ connection: this.show(c), removedWorldIds });
+  }
+}

@@ -23,7 +23,7 @@ type Envelope<T> = {
 
 /** CloudflareApi calls Cloudflare's API with one user's sign-in. */
 export type CloudflareApi = <T>(
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   body?: object | FormData,
 ) => Promise<{ result: T; total: number }>;
@@ -45,6 +45,7 @@ export function cloudflareApi(
     let status = 0;
     let answer: Envelope<T>;
     try {
+      deadline.throwIfAborted();
       const res = await fetch(`${API}${path}`, {
         method,
         headers,
