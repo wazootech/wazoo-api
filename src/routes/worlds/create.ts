@@ -12,6 +12,7 @@ import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import { worldId as worldIdSchema } from "../../lib/schemas";
+import { readStorageId } from "../../lib/storage-id";
 import { storageLocationOf } from "../../lib/storage-location";
 import { provisioningError } from "../../lib/world-provisioning-error";
 import { insertWorldRow } from "./insert";
@@ -108,7 +109,10 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
     const canonicalWorldId = parsedWorld.data.id;
 
     const storageLocation = storageLocationOf(parsedWorld.data.storageLocation);
-    const { storageId } = parsedWorld.data;
+    const storageId =
+      storageLocation === "CLOUDFLARE"
+        ? await readStorageId(c.env, canonicalWorldId)
+        : undefined;
 
     // The count above is only a fast path. This conditional insert is the
     // atomic gate: it re-counts inside the same statement (wazoo-api#150).
@@ -118,7 +122,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       displayName: world.displayName,
       region: world.region,
       storageLocation,
-      storageId: typeof storageId === "string" ? storageId : undefined,
+      storageId,
       now: world.now,
       maxWorlds: isAdmin(c) ? undefined : await maxWorldsOf(c, user.uid),
     });

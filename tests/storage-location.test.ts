@@ -52,7 +52,7 @@ describe("where a world is stored (worlds-api#331)", () => {
     call("POST", `/v1/worlds/w_${id.padStart(26, "0")}/undelete`);
 
   /** Makes worlds-api say where it stored a new world. */
-  function worldsApiSays(storage: unknown, storageId?: unknown) {
+  function worldsApiSays(storage: unknown) {
     const fallback = h.worldsApiMock.getMockImplementation() as typeof fetch;
     h.worldsApiMock.mockImplementation(async (input, init) => {
       const req = requestFromCall(input, init);
@@ -68,7 +68,7 @@ describe("where a world is stored (worlds-api#331)", () => {
       if (!req.url.endsWith("/worlds") || req.method !== "POST") return res;
       const world = (await res.json()) as object;
       return Response.json(
-        { ...world, storageLocation: storage, storageId },
+        { ...world, storageLocation: storage },
         { status: 201 },
       );
     });
@@ -208,14 +208,30 @@ describe("where a world is stored (worlds-api#331)", () => {
       return rows.map((row) => row.storage_id);
     };
 
+    /** Makes worlds-api answer a read with the admin key, and counts the reads. */
+    function onRead(answer: (signal: AbortSignal) => unknown) {
+      const fallback = h.worldsApiMock.getMockImplementation() as typeof fetch;
+      const reads: (string | null)[] = [];
+      h.worldsApiMock.mockImplementation(async (input, init) => {
+        const req = requestFromCall(input, init);
+        const isRead = req.method === "GET" && /\/worlds\/w_\w+$/.test(req.url);
+        if (!isRead) return fallback(input, init);
+        reads.push(req.headers.get("authorization"));
+        const body = await answer(req.signal);
+        return body instanceof Response ? body : Response.json(body);
+      });
+      return reads;
+    }
+
     it("is recorded once and never shown", async () => {
       const logs = (["log", "warn", "error"] as const).map((level) =>
         vi.spyOn(console, level).mockImplementation(() => {}),
       );
-      worldsApiSays("CLOUDFLARE", "database-secret");
+      worldsApiSays("CLOUDFLARE");
+      onRead(() => ({ storageId: "database-secret" }));
       const created = await create();
       const path = `/v1/worlds/${created.world?.id}`;
-      worldsApiSays("CLOUDFLARE", "database-other");
+      onRead(() => ({ storageId: "database-other" }));
       const world = { displayName: "Renamed" };
       const answers = [
         created,
@@ -238,13 +254,48 @@ describe("where a world is stored (worlds-api#331)", () => {
       logs.forEach((log) => log.mockRestore());
     });
 
+    it("is read once, with the admin key", async () => {
+      worldsApiSays("CLOUDFLARE");
+      const reads = onRead(() => ({ storageId: "database-one" }));
+      expect((await create()).status).toBe(201);
+      expect(recorded()).toEqual(["database-one"]);
+      expect(reads).toEqual(["Bearer test"]);
+    });
+
+    it("is not read for a world on our storage", async () => {
+      worldsApiSays("WAZOO");
+      const reads = onRead(() => ({ storageId: "database-one" }));
+      await create();
+      expect(recorded()).toEqual([null]);
+      expect(reads).toEqual([]);
+    });
+
     it.each([undefined, null, "", 1, {}])(
       "stays empty when worlds-api sends %s",
       async (storageId) => {
-        worldsApiSays("CLOUDFLARE", storageId);
+        worldsApiSays("CLOUDFLARE");
+        onRead(() => ({ storageId }));
         expect((await create()).status).toBe(201);
         expect(recorded()).toEqual([null]);
       },
     );
+
+    it.each([
+      ["finds nothing", () => Response.json({ error: {} }, { status: 404 })],
+      ["is refused", () => Response.json({ error: {} }, { status: 500 })],
+      ["fails", () => Promise.reject(new Error("offline"))],
+      [
+        "takes too long",
+        (signal: AbortSignal) =>
+          new Promise((_, reject) =>
+            signal.addEventListener("abort", () => reject(signal.reason)),
+          ),
+      ],
+    ])("does not stop a create when the read %s", async (_name, answer) => {
+      worldsApiSays("CLOUDFLARE");
+      onRead(answer);
+      expect((await create()).status).toBe(201);
+      expect(recorded()).toEqual([null]);
+    });
   });
 });

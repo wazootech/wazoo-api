@@ -41,7 +41,7 @@ export async function insertWorldRow(
     w.displayName,
     w.region,
     w.storageLocation ?? null,
-    w.storageId || null,
+    w.storageId ?? null,
     w.now,
     w.now,
   ];
