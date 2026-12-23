@@ -29,6 +29,10 @@ describe("the worlds that a user gave up", () => {
     );
   const repairList = () => h.run("DROP TRIGGER stop");
 
+  const startTime = () =>
+    h.rows<{ time: string | null }>(
+      "SELECT start_empty_time AS time FROM cloudflare_resources",
+    )[0]!.time;
   const addWorld = (id: string, place = "CLOUDFLARE") =>
     h.run(
       `INSERT INTO worlds (world_id, user_uid, display_name, storage_location) VALUES ('${id}', '${h.user.uid}', 'W', '${place}')`,
@@ -217,6 +221,30 @@ describe("the worlds that a user gave up", () => {
     expect(connection().removed).toEqual(["w_new"]);
   });
 
+  it("are over once worlds-api has confirmed them", async () => {
+    await loseDatabase();
+    await startEmpty(2);
+    expect(startTime()).toBeNull();
+  });
+
+  it("keep the first time when the user repeats it before that", async () => {
+    await loseDatabase();
+    s.worlds.failConfirm = true;
+    await startEmpty(2);
+    const first = startTime();
+    expect(first).not.toBeNull();
+    await new Promise((done) => setTimeout(done, 5));
+    addWorld("w_new");
+    connection().removed.push("w_new");
+    await startEmpty(0);
+    expect(startTime()).toBe(first);
+    expect(listed()).toEqual(["w_new", "w_ours"]);
+    s.worlds.failConfirm = false;
+    await startEmpty(0);
+    expect(startTime()).toBeNull();
+    expect(connection().removed).toEqual(["w_new"]);
+  });
+
   it("never include a world of a connection that we don't know", async () => {
     await loseDatabase();
     addWorld("w_other");
@@ -237,9 +265,7 @@ describe("the worlds that a user gave up", () => {
     await startEmpty(2);
     s.worlds.down = false;
     await finishGivenUp(h.env);
-    expect(
-      h.rows("SELECT start_empty_time AS time FROM cloudflare_resources"),
-    ).toEqual([{ time: null }]);
+    expect(startTime()).toBeNull();
   });
 
   it("don't delay the hourly check of the database's size", async () => {

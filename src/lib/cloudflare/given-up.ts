@@ -24,10 +24,11 @@ type Running = {
   stored: StoredConnection;
 };
 
-const warn = (what: string, error: unknown) =>
-  console.error(what, {
-    message: error instanceof Error ? error.message : "unknown",
-  });
+const warn = (what: string, error: unknown): false => {
+  const message = error instanceof Error ? error.message : "unknown";
+  console.error(what, { message });
+  return false;
+};
 
 /**
  * Removes our rows of the named worlds, and returns the names that are gone. The
@@ -87,20 +88,20 @@ export async function removeGivenUp(
     }
     if (!own) return { problem: null };
     const removedWorldIds = await removeRows(env, userUid, own);
-    const nothingNamed = !own.removedWorldIds?.length;
-    // Over, or it never happened: from now on, nothing may be removed.
-    if (nothingNamed) await setup.saveStartEmpty(own.id, null);
-    if (own.state !== "active" && own.state !== "blocked") {
-      const lost = own.state === "prepared" && nothingNamed;
-      return { problem: lost ? "CLOUDFLARE_DATABASE_LOST" : null };
-    }
-    if (removedWorldIds.length > 0 && resources?.address) {
+    const inUse = own.state === "active" || own.state === "blocked";
+    let over = removedWorldIds.length === 0;
+    if (!over && inUse && resources?.address) {
       // When it fails, the next activation names them again.
-      await worlds
+      over = await worlds
         .activate(own.id, resources.address, { removedWorldIds })
-        .catch((error: unknown) =>
-          warn("could not confirm the given-up worlds", error),
-        );
+        .then(() => true)
+        .catch((error) => warn("could not confirm the lost worlds", error));
+    }
+    // Confirmed, or it never happened: from now on, nothing may be removed.
+    if (over) await setup.saveStartEmpty(own.id, null);
+    if (!inUse) {
+      const lost = own.state === "prepared" && !own.removedWorldIds?.length;
+      return { problem: lost ? "CLOUDFLARE_DATABASE_LOST" : null };
     }
     return { ...markConnected(stored, row.account_id), problem: null };
   } catch (error) {

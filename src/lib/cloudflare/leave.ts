@@ -75,9 +75,8 @@ export async function startEmpty(
   const before = stored.resources?.start_empty_time ?? null;
   await alone(env, userUid, stored, async (worlds, setup) => {
     // First, so that the hourly check finds it whatever fails from here on.
-    // A repeat keeps the time: what was made since then was not given up.
-    const time = isUnfinished(stored.row) ? before : null;
-    await setup.saveStartEmpty(id, time ?? now());
+    // A repeat keeps the first time: what was made since then was not given up.
+    await setup.saveStartEmpty(id, before ?? now());
     await setup.save({ problem: UNFINISHED });
     try {
       await worlds.startEmpty(id, address, lostWorlds);
