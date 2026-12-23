@@ -31,7 +31,7 @@ export function status(
   const check = upstream?.check;
   const failed =
     check && !check.ok
-      ? (connectorProblem(check.code) ?? "CLOUDFLARE_WORKER_UNREACHABLE")
+      ? (connectorProblem(check.code) ?? "CLOUDFLARE_CHECK_FAILED")
       : null;
   if (upstream?.state === "blocked" || failed === CHANGED) {
     return { state: "DATABASE_CHANGED", problem: CHANGED };

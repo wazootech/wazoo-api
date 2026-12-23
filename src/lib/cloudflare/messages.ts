@@ -1,3 +1,5 @@
+import { PLAN_LIMITS } from "./plan-limits";
+
 /** ERRORS has the HTTP status and message of each error that a user can see. */
 export const ERRORS = {
   CLOUDFLARE_NOT_AVAILABLE: [
@@ -76,9 +78,10 @@ export const ERRORS = {
     502,
     "The Wazoo Worker in Cloudflare is out of date. Sign in again to update it.",
   ],
-  CLOUDFLARE_DAILY_LIMIT: [
+  ...PLAN_LIMITS,
+  CLOUDFLARE_CHECK_FAILED: [
     502,
-    "The Cloudflare account used up its free daily requests. They start again at midnight UTC.",
+    "Wazoo could not check the connection to Cloudflare. Please try again later.",
   ],
   CLOUDFLARE_DATABASE_CHANGED: [
     409,
