@@ -26,7 +26,7 @@ describe("Cloudflare sign-in", () => {
     );
     return { userUid: session.uid, tokenId: row!.uid };
   };
-  const config = () => oauthConfig(h.env)!;
+  const config = async () => (await oauthConfig(h.env, h.user.uid))!;
   const report = { mayRemain: false };
   /** What /finish does with the callback, up to choosing the account. */
   const finish = async (
@@ -36,7 +36,7 @@ describe("Cloudflare sign-in", () => {
   ) => {
     const signIn = await takeSignIn(h.env, await caller(session), back.state);
     return withCloudflareAccess(
-      config(),
+      await config(),
       { code: back.code, codeVerifier: signIn.codeVerifier },
       report,
       ({ api }) => chooseAccount(api, signIn.accountId, earlier),
@@ -124,7 +124,7 @@ describe("Cloudflare sign-in", () => {
         back.state,
       );
       return withCloudflareAccess(
-        config(),
+        await config(),
         { code: back.code, codeVerifier },
         report,
         async ({ mayCreateIndex }) => mayCreateIndex,
@@ -147,7 +147,7 @@ describe("Cloudflare sign-in", () => {
     h.signIn.revokeFailures = 2;
     await expect(
       withCloudflareAccess(
-        config(),
+        await config(),
         { code: back.code, codeVerifier },
         report,
         async () => {
