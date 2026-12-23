@@ -1,4 +1,6 @@
 import { z } from "@hono/zod-openapi";
+import type { Bindings } from "../env";
+import { readConnection } from "./cloudflare/store";
 import type { Database } from "./db";
 import { MAX_WORLDS } from "./world-limit";
 
@@ -23,24 +25,13 @@ export function storageLocationOf(value: unknown): StorageLocation | undefined {
  * the place worlds-api answers with.
  */
 export async function nextStorageLocation(
-  database: Database,
+  env: Bindings,
   userUid: string,
 ): Promise<StorageLocation> {
-  try {
-    const connected = await database
-      .prepare(
-        "SELECT 1 FROM cloudflare_connections WHERE user_uid = ? AND connect_time IS NOT NULL AND disconnect_time IS NULL",
-      )
-      .bind(userUid)
-      .first();
-    return connected ? "CLOUDFLARE" : "WAZOO";
-  } catch (error) {
-    // The table comes with the connections themselves (wazoo-api#247).
-    if (error instanceof Error && /no such table/.test(error.message)) {
-      return "WAZOO";
-    }
-    throw error;
-  }
+  const connection = (await readConnection(env, userUid))?.row;
+  return connection?.connect_time && !connection.disconnect_time
+    ? "CLOUDFLARE"
+    : "WAZOO";
 }
 
 /** WorldCounts is how many worlds an account has that are not deleted. */

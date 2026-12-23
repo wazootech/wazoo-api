@@ -13,6 +13,7 @@ import { registerMcpRoute } from "./routes/mcp";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerPlanRoutes } from "./routes/plans";
 import { registerCheckoutRoutes } from "./routes/checkout";
+import { registerCloudflareRoutes } from "./routes/cloudflare";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
 import { alertOnDatabaseSize } from "./lib/size-alert";
@@ -61,6 +62,7 @@ registerBillingRoutes(app);
 registerAdminRoutes(app);
 registerPlanRoutes(app);
 registerCheckoutRoutes(app);
+registerCloudflareRoutes(app);
 
 app.use("/mcp", requireAuth);
 registerMcpRoute(app);

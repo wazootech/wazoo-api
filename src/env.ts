@@ -25,6 +25,11 @@ export type Bindings = {
   NEW_ACCOUNT_MAX_WORLDS?: string;
   /** An ISO 8601 time. Accounts created before it can have 10 worlds. */
   WORLD_LIMIT_SINCE?: string;
+  /** "true" lets users connect their own Cloudflare account. */
+  CLOUDFLARE_CONNECT_ENABLED?: string;
+  /** Our OAuth client at Cloudflare. */
+  CLOUDFLARE_OAUTH_CLIENT_ID?: string;
+  CLOUDFLARE_OAUTH_CLIENT_SECRET?: string;
   /** Daily D1 rows a user on each plan may write (see lib/plans.ts). */
   PLAN_FREE_DAILY_ROW_WRITES?: string;
   PLAN_PRO_DAILY_ROW_WRITES?: string;
@@ -57,6 +62,9 @@ export function bindingsFromProcessEnv(): Bindings {
     "WAZOO_PLATFORM_ADMIN_TOKEN",
     "NEW_ACCOUNT_MAX_WORLDS",
     "WORLD_LIMIT_SINCE",
+    "CLOUDFLARE_CONNECT_ENABLED",
+    "CLOUDFLARE_OAUTH_CLIENT_ID",
+    "CLOUDFLARE_OAUTH_CLIENT_SECRET",
     "PLAN_FREE_DAILY_ROW_WRITES",
     "PLAN_PRO_DAILY_ROW_WRITES",
   ];
