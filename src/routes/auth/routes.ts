@@ -60,7 +60,7 @@ export const verifyRoute = createRoute({
       content: { "application/json": { schema: VerifyResponseSchema } },
     },
     400: jsonError(
-      "INVALID_ARGUMENT, INVALID_CODE, EXPIRED, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
+      "INVALID_ARGUMENT, INVALID_CODE, EXPIRED, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, COUNTRY_NOT_AVAILABLE, or ALPHA_FULL",
     ),
     401: jsonError("Authentication failed"),
     429: jsonError("Too many attempts"),
@@ -89,7 +89,7 @@ export const workosRoute = createRoute({
       content: { "application/json": { schema: WorkosSessionResponseSchema } },
     },
     400: jsonError(
-      "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
+      "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, COUNTRY_NOT_AVAILABLE, or ALPHA_FULL",
     ),
     401: jsonError("Missing or invalid platform token"),
     403: jsonError("Admin scope required"),

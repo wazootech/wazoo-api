@@ -21,6 +21,10 @@ export type Bindings = {
   WORKOS_API_KEY?: string;
   WORKOS_CLIENT_ID?: string;
   WAZOO_PLATFORM_ADMIN_TOKEN?: string;
+  /** Most accounts created since `NEW_ACCOUNTS_SINCE`. Unset means no cap (see lib/new-account-cap.ts). */
+  MAX_NEW_ACCOUNTS?: string;
+  /** An ISO 8601 time. The cap needs it. */
+  NEW_ACCOUNTS_SINCE?: string;
   /** Daily D1 rows a user on each plan may write (see lib/plans.ts). */
   PLAN_FREE_DAILY_ROW_WRITES?: string;
   PLAN_PRO_DAILY_ROW_WRITES?: string;
@@ -51,6 +55,8 @@ export function bindingsFromProcessEnv(): Bindings {
     "WORKOS_API_KEY",
     "WORKOS_CLIENT_ID",
     "WAZOO_PLATFORM_ADMIN_TOKEN",
+    "MAX_NEW_ACCOUNTS",
+    "NEW_ACCOUNTS_SINCE",
     "PLAN_FREE_DAILY_ROW_WRITES",
     "PLAN_PRO_DAILY_ROW_WRITES",
   ];

@@ -24,6 +24,10 @@ WAZOO_ENV = "prod"
 OTP_FROM_ADDRESS = "Wazoo <noreply@mail.wazoo.dev>"
 # Who hears that the database of worlds-api is filling up.
 ALERT_EMAIL = "ethan@wazoo.dev"
+# How many people can have a new account, counted from when sign-up opened.
+# Remove both to lift the cap. "0" closes sign-up.
+MAX_NEW_ACCOUNTS = "20"
+NEW_ACCOUNTS_SINCE = "2026-12-22T23:21:27Z"
 
 [observability]
 enabled = true

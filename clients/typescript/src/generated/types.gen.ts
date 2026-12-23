@@ -357,7 +357,7 @@ export type VerifyLoginData = {
 
 export type VerifyLoginErrors = {
     /**
-     * INVALID_ARGUMENT, INVALID_CODE, EXPIRED, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE
+     * INVALID_ARGUMENT, INVALID_CODE, EXPIRED, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, COUNTRY_NOT_AVAILABLE, or ALPHA_FULL
      */
     400: ErrorResponse;
     /**
@@ -394,7 +394,7 @@ export type MintWorkosSessionData = {
 
 export type MintWorkosSessionErrors = {
     /**
-     * INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE
+     * INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, COUNTRY_NOT_AVAILABLE, or ALPHA_FULL
      */
     400: ErrorResponse;
     /**
@@ -427,7 +427,7 @@ export type CreateWorkosSessionData = {
 
 export type CreateWorkosSessionErrors = {
     /**
-     * INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE
+     * INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, COUNTRY_NOT_AVAILABLE, or ALPHA_FULL
      */
     400: ErrorResponse;
     /**

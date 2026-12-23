@@ -3,6 +3,11 @@ import type { AppEnv } from "../../env";
 import { adminAuditStatement } from "../../lib/audit";
 import { db, id, type BatchStatement } from "../../lib/db";
 import { respond } from "../../lib/http";
+import {
+  cappedEmail,
+  isCapReached,
+  newAccountCap,
+} from "../../lib/new-account-cap";
 import { SIGNUP_COUNTRIES } from "../../lib/signup-countries";
 
 /** What a new account needs, as the caller sent it. */
@@ -19,7 +24,7 @@ function refuse(c: Context<AppEnv>, code: string, message: string): Response {
 
 /**
  * createAccount is the only place an account is created, so the age and country
- * checks and the audit row hold on every sign-up path. What `also` returns is
+ * checks, the cap and the audit row hold on every sign-up path. What `also` returns is
  * written in the same transaction. Returns the new uid, or the refusal, in which
  * case nothing was written.
  */
@@ -53,16 +58,24 @@ export async function createAccount(
 
   const uid = id();
   const at = new Date().toISOString();
-  await db(c.env).batch([
+  const mail = cappedEmail(email, newAccountCap(c.env));
+  const statements: BatchStatement[] = [
     {
-      sql: "INSERT INTO users (uid, email, display_name, age_confirmed_at, country, country_given_at) VALUES (?, ?, ?, ?, ?, ?)",
-      args: [uid, email, displayName, at, code, at],
+      sql: `INSERT INTO users (uid, email, display_name, age_confirmed_at, country, country_given_at) VALUES (?, ${mail.sql}, ?, ?, ?, ?)`,
+      args: [uid, ...mail.args, displayName, at, code, at],
     },
     adminAuditStatement(c, {
       action: "users.create",
       targetResourceName: `users/${uid}`,
     }),
     ...also(uid),
-  ]);
+  ];
+  try {
+    await db(c.env).batch(statements);
+  } catch (error) {
+    if (!isCapReached(error)) throw error;
+    console.warn("[sign-up] refused: no places left for new accounts");
+    return refuse(c, "ALPHA_FULL", "The alpha is full for now.");
+  }
   return uid;
 }

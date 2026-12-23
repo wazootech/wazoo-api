@@ -976,7 +976,7 @@
             }
           },
           "400": {
-            "description": "INVALID_ARGUMENT, INVALID_CODE, EXPIRED, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
+            "description": "INVALID_ARGUMENT, INVALID_CODE, EXPIRED, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, COUNTRY_NOT_AVAILABLE, or ALPHA_FULL",
             "content": {
               "application/json": {
                 "schema": {
@@ -1057,7 +1057,7 @@
             }
           },
           "400": {
-            "description": "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
+            "description": "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, COUNTRY_NOT_AVAILABLE, or ALPHA_FULL",
             "content": {
               "application/json": {
                 "schema": {
@@ -1140,7 +1140,7 @@
             }
           },
           "400": {
-            "description": "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, or COUNTRY_NOT_AVAILABLE",
+            "description": "INVALID_ARGUMENT, AGE_GATE_REQUIRED, COUNTRY_REQUIRED, COUNTRY_NOT_AVAILABLE, or ALPHA_FULL",
             "content": {
               "application/json": {
                 "schema": {
