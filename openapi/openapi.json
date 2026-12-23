@@ -200,6 +200,165 @@
           "createTime"
         ]
       },
+      "CloudflareConnection": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "NOT_CONNECTED",
+              "SETTING_UP",
+              "SETUP_FAILED",
+              "CONNECTED",
+              "UNREACHABLE",
+              "DATABASE_LOST",
+              "DATABASE_CHANGED",
+              "DISCONNECTED"
+            ],
+            "description": "NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DATABASE_CHANGED: the database has something that Wazoo did not create, so its worlds are not read or written until the user removes `databaseObjects` or restores the database, and recheckCloudflareConnection succeeds. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it."
+          },
+          "problem": {
+            "$ref": "#/components/schemas/CloudflareProblem"
+          },
+          "accountId": {
+            "type": "string",
+            "nullable": true
+          },
+          "accountName": {
+            "type": "string",
+            "nullable": true
+          },
+          "resources": {
+            "$ref": "#/components/schemas/CloudflareResources"
+          },
+          "earlierAccounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EarlierCloudflareAccount"
+            },
+            "description": "Other Cloudflare accounts that were used before and still have something that Wazoo created."
+          },
+          "worldCount": {
+            "type": "integer",
+            "description": "How many worlds are stored in this connection's database."
+          },
+          "databaseObjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What Wazoo did not create in the database. Only with DATABASE_CHANGED, otherwise empty."
+          },
+          "oldWorkers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Workers of a replaced key that are not known to be deleted. While there are any, the replacement is unfinished and the old key may still work. A new sign-in deletes them, except one that lost the tag Wazoo gave it: the user has to delete that one in Cloudflare. One that the user deleted stays here until the next sign-in."
+          },
+          "searchByMeaning": {
+            "type": "boolean",
+            "description": "Whether a search index is connected. False when the user declined that permission."
+          },
+          "updateAvailable": {
+            "type": "boolean"
+          },
+          "databaseBytes": {
+            "type": "number",
+            "nullable": true
+          },
+          "connectTime": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "disconnectTime": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "state",
+          "problem",
+          "accountId",
+          "accountName",
+          "resources",
+          "earlierAccounts",
+          "worldCount",
+          "databaseObjects",
+          "oldWorkers",
+          "searchByMeaning",
+          "updateAvailable",
+          "databaseBytes",
+          "connectTime",
+          "disconnectTime"
+        ],
+        "description": "The user's Cloudflare connection, or null. Deleting the account deletes Wazoo's key for it, but not its `resources`: tell the user before they confirm."
+      },
+      "CloudflareProblem": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "description": "Why the connection doesn't work, or why the last update failed. Null when all is well."
+      },
+      "CloudflareResources": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "databaseName": {
+            "type": "string",
+            "nullable": true
+          },
+          "workerNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "indexName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "databaseName",
+          "workerNames",
+          "indexName"
+        ],
+        "description": "What Wazoo created in the Cloudflare account. Wazoo only ever deletes the Worker of a replaced key. Null means that it was not created."
+      },
+      "EarlierCloudflareAccount": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "resources": {
+            "$ref": "#/components/schemas/CloudflareResources"
+          }
+        },
+        "required": [
+          "accountId",
+          "accountName",
+          "resources"
+        ]
+      },
       "EmbeddingProviderList": {
         "type": "object",
         "properties": {
@@ -803,6 +962,137 @@
         "required": [
           "url"
         ]
+      },
+      "CloudflareError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "accounts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "description": "Only with CLOUDFLARE_ACCOUNT_CHOICE_NEEDED."
+              },
+              "accessNotice": {
+                "type": "string",
+                "description": "Show this text to the user. It is there only when Wazoo could not confirm that its access to the Cloudflare account ended, and says where to remove it."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "CloudflareSignIn": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Cloudflare's sign-in page. It works once."
+          },
+          "expireTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expireTime"
+        ]
+      },
+      "StartCloudflareSignInRequest": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "The Cloudflare account to use, when the user gave access to several (CLOUDFLARE_ACCOUNT_CHOICE_NEEDED)."
+          },
+          "replaceKey": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also replace the key and the address that Wazoo uses, for example after one of them leaked. This deletes the old Worker."
+          }
+        },
+        "additionalProperties": false
+      },
+      "FinishedCloudflareSignIn": {
+        "type": "object",
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/CloudflareConnection"
+          },
+          "accessNotice": {
+            "type": "string",
+            "nullable": true,
+            "description": "Show this text to the user. It is there only when Wazoo could not confirm that its access to the Cloudflare account ended, and says where to remove it."
+          }
+        },
+        "required": [
+          "connection",
+          "accessNotice"
+        ]
+      },
+      "FinishCloudflareSignInRequest": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "state",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "StartEmptyRequest": {
+        "type": "object",
+        "properties": {
+          "lostWorlds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The `worldCount` that the user saw and confirmed. With another number nothing changes."
+          }
+        },
+        "required": [
+          "lostWorlds"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {}
@@ -1373,6 +1663,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "A Cloudflare setup is still running (CLOUDFLARE_SETUP_RUNNING). It ends within 2 minutes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1422,12 +1722,16 @@
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "cloudflareConnection": {
+                      "$ref": "#/components/schemas/CloudflareConnection"
                     }
                   },
                   "required": [
                     "deletion",
                     "confirmationToken",
-                    "message"
+                    "message",
+                    "cloudflareConnection"
                   ]
                 }
               }
@@ -1459,6 +1763,16 @@
                   "required": [
                     "error"
                   ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The worlds data API didn't answer about the Cloudflare connection (WORLDS_UNAVAILABLE). Try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1554,6 +1868,16 @@
                         "stripeSubscriptionId"
                       ]
                     },
+                    "cloudflareConnection": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/CloudflareConnection"
+                        },
+                        {
+                          "description": "Null when there never was one."
+                        }
+                      ]
+                    },
                     "worlds": {
                       "type": "array",
                       "items": {
@@ -1637,6 +1961,7 @@
                   },
                   "required": [
                     "user",
+                    "cloudflareConnection",
                     "worlds",
                     "apiTokens",
                     "usageEvents"
@@ -1676,7 +2001,7 @@
             }
           },
           "502": {
-            "description": "The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), so there is no export. Try again.",
+            "description": "The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), or about the Cloudflare connection (WORLDS_UNAVAILABLE), so there is no export. Try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4552,6 +4877,558 @@
                   "required": [
                     "error"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/users/me/cloudflare": {
+      "get": {
+        "tags": [
+          "Cloudflare"
+        ],
+        "security": [
+          {
+            "bearerPlatformToken": []
+          }
+        ],
+        "operationId": "getCloudflareConnection",
+        "summary": "Show the connected Cloudflare account",
+        "description": "Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_CHANGED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.",
+        "x-mint": {
+          "metadata": {
+            "title": "Get Cloudflare connection"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connection": {
+                      "$ref": "#/components/schemas/CloudflareConnection"
+                    }
+                  },
+                  "required": [
+                    "connection"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The worlds data API didn't answer (WORLDS_UNAVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Cloudflare"
+        ],
+        "security": [
+          {
+            "bearerPlatformToken": []
+          }
+        ],
+        "operationId": "disconnectCloudflare",
+        "summary": "Disconnect the Cloudflare account",
+        "description": "Deletes Wazoo's key. Deletes nothing in the Cloudflare account: `resources` in the answer says what is left there. The worlds stay listed as disconnected until the same account is connected again. Safe to repeat.",
+        "x-mint": {
+          "metadata": {
+            "title": "Disconnect Cloudflare"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connection": {
+                      "$ref": "#/components/schemas/CloudflareConnection"
+                    }
+                  },
+                  "required": [
+                    "connection"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A setup is still running (CLOUDFLARE_SETUP_RUNNING).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The worlds data API didn't answer (WORLDS_UNAVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/users/me/cloudflare/sign-in": {
+      "post": {
+        "tags": [
+          "Cloudflare"
+        ],
+        "security": [
+          {
+            "bearerPlatformToken": []
+          }
+        ],
+        "operationId": "startCloudflareSignIn",
+        "summary": "Start a Cloudflare sign-in",
+        "description": "The one way to connect, continue a failed setup, update and reconnect: what happens depends on the connection. Send the user to `url`. Cloudflare returns them to the console, which calls finishCloudflareSignIn with the same session. If they decline, Cloudflare returns `error=access_denied` without a code, and there is nothing to finish. Before sending the user away, tell them that the access covers every Worker, database and search index in the account they choose, that Wazoo installs, updates or removes only its own, and that Wazoo ends the access when the setup ends.",
+        "x-mint": {
+          "metadata": {
+            "title": "Start Cloudflare sign-in"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartCloudflareSignInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where to send the user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareSignIn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A setup is still running (CLOUDFLARE_SETUP_RUNNING).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many sign-ins (RESOURCE_EXHAUSTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/users/me/cloudflare/finish": {
+      "post": {
+        "tags": [
+          "Cloudflare"
+        ],
+        "security": [
+          {
+            "bearerPlatformToken": []
+          }
+        ],
+        "operationId": "finishCloudflareSignIn",
+        "summary": "Finish a Cloudflare sign-in and set up the connection",
+        "description": "Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. The answer can also have the state DATABASE_CHANGED, or `oldWorkers` that are left. If the request is dropped, `getCloudflareConnection` says how it went: SETTING_UP lasts 2 minutes at most. After an answer was lost, it lasts that long even when the setup already failed. Wazoo's access to the Cloudflare account ends when the setup ends, also after an error; `accessNotice` says when that could not be confirmed. Any error can be tried again with a new sign-in, without duplicates.",
+        "x-mint": {
+          "metadata": {
+            "title": "Finish Cloudflare sign-in"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishCloudflareSignInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishedCloudflareSignIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The return is forged, expired, already used or from another session (CLOUDFLARE_SIGN_IN_INVALID).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something has our name that Wazoo does not recognize; it may hold worlds, so never advise deleting it), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes), CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_DATABASE_MISMATCH or WORLDS_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/users/me/cloudflare/recheck": {
+      "post": {
+        "tags": [
+          "Cloudflare"
+        ],
+        "security": [
+          {
+            "bearerPlatformToken": []
+          }
+        ],
+        "operationId": "recheckCloudflareConnection",
+        "summary": "Try the connection again without a Cloudflare sign-in",
+        "description": "For a new Worker that didn't answer in time, or a database that the user repaired (DATABASE_CHANGED). `oldWorkers` need a sign-in instead. Changes nothing in the Cloudflare account.",
+        "x-mint": {
+          "metadata": {
+            "title": "Recheck Cloudflare connection"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connection": {
+                      "$ref": "#/components/schemas/CloudflareConnection"
+                    }
+                  },
+                  "required": [
+                    "connection"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CLOUDFLARE_SIGN_IN_NEEDED (there is no Worker to check yet), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The Worker or database can't be used (the codes of `problem`), or WORLDS_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/users/me/cloudflare/start-empty": {
+      "post": {
+        "tags": [
+          "Cloudflare"
+        ],
+        "security": [
+          {
+            "bearerPlatformToken": []
+          }
+        ],
+        "operationId": "startEmptyCloudflareDatabase",
+        "summary": "Give up the worlds of a deleted database and start empty",
+        "description": "Only for the state DATABASE_LOST, after the user reconnected and explicitly confirmed it. Removes the lost worlds from the account for good and uses the new, empty database. A normal reconnect never does this.",
+        "x-mint": {
+          "metadata": {
+            "title": "Start empty after a lost database"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartEmptyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connection": {
+                      "$ref": "#/components/schemas/CloudflareConnection"
+                    }
+                  },
+                  "required": [
+                    "connection"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in as a user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token lacks a scope (PERMISSION_DENIED). Changes need `cloudflare.write`, which console sessions have. Without it they answer CLOUDFLARE_SESSION_REQUIRED: a session from before this feature lacks it, so end that session and sign in to Wazoo again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CLOUDFLARE_DATABASE_NOT_LOST, or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The Worker or database can't be used (the codes of `problem`), or WORLDS_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Connecting Cloudflare is not available here (CLOUDFLARE_NOT_AVAILABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareError"
                 }
               }
             }

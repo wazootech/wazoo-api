@@ -1,0 +1,117 @@
+import { now } from "../db";
+import type { Access } from "./access";
+import { ACTIVATION, activate, isStarting, prepare } from "./activate";
+import type { Target } from "./activate";
+import type { CloudflareAccount } from "./errors";
+import { ensureDatabase, ensureIndex, type Place } from "./resources";
+import type { RunningSetup } from "./running-setup";
+import type { ResourcesRow, StoredConnection } from "./store";
+import {
+  removeOldWorkers,
+  requireOwnWorker,
+  uploadWorker,
+  workerAddress,
+} from "./worker";
+import type { WorldsConnections } from "./worlds-api";
+
+/** Installation is what an installation needs, apart from the user's access. */
+export type Installation = {
+  worlds: WorldsConnections;
+  setup: RunningSetup;
+  stored: StoredConnection;
+  account: CloudflareAccount;
+  replaceKey: boolean;
+};
+
+const NOTHING_YET = {
+  database_id: null,
+  database_request_time: null,
+  has_index: 0,
+  worker_names: "[]",
+  address: null,
+};
+
+/** markConnected records that the connection works. */
+export function markConnected(
+  { row }: StoredConnection,
+  accountId: string,
+): { problem: null; connect_time: string; disconnect_time: null } {
+  const since =
+    row.account_id === accountId && !row.disconnect_time && row.connect_time;
+  return { problem: null, connect_time: since || now(), disconnect_time: null };
+}
+
+/**
+ * install creates what is missing in the user's account and uploads the Worker.
+ * It can be repeated at any point: each step finds what an earlier try made.
+ */
+export async function install(
+  { api, mayCreateIndex }: Access,
+  { worlds, setup, stored, account, replaceKey }: Installation,
+): Promise<Target> {
+  const prepared = await prepare(worlds, setup, account.id, replaceKey);
+  const { name, workerName, connection } = prepared;
+  const connectionId = connection.id;
+  const { row, resources, earlier } = stored;
+  const known = [resources, ...earlier].find(
+    (one) =>
+      one?.account_id === account.id && one.connection_id === connectionId,
+  );
+  let mine: ResourcesRow = {
+    ...(known ?? NOTHING_YET),
+    account_id: account.id,
+    account_name: account.name,
+    connection_id: connectionId,
+    resource_name: name,
+  };
+  const record = async (values: Partial<ResourcesRow>) => {
+    mine = { ...mine, ...values };
+    await setup.saveResources(mine);
+  };
+  await record({});
+  await setup.save({
+    account_id: account.id,
+    account_name: account.name,
+    ...(row.account_id !== account.id && {
+      connect_time: null,
+      disconnect_time: null,
+    }),
+  });
+
+  const place: Place = {
+    api,
+    accountId: account.id,
+    name,
+    workerName,
+    connectionId,
+  };
+  const address = await workerAddress(place);
+  await requireOwnWorker(place);
+  const databaseId = await ensureDatabase(place, mine, record);
+  if (mayCreateIndex) {
+    await ensureIndex(place, () => record({ has_index: 1 }));
+  }
+  const before = JSON.parse(mine.worker_names) as string[];
+  const workers = [...new Set([...before, workerName])];
+  await record({ worker_names: JSON.stringify(workers), address });
+  await uploadWorker(place, prepared, databaseId, mayCreateIndex);
+
+  const target = { connectionId, address };
+  const hasOld = workers.length > 1 || !!connection.oldWorkers?.length;
+  if (!hasOld) return target;
+  // An old Worker still accepts its key. Only this access can delete it, and
+  // only after the new one is in use.
+  try {
+    const wait = ACTIVATION.keyWaitMs;
+    const { oldWorkers } = await activate(worlds, setup, target, wait);
+    await setup.save(markConnected(stored, account.id));
+    const named = oldWorkers ?? [];
+    const { gone, left } = await removeOldWorkers(place, named, workers);
+    await record({ worker_names: JSON.stringify(left) });
+    // The caller activates once more, which tells worlds-api that they are gone.
+    return { ...target, deletedWorkers: gone };
+  } catch (error) {
+    if (!isStarting(error)) throw error;
+    return target;
+  }
+}

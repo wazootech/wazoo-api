@@ -3,6 +3,7 @@ import type { AppEnv } from "../../env";
 import { db } from "@/lib/db";
 import { requireScope, respond } from "@/lib/http";
 import { readUserDailyCounts, usageUnavailable } from "@/lib/world-usage";
+import { connectionOrError } from "./cloudflare";
 import { requireUserToken, userResource, type ExportedUserRow } from "./shared";
 
 import { exportRoute } from "./export-route";
@@ -66,6 +67,9 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
     const dailyCounts = await readUserDailyCounts(c.env, userUid);
     if (!dailyCounts) return usageUnavailable(c);
 
+    const cloudflare = await connectionOrError(c, userUid);
+    if ("failed" in cloudflare) return cloudflare.failed;
+
     return respond(c, {
       user: {
         ...userResource(user),
@@ -76,6 +80,7 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
         stripeCustomerId: user.stripe_customer_id,
         stripeSubscriptionId: user.stripe_subscription_id,
       },
+      cloudflareConnection: cloudflare.connection,
       worlds: (worlds.results ?? []).map((w) => ({
         id: w.world_id,
         displayName: w.display_name,

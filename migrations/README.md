@@ -85,6 +85,24 @@ first, then prod). Until it runs, new accounts fail with a 500; existing users
 can still sign in. A "duplicate column name" error means that statement is
 already applied. Existing users keep `NULL` and are never asked.
 
+## 2026-12-23-cloudflare-connections.sql
+
+Adds `cloudflare_sign_ins`, `cloudflare_connections` and `cloudflare_resources`,
+for users who connect their own Cloudflare account.
+
+**Run this before setting `CLOUDFLARE_CONNECT_ENABLED` to `true`** (the preview
+database first, then prod). Without the tables, connecting answers 503 and
+everything else works, so the code can be deployed before or after:
+
+```sh
+pnpm exec wrangler d1 execute wazoo-api-preview --remote --file migrations/2026-12-23-cloudflare-connections.sql
+pnpm exec wrangler d1 execute wazoo-api --remote --file migrations/2026-12-23-cloudflare-connections.sql
+```
+
+It only adds tables, so running it again changes nothing, and older code ignores
+them. To roll back, roll back the code and leave the tables: they hold the names
+of what we created in users' Cloudflare accounts.
+
 ## 2026-12-23-world-storage-location.sql
 
 Adds `worlds.storage_location`, where a world's data is stored (`WAZOO` or `CLOUDFLARE`),

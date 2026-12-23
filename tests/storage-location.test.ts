@@ -134,13 +134,13 @@ describe("where a world is stored (worlds-api#331)", () => {
   describe("for an account that connected its own Cloudflare", () => {
     /** Records the connection as the Platform API does (wazoo-api#247). */
     function connect(disconnected = false) {
-      run(`CREATE TABLE IF NOT EXISTS cloudflare_connections (
-             user_uid TEXT PRIMARY KEY, connect_time TEXT, disconnect_time TEXT);
-           DELETE FROM cloudflare_connections;
-           INSERT INTO cloudflare_connections SELECT uid, '2026-12-23',
+      run(`DELETE FROM cloudflare_connections;
+           INSERT INTO cloudflare_connections
+             (user_uid, account_id, account_name, connect_time, disconnect_time)
+           SELECT uid, 'a', 'A', '2026-12-23',
              ${disconnected ? "'2026-12-24'" : "NULL"} FROM users`);
     }
-    afterEach(() => run("DROP TABLE IF EXISTS cloudflare_connections"));
+    afterEach(() => run("DELETE FROM cloudflare_connections"));
 
     it("creates worlds there up to ten, also with the free place used", async () => {
       seed("1", "WAZOO");

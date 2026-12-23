@@ -9,7 +9,16 @@ export async function notFound() {
 export async function errorHandler(error: Error, c: Context<AppEnv>) {
   if (error instanceof HTTPException) {
     return c.json(
-      { error: { code: errorCode(error.status), message: error.message } },
+      {
+        error: {
+          // A route can name a more exact code as the cause.
+          code:
+            typeof error.cause === "string"
+              ? error.cause
+              : errorCode(error.status),
+          message: error.message,
+        },
+      },
       error.status,
     );
   }

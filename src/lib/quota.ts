@@ -28,7 +28,7 @@ async function worldUse(
   userUid: string,
   location?: StorageLocation,
 ) {
-  const next = location ?? (await nextStorageLocation(db(c.env), userUid));
+  const next = location ?? (await nextStorageLocation(c.env, userUid));
   const { total, ours } = await worldCounts(db(c.env), userUid);
   const use = (quantity: number, limitQuantity: number) => ({
     quantity,
