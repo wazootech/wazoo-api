@@ -17,6 +17,7 @@ import { finishGivenUp } from "./lib/cloudflare/given-up";
 import { registerCloudflareRoutes } from "./routes/cloudflare";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
+import { runHourlyJobs } from "./lib/hourly-jobs";
 import { alertOnDatabaseSize } from "./lib/size-alert";
 
 const app = new OpenAPIHono<AppEnv>();
@@ -89,13 +90,8 @@ export const openApiDocOptions = {
 
 app.doc("/openapi.json", openApiDocOptions);
 
-/** The Worker: the API, and two hourly checks. The alert goes first. */
+/** The Worker: the API, and the hourly jobs. */
 export default Object.assign(app, {
-  scheduled: async (_event: unknown, env: Bindings) => {
-    try {
-      await alertOnDatabaseSize(env);
-    } finally {
-      await finishGivenUp(env);
-    }
-  },
+  scheduled: (_event: unknown, env: Bindings) =>
+    runHourlyJobs(env, [alertOnDatabaseSize, finishGivenUp]),
 });
