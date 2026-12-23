@@ -218,15 +218,15 @@ export class FakeWorldsConnections {
   }
 
   private startEmpty(c: Connection, address: string, lost: number): Response {
-    if (c.removed.length > 0) {
+    const lostNow = this.problem(c) === "DATABASE_LOST";
+    if (c.removed.length > 0 && !lostNow) {
       return reply({ connection: this.show(c), removedWorldIds: c.removed });
     }
-    if (this.problem(c) !== "DATABASE_LOST")
-      return no(409, "DATABASE_NOT_LOST");
+    if (!lostNow) return no(409, "DATABASE_NOT_LOST");
     if (lost !== c.worlds.length) return no(409, "LOST_WORLDS_CHANGED");
     c.database = undefined;
     this.activate(c, address);
-    c.removed = c.worlds.splice(0);
+    c.removed.push(...c.worlds.splice(0));
     return reply({ connection: this.show(c), removedWorldIds: c.removed });
   }
 }

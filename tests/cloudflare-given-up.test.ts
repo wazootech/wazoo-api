@@ -51,11 +51,8 @@ describe("the worlds that a user gave up", () => {
 
   it("are removed and confirmed at once", async () => {
     await loseDatabase();
-    const { body } = await startEmpty(2);
-    expect(body.connection).toMatchObject({
-      state: "CONNECTED",
-      problem: null,
-    });
+    expect((await startEmpty(2)).body.connection.problem).toBeNull();
+    expect((await s.status()).state).toBe("CONNECTED");
     expect(listed()).toEqual(["w_ours"]);
     expect(connection().removed).toEqual([]);
   });
@@ -244,6 +241,29 @@ describe("the worlds that a user gave up", () => {
     expect(startTime()).toBeNull();
     expect(connection().removed).toEqual(["w_new"]);
   });
+
+  it.each([
+    ["confirmation", () => (s.worlds.failConfirm = true), () => {}],
+    ["removal", breakList, repairList],
+  ])(
+    "include newer ones after a failed %s and a new loss",
+    async (_, fail, repair) => {
+      await loseDatabase();
+      fail();
+      await startEmpty(2);
+      repair();
+      s.worlds.failConfirm = false;
+      await new Promise((done) => setTimeout(done, 5));
+      addWorld("w_new");
+      connection().worlds.push("w_new");
+      s.cloudflare.databases = [];
+      await s.connect();
+      expect((await s.status()).state).toBe("DATABASE_LOST");
+      expect((await startEmpty(1)).body.connection.problem).toBeNull();
+      expect(listed()).toEqual(["w_ours"]);
+      expect(connection().removed).toEqual([]);
+    },
+  );
 
   it("never include a world of a connection that we don't know", async () => {
     await loseDatabase();

@@ -76,7 +76,10 @@ export async function startEmpty(
   await alone(env, userUid, stored, async (worlds, setup) => {
     // First, so that the hourly check finds it whatever fails from here on.
     // A repeat keeps the first time: what was made since then was not given up.
-    await setup.saveStartEmpty(id, before ?? now());
+    // Unless the next database is lost too: then the user gives up those as well.
+    const check = before && (await worlds.get(id)).connection.check;
+    const lostAgain = check && !check.ok && check.code === "DATABASE_LOST";
+    await setup.saveStartEmpty(id, before && !lostAgain ? before : now());
     await setup.save({ problem: UNFINISHED });
     try {
       await worlds.startEmpty(id, address, lostWorlds);
