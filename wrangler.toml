@@ -27,6 +27,9 @@ ALERT_EMAIL = "ethan@wazoo.dev"
 # How many worlds an account created since then can have. Earlier ones: 10.
 NEW_ACCOUNT_MAX_WORLDS = "1"
 WORLD_LIMIT_SINCE = "2026-12-24T00:00:00Z"
+# Who can connect a Cloudflare account while it is off for everyone: SHA-256 of
+# user IDs. For the trial in wazootech/worlds-api#336.
+CLOUDFLARE_CONNECT_USERS = "0ab6b2996c53f5a724ce7d018cb7398f1effa1e734c7582218c4efc8a97843fc"
 
 [observability]
 enabled = true
