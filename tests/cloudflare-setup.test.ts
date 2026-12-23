@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { SCOPES } from "../src/lib/cloudflare/oauth";
 import { ACCOUNT_A, ACCOUNT_B } from "./helpers/cloudflare-fake";
 import { CLOUDFLARE } from "./helpers/cloudflare-harness";
 import { useSetupHarness } from "./helpers/cloudflare-setup-harness";
@@ -57,7 +58,9 @@ describe("Cloudflare setup", () => {
   });
 
   it("works without the search index when the user declines it", async () => {
-    const res = await s.connect({ scopes: "d1.write workers-scripts.write" });
+    const res = await s.connect({
+      scopes: `${SCOPES.database} ${SCOPES.workers}`,
+    });
     expect(res.body.connection).toMatchObject({
       state: "CONNECTED",
       searchByMeaning: false,

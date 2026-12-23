@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
+import { SCOPES } from "../../src/lib/cloudflare/oauth";
 
 export const CLIENT = { id: "test-client", secret: "test/secret+value" };
-export const ALL_SCOPES = "d1.write workers-scripts.write vectorize.write";
+export const ALL_SCOPES = Object.values(SCOPES).join(" ");
 export const ACCOUNT_A = { id: "a".repeat(32), name: "Account A" };
 export const ACCOUNT_B = { id: "b".repeat(32), name: "Account B" };
 

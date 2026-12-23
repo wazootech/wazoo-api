@@ -482,7 +482,7 @@ export const getCloudflareConnection = <ThrowOnError extends boolean = false>(op
 /**
  * Start a Cloudflare sign-in
  *
- * The one way to connect, continue a failed setup, update and reconnect: what happens depends on the connection. Send the user to `url`. Cloudflare returns them to the console, which calls finishCloudflareSignIn with the same session. If they decline, Cloudflare returns `error=access_denied` without a code, and there is nothing to finish.
+ * The one way to connect, continue a failed setup, update and reconnect: what happens depends on the connection. Send the user to `url`. Cloudflare returns them to the console, which calls finishCloudflareSignIn with the same session. If they decline, Cloudflare returns `error=access_denied` without a code, and there is nothing to finish. Before sending the user away, tell them that the access covers every Worker, database and search index in the account they choose, that Wazoo installs, updates or removes only its own, and that Wazoo ends the access when the setup ends.
  */
 export const startCloudflareSignIn = <ThrowOnError extends boolean = false>(options: Options<StartCloudflareSignInData, ThrowOnError>): RequestResult<StartCloudflareSignInResponses, StartCloudflareSignInErrors, ThrowOnError> => (options.client ?? client).post<StartCloudflareSignInResponses, StartCloudflareSignInErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

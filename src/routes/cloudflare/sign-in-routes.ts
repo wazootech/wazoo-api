@@ -16,7 +16,7 @@ export const startSignInRoute = createRoute({
   operationId: "startCloudflareSignIn",
   summary: "Start a Cloudflare sign-in",
   description:
-    "The one way to connect, continue a failed setup, update and reconnect: what happens depends on the connection. Send the user to `url`. Cloudflare returns them to the console, which calls finishCloudflareSignIn with the same session. If they decline, Cloudflare returns `error=access_denied` without a code, and there is nothing to finish.",
+    "The one way to connect, continue a failed setup, update and reconnect: what happens depends on the connection. Send the user to `url`. Cloudflare returns them to the console, which calls finishCloudflareSignIn with the same session. If they decline, Cloudflare returns `error=access_denied` without a code, and there is nothing to finish. Before sending the user away, tell them that the access covers every Worker, database and search index in the account they choose, that Wazoo installs, updates or removes only its own, and that Wazoo ends the access when the setup ends.",
   "x-mint": { metadata: { title: "Start Cloudflare sign-in" } },
   request: { body: jsonBody(StartSignInBodySchema) },
   responses: {
