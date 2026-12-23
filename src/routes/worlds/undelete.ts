@@ -4,15 +4,13 @@ import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
-import { undeleteWorld } from "@wazootech/worlds-client";
-import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import {
   ErrorResponseSchema,
   WorldSingleSchema,
   worldIdParam,
   emailQuery,
 } from "../../lib/schemas";
-import { claimRestore, releaseRestore } from "./restore";
+import { claimRestore, releaseRestore, restoreInWorldsApi } from "./restore";
 import {
   currentUser,
   notFound,
@@ -71,7 +69,18 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         },
         400,
       );
-    if (existing.state !== "deleted") return notDeleted();
+    const failed = (message: string) =>
+      respond(c, { error: { code: "WORLD_UNDELETE_FAILED", message } }, 502);
+    if (existing.state !== "deleted") {
+      // It may be deleted in worlds-api only, with its own key. Here it is
+      // active and has a place, so restoring it takes no other one.
+      if (existing.state !== "active") return notDeleted();
+      const result = await restoreInWorldsApi(c.env, existing.world_id);
+      if (result === "active") return notDeleted();
+      return result === "restored"
+        ? respond(c, { world: worldResource(existing) })
+        : failed(result.failure);
+    }
     if (
       existing.expire_time &&
       new Date(existing.expire_time).getTime() <= Date.now()
@@ -102,22 +111,10 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         ? worldLimitError(c, quota)
         : notDeleted();
     }
-    const res = await undeleteWorld({
-      client: worldsAdminClient(c.env),
-      path: { worldId: existing.world_id },
-    });
-    if (res.error) {
+    const result = await restoreInWorldsApi(c.env, existing.world_id);
+    if (typeof result === "object") {
       await releaseRestore(database, existing, claimedAt);
-      return respond(
-        c,
-        {
-          error: {
-            code: "WORLD_UNDELETE_FAILED",
-            message: worldsApiError(res),
-          },
-        },
-        502,
-      );
+      return failed(result.failure);
     }
 
     const row = await first<WorldRow>(

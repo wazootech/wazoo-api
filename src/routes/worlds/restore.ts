@@ -1,4 +1,7 @@
+import { getWorld, undeleteWorld } from "@wazootech/worlds-client";
+import type { Bindings } from "../../env";
 import type { Database } from "../../lib/db";
+import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import type { WorldRow } from "./shared";
 
 /**
@@ -49,4 +52,22 @@ export async function releaseRestore(
       claimedAt,
     )
     .run();
+}
+
+/**
+ * restoreInWorldsApi restores the world's data. `active` means that it was not
+ * deleted there: an earlier restore worked and its reply was lost, or nobody
+ * deleted it.
+ */
+export async function restoreInWorldsApi(
+  env: Bindings,
+  worldId: string,
+): Promise<"restored" | "active" | { failure: string }> {
+  const request = { client: worldsAdminClient(env), path: { worldId } };
+  const restored = await undeleteWorld(request);
+  if (!restored.error) return "restored";
+  const { data } = await getWorld(request);
+  return data?.state === "active"
+    ? "active"
+    : { failure: worldsApiError(restored) };
 }

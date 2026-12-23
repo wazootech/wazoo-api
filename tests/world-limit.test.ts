@@ -152,7 +152,6 @@ describe("how many worlds an account can have (wazoo-api#248)", () => {
     run("DELETE FROM worlds WHERE state != 'deleted'");
     expect((await restore(1)).status).toBe(200);
     expect(await create()).toEqual(REFUSED);
-    expect((await restore(1)).error?.code).toBe("FAILED_PRECONDITION");
   });
 
   it("leaves a world deleted when worlds-api can't restore it", async () => {

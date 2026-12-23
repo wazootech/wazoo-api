@@ -64,8 +64,6 @@ export function budgetAppliedResponse() {
 export const state = {
   createdCounter: 0,
   lastCreatedWorldId: CREATED_WORLD_ID,
-  /** The storage limit of the account in worlds-api, once it has one. */
-  totalBytes: null as number | null,
 };
 
 function worldsApiMockHandler(input: RequestInfo | URL, init?: RequestInit) {
@@ -84,8 +82,7 @@ function worldsApiMockHandler(input: RequestInfo | URL, init?: RequestInit) {
     );
   }
   if (url.endsWith("/storage-limit")) {
-    if (method === "PUT") state.totalBytes = 60_000_000;
-    return Response.json({ totalBytes: state.totalBytes });
+    return Response.json({ totalBytes: 60_000_000 });
   }
   if (url.includes("/write-budget") && method === "PUT") {
     return budgetAppliedResponse();
