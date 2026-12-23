@@ -6,6 +6,7 @@ import { CloudflareApiError } from "./api";
 import { ConnectError, type ConnectErrorCode } from "./errors";
 import { install, markConnected } from "./install";
 import type { OAuthConfig } from "./oauth";
+import { noteAccess } from "./open-access";
 import { startSetup, type RunningSetup } from "./running-setup";
 import { takeSignIn, type Caller } from "./sign-ins";
 import { isSettingUp, readConnection } from "./store";
@@ -44,15 +45,27 @@ export async function finishSignIn(
   report: AccessReport,
 ): Promise<void> {
   const { userUid } = caller;
-  const signIn = await takeSignIn(env, caller, back.state);
-  const earlier = await readConnection(env, userUid);
-  if (isSettingUp(earlier)) throw new ConnectError("CLOUDFLARE_SETUP_RUNNING");
+  // First, so that a failure here doesn't use up the sign-in.
+  const endNote = await noteAccess(env, userUid, report);
+  const begin = async () => {
+    const signIn = await takeSignIn(env, caller, back.state);
+    const earlier = await readConnection(env, userUid);
+    if (isSettingUp(earlier)) {
+      throw new ConnectError("CLOUDFLARE_SETUP_RUNNING");
+    }
+    return { signIn, earlier };
+  };
+  const { signIn, earlier } = await begin().catch(async (error: unknown) => {
+    await endNote();
+    throw error;
+  });
   const pending: Pending = { changes: 0 };
   let setup: RunningSetup | undefined;
   try {
+    const codes = { code: back.code, codeVerifier: signIn.codeVerifier };
     const target = await withCloudflareAccess(
       config,
-      { code: back.code, codeVerifier: signIn.codeVerifier },
+      codes,
       report,
       async (access) => {
         const { api, deadline } = access;
@@ -66,7 +79,7 @@ export async function finishSignIn(
         const worlds = worldsConnections(env, userUid, pending, deadline);
         return install(access, { worlds, setup, stored, account, replaceKey });
       },
-    );
+    ).finally(endNote);
     const worlds = worldsConnections(env, userUid, pending);
     await activate(worlds, setup!, target, ACTIVATION.waitMs);
     const stored = await readConnection(env, userUid);
