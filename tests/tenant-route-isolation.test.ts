@@ -91,6 +91,21 @@ const OWNER_EXPECTED: Record<string, OwnerExpectation> = {
   },
 };
 
+const CLOUDFLARE = "/v1/users/me/cloudflare";
+for (const route of [
+  `GET ${CLOUDFLARE}`,
+  `POST ${CLOUDFLARE}/sign-in`,
+  `POST ${CLOUDFLARE}/finish`,
+  `POST ${CLOUDFLARE}/recheck`,
+  `POST ${CLOUDFLARE}/start-empty`,
+  `DELETE ${CLOUDFLARE}`,
+]) {
+  OWNER_EXPECTED[route] = {
+    status: 503,
+    why: "the Cloudflare sign-in is not configured in tests",
+  };
+}
+
 /** A body each route's schema accepts; $EMAIL is the email the caller names. */
 const BODIES: Record<string, unknown> = {
   "POST /v1/worlds": { displayName: "Probe" },
@@ -104,6 +119,9 @@ const BODIES: Record<string, unknown> = {
   "PUT /v1/users/me/embedding-providers/:provider": {
     apiKey: "probe".repeat(4),
   },
+  [`POST ${CLOUDFLARE}/sign-in`]: {},
+  [`POST ${CLOUDFLARE}/finish`]: { state: "s", code: "c" },
+  [`POST ${CLOUDFLARE}/start-empty`]: { lostWorlds: 0 },
   "DELETE /v1/users/me": { confirmationToken: VICTIM_DELETION_TOKEN },
   "POST /v1/worlds/:worldId/usage": { metric: "rows", quantity: 1 },
   "PUT /v1/admin/users/:userUid/plan": { plan: "pro" },
