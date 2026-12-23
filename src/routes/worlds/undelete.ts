@@ -123,6 +123,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
     );
     if (!claimed) {
       const current = await worldForUser(c, user.uid, worldId);
+      if (current) requireNoPlatformSuspension(c, current);
       return current?.state === "deleted"
         ? worldLimitError(c, quota)
         : notDeleted();

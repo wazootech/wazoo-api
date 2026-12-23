@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TestD1 } from "./helpers/d1-test-adapter";
 import {
   ADMIN_TOKEN,
@@ -158,6 +158,28 @@ describe("a suspension by the platform", () => {
       };
       expect(await call(h.sessionToken, "POST", "/undelete")).toBe(403);
       suspended();
+    });
+
+    it("holds when an earlier restore arrives late", async () => {
+      await call(h.sessionToken, "DELETE");
+      // Between reading the world and claiming the restore, both change it.
+      const prepare = h.env.DB.prepare.bind(h.env.DB);
+      const spy = vi.spyOn(h.env.DB, "prepare");
+      spy.mockImplementation((sql: string) => {
+        if (sql.startsWith("UPDATE worlds SET state = 'active'")) {
+          spy.mockRestore();
+          const db = new DatabaseSync((h.env.DB as TestD1).path);
+          db.exec("UPDATE worlds SET suspended_by_platform = 1");
+          db.close();
+        }
+        return prepare(sql);
+      });
+      expect(await call(h.sessionToken, "POST", "/undelete")).toBe(403);
+      expect(calls).not.toContain("undelete");
+      expect(state()).toBe("deleted");
+      expect(read("SELECT suspended_by_platform FROM worlds")).toEqual([1]);
+      expect(await call(ADMIN_TOKEN, "POST", "/undelete")).toBe(200);
+      expect(state()).toBe("active");
     });
 
     it("keeps the state when worlds-api can't resume the world", async () => {

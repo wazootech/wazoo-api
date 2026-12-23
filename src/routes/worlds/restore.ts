@@ -8,7 +8,8 @@ import type { WorldRow } from "./shared";
 /**
  * claimRestore marks a deleted world active if the account has room for it. The
  * count is part of the update, so parallel restores and creates can't pass the
- * limit together. Resolves false at the limit. Omit maxWorlds for no limit.
+ * limit together. Resolves false at the limit, or if the platform suspended the
+ * world. Omit maxWorlds for an admin, who may restore it in both cases.
  */
 export async function claimRestore(
   database: Database,
@@ -27,7 +28,7 @@ export async function claimRestore(
   const { changes } = await database
     .prepare(
       "UPDATE worlds SET state = 'active', suspended_by_platform = 0, delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'deleted'" +
-        (room ? ` AND ${room.sql}` : ""),
+        (room ? ` AND suspended_by_platform = 0 AND ${room.sql}` : ""),
     )
     .bind(at, world.user_uid, world.world_id, ...(room?.args ?? []))
     .run();
