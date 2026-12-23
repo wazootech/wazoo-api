@@ -15,6 +15,8 @@ export type RunningSetup = {
   requireCurrent(): Promise<void>;
   save(values: Partial<ConnectionRow>): Promise<void>;
   saveResources(row: ResourcesRow): Promise<void>;
+  /** Records when the user gave up a connection's worlds, or that they didn't. */
+  saveStartEmpty(connectionId: string, time: string | null): Promise<void>;
   /** Saves the result and lets the next setup start. */
   end(values: Partial<ConnectionRow>): Promise<void>;
 };
@@ -64,6 +66,12 @@ export async function startSetup(
           row.worker_names,
           row.address,
         ],
+      ),
+    saveStartEmpty: (connectionId, time) =>
+      write(
+        `UPDATE cloudflare_resources SET start_empty_time = ? WHERE connection_id = ?
+         AND user_uid = (SELECT user_uid FROM cloudflare_connections WHERE ${CURRENT})`,
+        [time, connectionId],
       ),
     end: (values) =>
       save(

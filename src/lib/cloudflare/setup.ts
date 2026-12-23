@@ -77,7 +77,7 @@ export async function finishSignIn(
     const unfinished =
       isUnfinished(earlier?.row) || !!connection.removedWorldIds?.length;
     const rest = unfinished
-      ? await removeGivenUp(env, userUid, worlds, stored)
+      ? await removeGivenUp(env, userUid, { worlds, setup: setup!, stored })
       : {};
     await setup!.end({ ...connected, ...rest });
   } catch (cause) {

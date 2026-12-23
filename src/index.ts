@@ -89,10 +89,13 @@ export const openApiDocOptions = {
 
 app.doc("/openapi.json", openApiDocOptions);
 
-/** The Worker: the API, and two hourly checks. The first one never throws. */
+/** The Worker: the API, and two hourly checks. The alert goes first. */
 export default Object.assign(app, {
   scheduled: async (_event: unknown, env: Bindings) => {
-    await finishGivenUp(env);
-    await alertOnDatabaseSize(env);
+    try {
+      await alertOnDatabaseSize(env);
+    } finally {
+      await finishGivenUp(env);
+    }
   },
 });

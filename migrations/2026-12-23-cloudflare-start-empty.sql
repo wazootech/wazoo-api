@@ -1,0 +1,13 @@
+-- Adds when a user confirmed to give up the worlds of a lost database
+-- (wazoo-api#247). Only worlds from before that time may be removed.
+--
+-- Precondition: 2026-12-23-cloudflare-connections.sql. Run once per database
+-- (preview first, then prod). SQLite has no ADD COLUMN IF NOT EXISTS: a
+-- "duplicate column name" error means it was already applied.
+--
+-- Deploy order: before or after the code, but BEFORE setting
+-- CLOUDFLARE_CONNECT_ENABLED to "true". Until it runs, "start empty" fails with
+-- a 500 before it changes anything, and nothing else needs the column.
+--
+-- Rollback: roll back the code and leave the column. Older code ignores it.
+ALTER TABLE cloudflare_resources ADD COLUMN start_empty_time TEXT;

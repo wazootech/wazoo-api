@@ -16,13 +16,15 @@ export async function alone(
     worlds: WorldsConnections,
     setup: RunningSetup,
   ) => Promise<Partial<ConnectionRow>>,
+  deadline?: AbortSignal,
 ): Promise<void> {
   const account = { id: row.account_id, name: row.account_name };
   const pending: Pending = { changes: 0 };
   const setup = await startSetup(env, userUid, account, pending);
   let result: Partial<ConnectionRow> = {};
   try {
-    result = await work(worldsConnections(env, userUid, pending), setup);
+    const worlds = worldsConnections(env, userUid, pending, deadline);
+    result = await work(worlds, setup);
   } finally {
     await setup.end(result);
   }

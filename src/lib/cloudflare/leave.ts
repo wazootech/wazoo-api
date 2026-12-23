@@ -44,14 +44,15 @@ export async function recheck(env: Bindings, userUid: string): Promise<void> {
   if (!stored || !id || !address || stored.row.disconnect_time) {
     throw new ConnectError("CLOUDFLARE_SIGN_IN_NEEDED");
   }
-  await alone(env, userUid, stored, async (worlds) => {
+  await alone(env, userUid, stored, async (worlds, setup) => {
     const { connection } = await worlds.activate(id, address);
     const { removedWorldIds = [] } = connection;
     const connected = markConnected(stored, stored.row.account_id);
     if (!isUnfinished(stored.row) && removedWorldIds.length === 0) {
       return connected;
     }
-    const rest = await removeGivenUp(env, userUid, worlds, stored);
+    const running = { worlds, setup, stored };
+    const rest = await removeGivenUp(env, userUid, running);
     return { ...connected, ...rest };
   });
 }
@@ -71,8 +72,12 @@ export async function startEmpty(
     throw new ConnectError("CLOUDFLARE_DATABASE_NOT_LOST");
   }
   const { problem } = stored.row;
+  const before = stored.resources?.start_empty_time ?? null;
   await alone(env, userUid, stored, async (worlds, setup) => {
     // First, so that the hourly check finds it whatever fails from here on.
+    // A repeat keeps the time: what was made since then was not given up.
+    const time = isUnfinished(stored.row) ? before : null;
+    await setup.saveStartEmpty(id, time ?? now());
     await setup.save({ problem: UNFINISHED });
     try {
       await worlds.startEmpty(id, address, lostWorlds);
@@ -80,11 +85,15 @@ export async function startEmpty(
       // Without a clear answer, worlds-api may have done it.
       const refused =
         error instanceof ConnectError && error.code !== "WORLDS_UNAVAILABLE";
-      if (refused) await setup.save({ problem });
+      if (refused) {
+        await setup.saveStartEmpty(id, before);
+        await setup.save({ problem });
+      }
       throw error;
     }
     const connected = markConnected(stored, stored.row.account_id);
-    const rest = await removeGivenUp(env, userUid, worlds, stored);
+    const running = { worlds, setup, stored };
+    const rest = await removeGivenUp(env, userUid, running);
     return { ...connected, ...rest };
   });
 }
