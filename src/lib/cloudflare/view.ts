@@ -4,8 +4,10 @@ import { connectErrorMessage } from "./errors";
 import { accessUnconfirmedTime } from "./open-access";
 import { status } from "./status";
 import {
+  databaseIn,
   isSettingUp,
   readConnection,
+  type Database,
   type ResourcesRow,
   type StoredConnection,
 } from "./store";
@@ -52,16 +54,25 @@ async function readUpstream(
   return connections.find((one) => one.id === id);
 }
 
-/** What we created, or null when that is nothing. */
-function created(row: ResourcesRow | null): CloudflareConnection["resources"] {
+/** What we created, or null when that is nothing. `works` is whether it is in use. */
+function created(
+  row: ResourcesRow | null,
+  works = false,
+): CloudflareConnection["resources"] {
   if (!row) return null;
   const { resource_name: name } = row;
   const workerNames = JSON.parse(row.worker_names) as string[];
-  if (!row.database_request_time && !row.has_index && !workerNames.length) {
+  if (!row.database_name && !row.has_index && !workerNames.length) {
     return null;
   }
+  // The one with the worlds counts, not an empty one from after the loss.
+  const lost = works ? null : (row.lost_database ?? null);
+  const database = lost ? (JSON.parse(lost) as Database) : databaseIn(row);
+  const unused = JSON.parse(row.unused_databases) as Database[];
   return {
-    databaseName: row.database_request_time ? name : null,
+    databaseId: database?.id ?? null,
+    databaseName: database?.name ?? row.database_name,
+    unusedDatabaseNames: unused.map((one) => one.name),
     workerNames,
     indexName: row.has_index ? name : null,
   };
@@ -88,7 +99,7 @@ export async function connectionView(
     },
     accountId: row.account_id,
     accountName: row.account_name,
-    resources: created(stored.resources),
+    resources: created(stored.resources, state === "CONNECTED"),
     earlierAccounts: stored.earlier.flatMap((one) => {
       const resources = created(one);
       const { account_id: accountId, account_name: accountName } = one;

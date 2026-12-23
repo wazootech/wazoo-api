@@ -130,3 +130,13 @@ that we don't know to have ended. The connection's status reads it.
 **Run this before deploying the code that ships with it** (the preview database
 first, then prod). Until it runs, finishing a Cloudflare sign-in fails with a
 500 before the sign-in is used up, and everything else works. Running it again changes nothing.
+
+## 2026-12-23-cloudflare-database-names.sql
+
+Adds four columns to `cloudflare_resources`: the name of the database, the one
+that was lost, unused ones, and when Wazoo last looked for them.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod), and before anybody connects. Until it runs, connecting fails
+with a 500 and everything else works. A "duplicate column name" error means that
+this column is already there.

@@ -60,7 +60,7 @@ export const ERRORS = {
   ],
   CLOUDFLARE_DATABASE_LOST: [
     409,
-    "The Wazoo database was deleted or emptied in Cloudflare. A deleted one can be restored there within 7 days after it was deleted. Restore it, then connect Cloudflare again. If you start empty instead, you give up its worlds for good.",
+    "The Wazoo database was deleted or emptied in Cloudflare. Restore it there, under any name, then connect Cloudflare again. A deleted one can be restored within 7 days after it was deleted. If you start empty instead, you give up its worlds for good.",
   ],
   CLOUDFLARE_DATABASE_MISMATCH: [
     502,
@@ -90,6 +90,10 @@ export const ERRORS = {
   CLOUDFLARE_SIGN_IN_NEEDED: [
     409,
     "Wazoo has no working connection to this Cloudflare account. Sign in to Cloudflare again.",
+  ],
+  CLOUDFLARE_LOOK_NEEDED: [
+    409,
+    "Connect Cloudflare again first, so that Wazoo can look for the old database once more. Then start empty within 15 minutes.",
   ],
   CLOUDFLARE_DATABASE_NOT_LOST: [
     409,

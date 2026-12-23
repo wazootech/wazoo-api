@@ -21,6 +21,7 @@ export type Answer = {
     error: { code: string; message: string; accessNotice?: string };
     connection: CloudflareConnection;
     accessNotice: string | null;
+    databaseRestored: boolean;
     cloudflareConnection: CloudflareConnection | null;
     confirmationToken: string;
     url: string;

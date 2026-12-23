@@ -58,16 +58,19 @@ export function registerCloudflareRoutes(app: OpenAPIHono<AppEnv>) {
     if (!config) return notAvailable(c);
     const back = c.req.valid("json");
     const report: AccessReport = { mayRemain: false };
-    const setup = finishSignIn(c.env, config, caller, back, report).then(() =>
-      audit(c, "cloudflare.connect", caller.userUid),
+    const setup = finishSignIn(c.env, config, caller, back, report).then(
+      async (restored) => {
+        await audit(c, "cloudflare.connect", caller.userUid);
+        return restored;
+      },
     );
     // Keeps it running for a while when the user closes the tab.
     c.executionCtx.waitUntil(setup.catch(() => {}));
     try {
-      await setup;
+      const databaseRestored = await setup;
       const connection = await connectionView(c.env, caller.userUid);
       const accessNotice = report.mayRemain ? ACCESS_NOTICE : null;
-      return respond(c, { connection, accessNotice });
+      return respond(c, { connection, accessNotice, databaseRestored });
     } catch (error) {
       if (!(error instanceof ConnectError)) throw error;
       if (report.mayRemain) error.accessNotice = ACCESS_NOTICE;

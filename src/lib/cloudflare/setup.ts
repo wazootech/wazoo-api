@@ -36,7 +36,8 @@ function toConnectError(error: unknown): ConnectError {
 /**
  * finishSignIn does the whole setup or update after the user comes back from
  * Cloudflare. Their access ends before we wait for the Worker to answer, so a
- * dropped request can't leave it open.
+ * dropped request can't leave it open. It returns whether it uses a database
+ * again that the user restored.
  */
 export async function finishSignIn(
   env: Bindings,
@@ -44,7 +45,7 @@ export async function finishSignIn(
   caller: Caller,
   back: { state: string; code: string },
   report: AccessReport,
-): Promise<void> {
+): Promise<boolean> {
   const { userUid } = caller;
   // First, so that a failure here doesn't use up the sign-in.
   const endNote = await noteAccess(env, userUid, report);
@@ -93,6 +94,7 @@ export async function finishSignIn(
       ? await removeGivenUp(env, userUid, { worlds, setup: setup!, stored })
       : {};
     await setup!.end({ ...connected, ...rest });
+    return target.database.restored;
   } catch (cause) {
     const error = toConnectError(cause);
     // The hourly check still needs an unfinished one.

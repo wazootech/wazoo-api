@@ -21,6 +21,9 @@ export type ConnectionRow = {
   disconnect_time: string | null;
 };
 
+/** Database is one that we made in the user's account. */
+export type Database = { id: string; name: string };
+
 /** ResourcesRow is what we created in one Cloudflare account. */
 export type ResourcesRow = {
   account_id: string;
@@ -28,12 +31,27 @@ export type ResourcesRow = {
   connection_id: string;
   resource_name: string;
   database_id: string | null;
-  database_request_time: string | null;
+  /** Random, and saved before we ask for the database. */
+  database_name: string | null;
+  /** The one that had the worlds, in JSON. Null while they are not lost. */
+  lost_database: string | null;
+  /** A JSON list of those that never had a world. */
+  unused_databases: string;
+  /** When we last looked for the databases, with the user's access. */
+  database_look_time: string | null;
   has_index: number;
   /** A JSON list. */
   worker_names: string;
   address: string | null;
 };
+
+/** databaseIn returns the database that the Worker uses, once it exists. */
+export const databaseIn = (
+  row: Pick<ResourcesRow, "database_id" | "database_name">,
+): Database | null =>
+  row.database_id && row.database_name
+    ? { id: row.database_id, name: row.database_name }
+    : null;
 
 /** StoredConnection is a connection, with what we created for it and before it. */
 export type StoredConnection = {

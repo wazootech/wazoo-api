@@ -196,7 +196,12 @@ export class FakeWorldsConnections {
       return "CONNECTOR_REFUSED";
     const database = this.boundDatabase(c);
     if (!database) return "CONNECTOR_UNREACHABLE";
-    if (c.database && c.database !== database) return "DATABASE_LOST";
+    const holds = this.cloudflare.databases.find(
+      ({ uuid }) => uuid === database,
+    )?.storageId;
+    if (c.database && c.database !== database && holds !== c.storageId) {
+      return "DATABASE_LOST";
+    }
     return this.objects.length > 0 ? "DATABASE_CHANGED" : null;
   }
 

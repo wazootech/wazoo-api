@@ -23,6 +23,9 @@ describe("Cloudflare setup", () => {
     expect(res.status).toBe(200);
     const [database] = s.cloudflare.databases;
     const name = database!.name;
+    const index = s.worlds.connections[0]!.name;
+    // So that a restored database is never in the way of a newer one.
+    expect(name).toMatch(new RegExp(`^${index}-[0-9a-f]{8}$`));
     const [workerName] = s.cloudflare.scripts.keys();
     expect(res.body.connection).toMatchObject({
       state: "CONNECTED",
@@ -30,9 +33,11 @@ describe("Cloudflare setup", () => {
       accountId: ACCOUNT_A.id,
       accountName: ACCOUNT_A.name,
       resources: {
+        databaseId: database!.uuid,
         databaseName: name,
+        unusedDatabaseNames: [],
         workerNames: [workerName],
-        indexName: name,
+        indexName: index,
       },
       earlierAccounts: [],
       oldWorkers: [],
@@ -44,14 +49,14 @@ describe("Cloudflare setup", () => {
     expect(worker().metadata.bindings).toEqual([
       { type: "d1", name: "DB", id: database!.uuid },
       { type: "plain_text", name: "KEYS", text: expect.any(String) },
-      { type: "vectorize", name: "VECTORS", index_name: name },
+      { type: "vectorize", name: "VECTORS", index_name: index },
     ]);
     expect(worker().metadata.observability).toEqual({ enabled: false });
     expect(worker().subdomain).toEqual({
       enabled: true,
       previews_enabled: false,
     });
-    expect(s.cloudflare.indexes.get(name)!.metadata).toEqual(["world_id"]);
+    expect(s.cloudflare.indexes.get(index)!.metadata).toEqual(["world_id"]);
     expect(s.worlds.connections[0]!.address).toBe(
       `https://${workerName}.example.workers.dev`,
     );
@@ -118,8 +123,6 @@ describe("Cloudflare setup", () => {
     };
 
     s.cloudflare.databases = [theirs];
-    expect((await s.connect()).body).toMatchObject(taken);
-    s.cloudflare.databases = [];
     s.cloudflare.indexes.set(name, { description: "theirs", metadata: [] });
     expect((await s.connect()).body).toMatchObject(taken);
     s.cloudflare.indexes.clear();
@@ -132,11 +135,11 @@ describe("Cloudflare setup", () => {
       indexName: null,
     });
 
-    // A replaced database isn't ours either.
+    // A database that only has our name stays as it is, next to ours.
     s.cloudflare.scripts.clear();
     expect((await s.connect()).status).toBe(200);
-    s.cloudflare.databases = [theirs];
-    expect((await s.connect()).body).toMatchObject(taken);
+    expect(s.cloudflare.databases).toEqual([theirs, expect.anything()]);
+    expect(binding("DB")!.id).toBe(s.cloudflare.databases[1]!.uuid);
   });
 
   it("says when the plan allows no more", async () => {

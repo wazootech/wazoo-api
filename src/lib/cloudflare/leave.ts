@@ -4,7 +4,12 @@ import { alone } from "./alone";
 import { ConnectError, type ConnectErrorCode } from "./errors";
 import { removeGivenUp } from "./given-up";
 import { markConnected } from "./install";
-import { UNFINISHED, isUnfinished, readConnection } from "./store";
+import {
+  UNFINISHED,
+  isUnfinished,
+  readConnection,
+  type StoredConnection,
+} from "./store";
 import { PLAN_LIMITS } from "./plan-limits";
 import { isGone, type WorldsConnections } from "./worlds-api";
 
@@ -66,6 +71,24 @@ const NOTHING_DONE = new Set<ConnectErrorCode>([
   "CLOUDFLARE_NOT_AVAILABLE",
 ]);
 
+/** How long a look for the lost database counts. Only a sign-in lets us look. */
+export const LOOK_MS = 15 * 60 * 1000;
+
+/**
+ * Refuses when the lost database could be back: Cloudflare can restore it at any
+ * time, and here we have no access to see it. An emptied one needs no look,
+ * because worlds-api asks it right before.
+ */
+function requireLook({ row, resources }: StoredConnection): void {
+  const since = new Date(Date.now() - LOOK_MS).toISOString();
+  const looked = (resources?.database_look_time ?? "") > since;
+  // After a failed setup, the Worker may still use another database than ours.
+  const unsure = row.problem === "CLOUDFLARE_WORKER_UNREACHABLE";
+  if (unsure || (resources?.lost_database && !looked)) {
+    throw new ConnectError("CLOUDFLARE_LOOK_NEEDED");
+  }
+}
+
 /** nothingDone says whether "start empty" surely gave up nothing before it failed. */
 async function nothingDone(
   error: unknown,
@@ -97,6 +120,9 @@ export async function startEmpty(
   }
   const { problem } = stored.row;
   await alone(env, userUid, stored, async (worlds, setup) => {
+    // Read again: a sign-in may have found the database until now.
+    const latest = await readConnection(env, userUid);
+    if (latest) requireLook(latest);
     // First, so that the hourly check finds it whatever fails from here on.
     await setup.save({ problem: UNFINISHED });
     try {

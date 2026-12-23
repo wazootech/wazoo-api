@@ -47,6 +47,10 @@ export const FinishResponseSchema = z
   .object({
     connection: CloudflareConnectionSchema,
     accessNotice: z.string().nullable().openapi({ description: ACCESS_NOTICE }),
+    databaseRestored: z.boolean().openapi({
+      description:
+        "Whether Wazoo found the deleted database again and uses it, with its worlds, instead of a newer empty one. Tell the user.",
+    }),
   })
   .openapi("FinishedCloudflareSignIn");
 
