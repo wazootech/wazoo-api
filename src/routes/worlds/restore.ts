@@ -69,9 +69,9 @@ export async function restoreInWorldsApi(
 ): Promise<"restored" | "active" | RestoreRefusal> {
   const request = { client: worldsAdminClient(env), path: { worldId } };
   const restored = await undeleteWorld(request);
-  if (!restored.error) return "restored";
-  const { data, response } = await getWorld(request);
-  return data?.state === "active"
+  if (!restored.error && restored.response?.ok) return "restored";
+  const read = await getWorld(request);
+  return read.data?.state === "active"
     ? "active"
-    : restoreRefusal(restored, response?.status !== 404);
+    : restoreRefusal(restored, read);
 }

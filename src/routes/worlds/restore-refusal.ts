@@ -10,28 +10,54 @@ export interface RestoreRefusal {
   error: { code: string; message: string; retryable?: boolean };
 }
 
+type Result = { error?: unknown; response?: Response };
+
+/**
+ * Whether worlds-api itself says this about a world. Its code is the same for an
+ * unknown route, so the message must match too; a code of its own would be better.
+ */
+function saysNotFound(result: Result, message: string): boolean {
+  const detail = worldsApiErrorDetail(result);
+  return (
+    result.response?.status === 404 &&
+    detail.code === "NOT_FOUND" &&
+    detail.message === message
+  );
+}
+
 /**
  * restoreRefusal passes on why worlds-api refused a restore when that is about
- * the world, so that nobody takes it for an outage. `exists` is whether
- * worlds-api still has the world. Everything else is a failure on our side.
+ * the world, so that nobody takes it for an outage. `read` is its answer when
+ * asked for the world after that. Only if both say clearly that there is no such
+ * world, it is gone. Everything unclear is a failure on our side, and logged.
  */
-export function restoreRefusal(
-  result: { error?: unknown; response?: Response },
-  exists: boolean,
-): RestoreRefusal {
-  const { code, message } = worldsApiErrorDetail(result);
-  const status = result.response?.status;
+export function restoreRefusal(restored: Result, read: Result): RestoreRefusal {
+  const { code, message } = worldsApiErrorDetail(restored);
+  const status = restored.response?.status;
   if (status === 409 && code === "WORLD_RESTORE_BLOCKED") {
     return { status, error: { code, message } };
   }
-  if (status === 404 && !exists) {
+  if (
+    saysNotFound(restored, "Deleted world not found") &&
+    saysNotFound(read, "World not found")
+  ) {
     const gone = "This World's data no longer exists, so it can't be restored.";
     return { status: 410, error: { code: "WORLD_GONE", message: gone } };
   }
-  const unavailable = databaseUnavailable(result);
-  return unavailable
-    ? { status: 503, error: unavailable }
-    : { status: 502, error: { code: "WORLD_UNDELETE_FAILED", message } };
+  const unavailable = databaseUnavailable(restored);
+  if (unavailable) return { status: 503, error: unavailable };
+  console.error("worlds-api did not restore a world", {
+    status,
+    code,
+    message,
+  });
+  return {
+    status: 502,
+    error: {
+      code: "WORLD_UNDELETE_FAILED",
+      message: "Your World was not restored. Try again in a moment.",
+    },
+  };
 }
 
 /** respondRefusal answers with a refusal. */
