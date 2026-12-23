@@ -34,6 +34,9 @@ Worlds API cannot confirm it, the platform returns 502 and keeps the World
 suspended. Repeat the suspension request to retry. Reactivation does not
 restore revoked keys.
 
+A World that was suspended with an admin token can only be reactivated with one.
+Its owner can delete it, but not restore it.
+
 Namespace-wide keys and keys for other Worlds are unaffected. Enforcing
 suspension for every data-plane request is tracked in [#22](https://github.com/wazootech/wazoo-api/issues/22).
 

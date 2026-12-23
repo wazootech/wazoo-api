@@ -113,3 +113,11 @@ of the database that has the world, which users don't see.
 first, then prod). Until it runs, creating and restoring worlds fails with a 500.
 A "duplicate column name" error means that statement is already applied. Existing
 worlds keep `NULL` and count as stored with us.
+
+## 2026-12-23-platform-suspension.sql
+
+Adds `worlds.suspended_by_platform`, which is 1 when an admin suspended a world.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod). Until it runs, changing and restoring worlds fails with a 500.
+A "duplicate column name" error means it is already applied.
