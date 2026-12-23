@@ -12,6 +12,7 @@ interface Answer {
   world?: { id: string; storage?: string };
   worlds?: { storage?: string }[];
   quota?: { limitQuantity: number };
+  error?: { code: string; message: string; retryable?: boolean };
 }
 
 describe("where a world is stored (worlds-api#331)", () => {
@@ -107,6 +108,25 @@ describe("where a world is stored (worlds-api#331)", () => {
     expect(refused.status).toBe(429);
     expect(refused.quota?.limitQuantity).toBe(10);
   });
+
+  it.each([true, false])(
+    "answers 503 when the database can't be used, retryable: %s",
+    async (retryable) => {
+      const message = "The connected database can't be used.";
+      const fallback = h.worldsApiMock.getMockImplementation() as typeof fetch;
+      h.worldsApiMock.mockImplementation((input, init) => {
+        const { url } = requestFromCall(input, init);
+        if (!url.endsWith("/worlds")) return fallback(input, init);
+        const error = { code: "SERVICE_UNAVAILABLE", message, retryable };
+        return Response.json({ error }, { status: 503 });
+      });
+      expect(await create()).toMatchObject({
+        status: 503,
+        error: { code: "WORLD_DATABASE_UNAVAILABLE", message, retryable },
+      });
+      expect((await call("GET", "/v1/worlds")).worlds).toEqual([]);
+    },
+  );
 
   it("restores a world to the place it was in", async () => {
     worldsApiSays("WAZOO");

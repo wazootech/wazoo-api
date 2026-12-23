@@ -39,6 +39,19 @@ export function worldLimit(env: Bindings): WorldLimit {
   };
 }
 
+/** isNewAccount is true for an account from after the start of the lower limits. */
+export async function isNewAccount(
+  env: Bindings,
+  userUid: string,
+): Promise<boolean> {
+  const user = await first<{ create_time: string }>(
+    db(env)
+      .prepare("SELECT create_time FROM users WHERE uid = ?")
+      .bind(userUid),
+  );
+  return !user || user.create_time >= worldLimit(env).since;
+}
+
 /**
  * maxWorldsOf is how many worlds an account can have on our storage. It is the
  * only place that decides this. A connected Cloudflare account will raise it to MAX_WORLDS
@@ -48,11 +61,7 @@ export async function maxWorldsOf(
   c: Context<AppEnv>,
   userUid: string,
 ): Promise<number> {
-  const user = await first<{ create_time: string }>(
-    db(c.env)
-      .prepare("SELECT create_time FROM users WHERE uid = ?")
-      .bind(userUid),
-  );
-  const { newAccountWorlds, since } = worldLimit(c.env);
-  return user && user.create_time < since ? MAX_WORLDS : newAccountWorlds;
+  return (await isNewAccount(c.env, userUid))
+    ? worldLimit(c.env).newAccountWorlds
+    : MAX_WORLDS;
 }
