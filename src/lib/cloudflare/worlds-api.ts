@@ -13,6 +13,12 @@ import {
  */
 export type Pending = { changes: number };
 
+/** Confirmed is what no longer exists, so that worlds-api can forget its name. */
+export type Confirmed = {
+  deletedWorkers?: string[];
+  removedWorldIds?: string[];
+};
+
 /** isGone says whether worlds-api has no such connection, or no longer. */
 export const isGone = (error: unknown): boolean =>
   error instanceof ConnectError && error.code === "CLOUDFLARE_SIGN_IN_NEEDED";
@@ -35,7 +41,7 @@ export function worldsConnections(
     const limits = [AbortSignal.timeout(15_000)];
     if (deadline) limits.push(deadline);
     // A late activation is safe: it can only choose the Worker we just uploaded,
-    // and confirm old Workers that are surely gone.
+    // and confirm what is surely gone.
     const counts = method !== "GET" && !path.endsWith("/activate");
     try {
       deadline?.throwIfAborted();
@@ -73,10 +79,10 @@ export function worldsConnections(
     list: () => call<{ connections: UpstreamConnection[] }>("GET", ""),
     prepare: (cloudflareAccountId: string, replaceKey: boolean) =>
       call<Prepared>("POST", "", { cloudflareAccountId, replaceKey }),
-    activate: (id: string, address: string, deletedWorkers?: string[]) =>
+    activate: (id: string, address: string, done: Confirmed = {}) =>
       call<{ connection: UpstreamConnection }>("POST", `${one(id)}/activate`, {
         address,
-        deletedWorkers,
+        ...done,
       }),
     get: (id: string) =>
       call<{ connection: UpstreamConnection }>("GET", one(id)),

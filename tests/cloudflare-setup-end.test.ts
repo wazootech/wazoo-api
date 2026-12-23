@@ -127,4 +127,12 @@ describe("how a Cloudflare setup ends", () => {
     });
     h.signIn.live.clear();
   });
+
+  it("asks for a new sign-in when the key was replaced meanwhile", async () => {
+    await s.connect();
+    s.worlds.handle = async () =>
+      Response.json({ error: { code: "INVALID_ADDRESS" } }, { status: 400 });
+    const { body } = await h.call("POST", `${CLOUDFLARE}/recheck`);
+    expect(body.error.code).toBe("CLOUDFLARE_SIGN_IN_NEEDED");
+  });
 });

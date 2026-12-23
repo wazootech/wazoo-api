@@ -5,7 +5,12 @@ import type { Target } from "./activate";
 import type { CloudflareAccount } from "./errors";
 import { ensureDatabase, ensureIndex, type Place } from "./resources";
 import type { RunningSetup } from "./running-setup";
-import type { ResourcesRow, StoredConnection } from "./store";
+import {
+  isUnfinished,
+  type ConnectionRow,
+  type ResourcesRow,
+  type StoredConnection,
+} from "./store";
 import {
   removeOldWorkers,
   requireOwnWorker,
@@ -35,10 +40,15 @@ const NOTHING_YET = {
 export function markConnected(
   { row }: StoredConnection,
   accountId: string,
-): { problem: null; connect_time: string; disconnect_time: null } {
+): Pick<ConnectionRow, "problem" | "connect_time" | "disconnect_time"> {
   const since =
     row.account_id === accountId && !row.disconnect_time && row.connect_time;
-  return { problem: null, connect_time: since || now(), disconnect_time: null };
+  return {
+    // The hourly check still needs this one.
+    problem: isUnfinished(row) ? row.problem : null,
+    connect_time: since || now(),
+    disconnect_time: null,
+  };
 }
 
 /**

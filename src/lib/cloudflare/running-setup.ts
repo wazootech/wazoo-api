@@ -70,7 +70,7 @@ export async function startSetup(
         // worlds-api may still make a change that we stopped waiting for. The
         // setup then keeps its time, so that nothing else runs until that is over.
         pending.changes > 0
-          ? values
+          ? { setup_id: setupId, ...values }
           : { ...values, setup_id: null, setup_expire_time: null },
       ),
   };

@@ -48,7 +48,7 @@ export const startEmptyRoute = createRoute({
   operationId: "startEmptyCloudflareDatabase",
   summary: "Give up the worlds of a deleted database and start empty",
   description:
-    "Only for the state DATABASE_LOST, after the user reconnected and explicitly confirmed it. Removes the lost worlds from the account for good and uses the new, empty database. A normal reconnect never does this.",
+    "Only for the state DATABASE_LOST, after the user reconnected and explicitly confirmed it. Removes the lost worlds from the account for good and uses the new, empty database. A normal reconnect never does this. It can be repeated. When Wazoo could not remove all of them from its list, it still answers 200, with CLOUDFLARE_START_EMPTY_UNFINISHED in `problem`, and finishes by itself.",
   "x-mint": { metadata: { title: "Start empty after a lost database" } },
   request: { body: jsonBody(StartEmptyBodySchema) },
   responses: {

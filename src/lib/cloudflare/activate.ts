@@ -35,7 +35,7 @@ export async function activate(
   for (;;) {
     await setup.requireCurrent();
     try {
-      return (await worlds.activate(connectionId, address, deletedWorkers))
+      return (await worlds.activate(connectionId, address, { deletedWorkers }))
         .connection;
     } catch (error) {
       if (!isStarting(error) || Date.now() + ACTIVATION.retryMs > end)

@@ -12,7 +12,11 @@ type Connection = {
   address?: string;
   /** The database that has this connection's ID in it. */
   database?: string;
+  /** Names the database in use. Another one after starting empty. */
+  storageId?: string;
   worlds: string[];
+  /** Given up, until that is confirmed. */
+  removed: string[];
   /** Workers of replaced keys, until their deletion is confirmed. */
   replaced: string[];
   version?: string;
@@ -40,6 +44,14 @@ export class FakeWorldsConnections {
   /** Set to make the next prepare wait until it is called. */
   slowPrepare: { release: () => void } | null = null;
 
+  /** Whether worlds-api lacks its secret for the keys. */
+  notConfigured = false;
+  /** Fails the confirmation of given-up worlds. */
+  failConfirm = false;
+  /** Makes a change to a connection, but loses the answer. */
+  loseAnswer = false;
+  /** Gives up the worlds, but fails before the new database is ours. */
+  failClaim = false;
   /** Old Workers to name, when not the right ones. */
   named: string[] | null = null;
 
@@ -60,21 +72,36 @@ export class FakeWorldsConnections {
     if (!id) {
       const slow = this.slowPrepare;
       if (slow) await new Promise<void>((done) => (slow.release = done));
+      if (this.notConfigured) return no(503, "CONNECTIONS_NOT_CONFIGURED");
       if (this.deleted) return no(410, "NAMESPACE_DELETED");
       return this.prepare(body.cloudflareAccountId, body.replaceKey);
     }
     const connection = this.connections.find((c) => c.id === id);
     if (!connection) return no(404, "CONNECTION_NOT_FOUND");
     if (action === "activate") {
-      return this.activate(connection, body.address, body.deletedWorkers);
+      const { removedWorldIds } = body as { removedWorldIds?: string[] };
+      if (removedWorldIds && this.failConfirm) return no(503, "UNAVAILABLE");
+      const answer = this.activate(
+        connection,
+        body.address,
+        body.deletedWorkers,
+      );
+      if (!answer.ok || !removedWorldIds) return answer;
+      connection.removed = connection.removed.filter(
+        (id) => !removedWorldIds.includes(id),
+      );
+      return reply({ connection: this.show(connection) });
     }
     if (action === "start-empty") {
-      return this.startEmpty(connection, body.address, body.lostWorlds);
+      const { address, lostWorlds } = body;
+      const answer = this.startEmpty(connection, address, lostWorlds);
+      return this.loseAnswer ? new Response("", { status: 522 }) : answer;
     }
     if (req.method === "DELETE") {
       connection.state = "disconnected";
       connection.replaced.push(...connection.keys.map((k) => k.workerName));
       connection.keys = [];
+      if (this.loseAnswer) return new Response("", { status: 522 });
       return reply({ connection: this.show(connection) });
     }
     const code = this.checkCode ?? this.problem(connection);
@@ -103,7 +130,9 @@ export class FakeWorldsConnections {
       version: c.version,
       latestVersion: this.latestVersion,
       vectors: worker?.metadata.bindings.some((b) => b.name === "VECTORS"),
+      storageId: c.storageId,
       worlds: c.worlds.length,
+      removedWorldIds: c.removed,
       oldWorkers: this.named ?? c.replaced,
     };
   }
@@ -128,6 +157,7 @@ export class FakeWorldsConnections {
         keys: [],
         worlds: [],
         replaced: [],
+        removed: [],
       };
       this.connections.push(c);
     }
@@ -185,6 +215,7 @@ export class FakeWorldsConnections {
     c.state = code ? "blocked" : "active";
     c.address = address;
     c.database = this.boundDatabase(c);
+    c.storageId ??= crypto.randomUUID();
     c.replaced.push(...c.keys.slice(0, -1).map((k) => k.workerName));
     c.replaced = c.replaced.filter((name) => !deleted.includes(name));
     c.keys = c.keys.slice(-1);
@@ -193,12 +224,18 @@ export class FakeWorldsConnections {
   }
 
   private startEmpty(c: Connection, address: string, lost: number): Response {
-    if (this.problem(c) !== "DATABASE_LOST")
-      return no(409, "DATABASE_NOT_LOST");
+    const lostNow = this.problem(c) === "DATABASE_LOST";
+    if (c.removed.length > 0 && !lostNow) {
+      return reply({ connection: this.show(c), removedWorldIds: c.removed });
+    }
+    if (!lostNow) return no(409, "DATABASE_NOT_LOST");
     if (lost !== c.worlds.length) return no(409, "LOST_WORLDS_CHANGED");
+    // A repeat after a failure keeps the new one.
+    if (c.worlds.length > 0) c.storageId = crypto.randomUUID();
+    c.removed.push(...c.worlds.splice(0));
+    if (this.failClaim) return no(502, "CONNECTOR_UNREACHABLE");
     c.database = undefined;
     this.activate(c, address);
-    const removedWorldIds = c.worlds.splice(0);
-    return reply({ connection: this.show(c), removedWorldIds });
+    return reply({ connection: this.show(c), removedWorldIds: c.removed });
   }
 }

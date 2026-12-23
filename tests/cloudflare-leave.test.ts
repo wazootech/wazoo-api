@@ -24,7 +24,7 @@ describe("leaving a Cloudflare connection", () => {
     s.worlds.connections[0]!.worlds.push(...WORLDS);
     for (const id of [...WORLDS, "w_ours"]) {
       h.run(
-        `INSERT INTO worlds (world_id, user_uid, display_name) VALUES ('${id}', '${h.user.uid}', 'W')`,
+        `INSERT INTO worlds (world_id, user_uid, display_name, storage_location, storage_id) VALUES ('${id}', '${h.user.uid}', 'W', 'CLOUDFLARE', '${s.worlds.connections[0]!.storageId}')`,
       );
     }
   };

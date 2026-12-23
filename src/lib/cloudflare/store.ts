@@ -69,6 +69,13 @@ export async function readConnection(
   }
 }
 
+/** UNFINISHED marks a "start empty" whose worlds may still be in our list. */
+export const UNFINISHED = "CLOUDFLARE_START_EMPTY_UNFINISHED";
+
+/** isUnfinished says whether worlds that the user gave up may still be listed. */
+export const isUnfinished = (row?: ConnectionRow): boolean =>
+  row?.problem === UNFINISHED;
+
 /** isSettingUp says whether a setup is running now. */
 export const isSettingUp = (stored: StoredConnection | null): boolean =>
   !!stored?.row.setup_expire_time && stored.row.setup_expire_time > now();

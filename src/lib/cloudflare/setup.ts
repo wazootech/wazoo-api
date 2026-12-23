@@ -4,12 +4,13 @@ import { chooseAccount } from "./accounts";
 import { ACTIVATION, activate } from "./activate";
 import { CloudflareApiError } from "./api";
 import { ConnectError, type ConnectErrorCode } from "./errors";
+import { removeGivenUp } from "./given-up";
 import { install, markConnected } from "./install";
 import type { OAuthConfig } from "./oauth";
 import { noteAccess } from "./open-access";
 import { startSetup, type RunningSetup } from "./running-setup";
 import { takeSignIn, type Caller } from "./sign-ins";
-import { isSettingUp, readConnection } from "./store";
+import { isSettingUp, isUnfinished, readConnection } from "./store";
 import type { AccessReport } from "./tokens";
 import { worldsConnections, type Pending } from "./worlds-api";
 
@@ -81,14 +82,24 @@ export async function finishSignIn(
       },
     ).finally(endNote);
     const worlds = worldsConnections(env, userUid, pending);
-    await activate(worlds, setup!, target, ACTIVATION.waitMs);
+    const wait = ACTIVATION.waitMs;
+    const connection = await activate(worlds, setup!, target, wait);
     const stored = await readConnection(env, userUid);
     if (!stored) throw new ConnectError("CLOUDFLARE_SETUP_INTERRUPTED");
-    await setup!.end(markConnected(stored, stored.row.account_id));
+    const connected = markConnected(stored, stored.row.account_id);
+    const unfinished =
+      isUnfinished(earlier?.row) || !!connection.removedWorldIds?.length;
+    const rest = unfinished
+      ? await removeGivenUp(env, userUid, { worlds, setup: setup!, stored })
+      : {};
+    await setup!.end({ ...connected, ...rest });
   } catch (cause) {
     const error = toConnectError(cause);
+    // The hourly check still needs an unfinished one.
+    const keepsProblem =
+      WRONG_ACCOUNT.has(error.code) || isUnfinished(earlier?.row);
     await setup
-      ?.end(WRONG_ACCOUNT.has(error.code) ? {} : { problem: error.code })
+      ?.end(keepsProblem ? {} : { problem: error.code })
       // Another setup took over: its result counts, not this one's.
       .catch(() => {});
     throw error;
