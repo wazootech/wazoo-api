@@ -62,7 +62,7 @@ export const ERRORS = {
   ],
   CLOUDFLARE_DATABASE_MISMATCH: [
     502,
-    "The database in Cloudflare belongs to another Wazoo connection.",
+    "The database in Cloudflare is an old copy, or belongs to another Wazoo connection. Restore its newest state in Cloudflare, then check again.",
   ],
   CLOUDFLARE_WORKER_UNREACHABLE: [
     502,
