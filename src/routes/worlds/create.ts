@@ -7,11 +7,7 @@ import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { limitAccountStorage } from "../../lib/account-storage";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
-<<<<<<< HEAD
-import { maxWorldsOf } from "../../lib/world-limit";
-=======
-import { isNewAccount } from "../../lib/world-limit";
->>>>>>> world-limit
+import { isNewAccount, maxWorldsOf } from "../../lib/world-limit";
 import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";

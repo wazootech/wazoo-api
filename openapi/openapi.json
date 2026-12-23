@@ -2431,6 +2431,40 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The database for the World is lost or can't be reached (code WORLD_DATABASE_UNAVAILABLE). Nothing was created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean",
+                          "description": "Whether the same request can work later."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           }
         }
       }
