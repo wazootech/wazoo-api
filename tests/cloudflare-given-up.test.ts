@@ -22,6 +22,10 @@ describe("the worlds that a user gave up", () => {
         "SELECT world_id FROM worlds ORDER BY world_id",
       )
       .map(({ world_id }) => world_id);
+  const recorded = () =>
+    h.rows<{ problem: string | null }>(
+      "SELECT problem FROM cloudflare_connections",
+    )[0]!.problem;
   const connection = () => s.worlds.connections[0]!;
   const breakList = () =>
     h.run(
@@ -29,28 +33,32 @@ describe("the worlds that a user gave up", () => {
     );
   const repairList = () => h.run("DROP TRIGGER stop");
 
-  const startTime = () =>
-    h.rows<{ time: string | null }>(
-      "SELECT start_empty_time AS time FROM cloudflare_resources",
-    )[0]!.time;
-  const addWorld = (id: string, place = "CLOUDFLARE") =>
+  /** A world in the database that is in use now, or somewhere else. */
+  const addWorld = (id: string, place = "CLOUDFLARE", database?: null) => {
+    const { storageId } = connection();
+    const known = place === "CLOUDFLARE" && database !== null && storageId;
     h.run(
-      `INSERT INTO worlds (world_id, user_uid, display_name, storage_location) VALUES ('${id}', '${h.user.uid}', 'W', '${place}')`,
+      `INSERT INTO worlds (world_id, user_uid, display_name, storage_location, storage_id) VALUES ('${id}', '${h.user.uid}', 'W', '${place}', ${known ? `'${storageId}'` : "NULL"})`,
     );
+  };
 
   /** A connection whose database was deleted, and one world that is not in it. */
-  const loseDatabase = async () => {
+  const loseDatabase = async (emptied = false) => {
     await s.connect();
     connection().worlds.push(...LOST);
     for (const id of LOST) addWorld(id);
     addWorld("w_ours", "WAZOO");
-    s.cloudflare.databases = [];
+    if (emptied) connection().database = "without our mark";
+    else s.cloudflare.databases = [];
     await s.connect();
     expect((await s.status()).state).toBe("DATABASE_LOST");
   };
 
-  it("are removed and confirmed at once", async () => {
-    await loseDatabase();
+  it.each([
+    ["deleted", false],
+    ["emptied", true],
+  ])("are removed and confirmed at once when it was %s", async (_, emptied) => {
+    await loseDatabase(emptied);
     expect((await startEmpty(2)).body.connection.problem).toBeNull();
     expect((await s.status()).state).toBe("CONNECTED");
     expect(listed()).toEqual(["w_ours"]);
@@ -157,11 +165,7 @@ describe("the worlds that a user gave up", () => {
   it("stay when worlds-api refused or never got the request", async () => {
     await loseDatabase();
     expect((await startEmpty(1)).status).toBe(409);
-    expect(
-      h.rows(
-        "SELECT problem, start_empty_time AS time FROM cloudflare_connections JOIN cloudflare_resources USING (user_uid)",
-      ),
-    ).toEqual([{ problem: "CLOUDFLARE_DATABASE_LOST", time: null }]);
+    expect(recorded()).toBe("CLOUDFLARE_DATABASE_LOST");
     expect((await s.status()).state).toBe("DATABASE_LOST");
     s.worlds.down = true;
     expect((await startEmpty(2)).body.error.code).toBe("WORLDS_UNAVAILABLE");
@@ -210,35 +214,10 @@ describe("the worlds that a user gave up", () => {
     s.worlds.failConfirm = true;
     await startEmpty(2);
     s.worlds.failConfirm = false;
-    await new Promise((done) => setTimeout(done, 5));
     addWorld("w_new");
     connection().removed.push("w_new");
     await h.call("POST", `${CLOUDFLARE}/recheck`);
     expect(listed()).toEqual(["w_new", "w_ours"]);
-    expect(connection().removed).toEqual(["w_new"]);
-  });
-
-  it("are over once worlds-api has confirmed them", async () => {
-    await loseDatabase();
-    await startEmpty(2);
-    expect(startTime()).toBeNull();
-  });
-
-  it("keep the first time when the user repeats it before that", async () => {
-    await loseDatabase();
-    s.worlds.failConfirm = true;
-    await startEmpty(2);
-    const first = startTime();
-    expect(first).not.toBeNull();
-    await new Promise((done) => setTimeout(done, 5));
-    addWorld("w_new");
-    connection().removed.push("w_new");
-    await startEmpty(0);
-    expect(startTime()).toBe(first);
-    expect(listed()).toEqual(["w_new", "w_ours"]);
-    s.worlds.failConfirm = false;
-    await startEmpty(0);
-    expect(startTime()).toBeNull();
     expect(connection().removed).toEqual(["w_new"]);
   });
 
@@ -253,7 +232,6 @@ describe("the worlds that a user gave up", () => {
       await startEmpty(2);
       repair();
       s.worlds.failConfirm = false;
-      await new Promise((done) => setTimeout(done, 5));
       addWorld("w_new");
       connection().worlds.push("w_new");
       s.cloudflare.databases = [];
@@ -265,27 +243,53 @@ describe("the worlds that a user gave up", () => {
     },
   );
 
-  it("never include a world of a connection that we don't know", async () => {
+  it("never include one of another account that is still in use", async () => {
     await loseDatabase();
-    addWorld("w_other");
+    const other = { ...connection(), id: "con_other", storageId: "other" };
+    s.worlds.connections.push({ ...other, state: "disconnected", removed: [] });
+    h.run("UPDATE worlds SET storage_id = 'other' WHERE world_id = 'w_lost2'");
+    await startEmpty(2);
+    expect(listed()).toEqual(["w_lost2", "w_ours"]);
+  });
+
+  it("never include a world in use that an unknown connection names", async () => {
+    await s.connect();
+    addWorld("w_works");
     s.worlds.connections.push({
       ...connection(),
       id: "con_unknown",
       state: "disconnected",
-      worlds: [],
-      removed: ["w_other"],
+      storageId: "unknown",
+      removed: ["w_works"],
     });
-    await startEmpty(2);
-    expect(listed()).toEqual(["w_other", "w_ours"]);
+    h.run(
+      `UPDATE cloudflare_connections SET problem = '${UNFINISHED.problem.code}'`,
+    );
+    await finishGivenUp(h.env);
+    expect(listed()).toEqual(["w_works"]);
   });
 
-  it("can't be removed once it turned out that nothing was given up", async () => {
+  it("never include one that we can't tell the database of", async () => {
     await loseDatabase();
-    s.worlds.down = true;
-    await startEmpty(2);
-    s.worlds.down = false;
+    addWorld("w_unknown", "CLOUDFLARE", null);
+    connection().worlds.push("w_unknown");
+    expect((await startEmpty(3)).body.connection.problem).toBeNull();
+    expect(listed()).toEqual(["w_ours", "w_unknown"]);
+    expect(connection().removed).toEqual(["w_unknown"]);
+  });
+
+  it("are removed when it failed after worlds-api gave them up", async () => {
+    await loseDatabase();
+    s.worlds.failClaim = true;
+    expect((await startEmpty(2)).status).toBe(502);
+    expect(recorded()).toBe(UNFINISHED.problem.code);
     await finishGivenUp(h.env);
-    expect(startTime()).toBeNull();
+    expect(listed()).toEqual(["w_ours"]);
+    expect((await s.status()).state).toBe("DATABASE_LOST");
+    s.worlds.failClaim = false;
+    expect((await startEmpty(0)).body.connection.problem).toBeNull();
+    expect((await s.status()).state).toBe("CONNECTED");
+    expect(connection().removed).toEqual([]);
   });
 
   it("don't delay the hourly check of the database's size", async () => {
@@ -305,9 +309,7 @@ describe("the worlds that a user gave up", () => {
     await expect(run).rejects.toThrow();
     expect(paths[0]).toMatch(/database-size$/);
     expect(paths.at(-1)).toMatch(/connections$/);
-    expect(
-      (await h.rows("SELECT problem FROM cloudflare_connections"))[0],
-    ).toEqual({ problem: UNFINISHED.problem.code });
+    expect(recorded()).toBe(UNFINISHED.problem.code);
   }, 3000);
 
   it("says that connecting is off when worlds-api is not set up", async () => {

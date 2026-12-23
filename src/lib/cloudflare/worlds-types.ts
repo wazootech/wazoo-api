@@ -12,6 +12,8 @@ export type UpstreamConnection = {
   version?: string;
   latestVersion?: string;
   vectors?: boolean;
+  /** The database in use now. A lost one gets a new ID when the user starts empty. */
+  storageId?: string | null;
   /** Without the deleted ones. */
   worlds: number;
   /** Given up when the user started empty, until we confirm that our rows are gone. */

@@ -12,6 +12,8 @@ type Connection = {
   address?: string;
   /** The database that has this connection's ID in it. */
   database?: string;
+  /** Names the database in use. Another one after starting empty. */
+  storageId?: string;
   worlds: string[];
   /** Given up, until that is confirmed. */
   removed: string[];
@@ -48,6 +50,8 @@ export class FakeWorldsConnections {
   failConfirm = false;
   /** Makes a change to a connection, but loses the answer. */
   loseAnswer = false;
+  /** Gives up the worlds, but fails before the new database is ours. */
+  failClaim = false;
   /** Old Workers to name, when not the right ones. */
   named: string[] | null = null;
 
@@ -126,6 +130,7 @@ export class FakeWorldsConnections {
       version: c.version,
       latestVersion: this.latestVersion,
       vectors: worker?.metadata.bindings.some((b) => b.name === "VECTORS"),
+      storageId: c.storageId,
       worlds: c.worlds.length,
       removedWorldIds: c.removed,
       oldWorkers: this.named ?? c.replaced,
@@ -210,6 +215,7 @@ export class FakeWorldsConnections {
     c.state = code ? "blocked" : "active";
     c.address = address;
     c.database = this.boundDatabase(c);
+    c.storageId ??= crypto.randomUUID();
     c.replaced.push(...c.keys.slice(0, -1).map((k) => k.workerName));
     c.replaced = c.replaced.filter((name) => !deleted.includes(name));
     c.keys = c.keys.slice(-1);
@@ -224,9 +230,12 @@ export class FakeWorldsConnections {
     }
     if (!lostNow) return no(409, "DATABASE_NOT_LOST");
     if (lost !== c.worlds.length) return no(409, "LOST_WORLDS_CHANGED");
+    // A repeat after a failure keeps the new one.
+    if (c.worlds.length > 0) c.storageId = crypto.randomUUID();
+    c.removed.push(...c.worlds.splice(0));
+    if (this.failClaim) return no(502, "CONNECTOR_UNREACHABLE");
     c.database = undefined;
     this.activate(c, address);
-    c.removed.push(...c.worlds.splice(0));
     return reply({ connection: this.show(c), removedWorldIds: c.removed });
   }
 }

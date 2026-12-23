@@ -112,20 +112,3 @@ as worlds-api says when it creates the world.
 first, then prod). Until it runs, creating and restoring worlds fails with a 500.
 A "duplicate column name" error means it is already applied. Existing worlds keep
 `NULL` and count as stored with us.
-
-## 2026-12-23-cloudflare-start-empty.sql
-
-Adds `cloudflare_resources.start_empty_time`, when a user confirmed to give up the
-worlds of a lost database.
-
-**Run this after `2026-12-23-cloudflare-connections.sql` and before setting
-`CLOUDFLARE_CONNECT_ENABLED` to `true`** (the preview database first, then prod).
-The code can be deployed before or after:
-
-```sh
-pnpm exec wrangler d1 execute wazoo-api-preview --remote --file migrations/2026-12-23-cloudflare-start-empty.sql
-pnpm exec wrangler d1 execute wazoo-api --remote --file migrations/2026-12-23-cloudflare-start-empty.sql
-```
-
-A "duplicate column name" error means it is already applied. Older code ignores
-the column.

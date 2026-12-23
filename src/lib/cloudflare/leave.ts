@@ -1,7 +1,7 @@
 import type { Bindings } from "../../env";
 import { now } from "../db";
 import { alone } from "./alone";
-import { ConnectError } from "./errors";
+import { ConnectError, type ConnectErrorCode } from "./errors";
 import { removeGivenUp } from "./given-up";
 import { markConnected } from "./install";
 import { UNFINISHED, isUnfinished, readConnection } from "./store";
@@ -57,6 +57,14 @@ export async function recheck(env: Bindings, userUid: string): Promise<void> {
   });
 }
 
+/** The answers to "start empty" after which surely nothing was given up. */
+const NOTHING_DONE = new Set<ConnectErrorCode>([
+  "CLOUDFLARE_DATABASE_NOT_LOST",
+  "CLOUDFLARE_LOST_WORLDS_CHANGED",
+  "CLOUDFLARE_SIGN_IN_NEEDED",
+  "CLOUDFLARE_NOT_AVAILABLE",
+]);
+
 /**
  * startEmpty gives up the worlds of a deleted database, which the user confirmed.
  * It can be repeated. When the end fails, the hourly check finishes it.
@@ -72,23 +80,14 @@ export async function startEmpty(
     throw new ConnectError("CLOUDFLARE_DATABASE_NOT_LOST");
   }
   const { problem } = stored.row;
-  const before = stored.resources?.start_empty_time ?? null;
   await alone(env, userUid, stored, async (worlds, setup) => {
     // First, so that the hourly check finds it whatever fails from here on.
-    // A repeat keeps the first time: what was made since then was not given up.
-    // Unless the next database is lost too: then the user gives up those as well.
-    const check = before && (await worlds.get(id)).connection.check;
-    const lostAgain = check && !check.ok && check.code === "DATABASE_LOST";
-    await setup.saveStartEmpty(id, before && !lostAgain ? before : now());
     await setup.save({ problem: UNFINISHED });
     try {
       await worlds.startEmpty(id, address, lostWorlds);
     } catch (error) {
-      // Without a clear answer, worlds-api may have done it.
-      const refused =
-        error instanceof ConnectError && error.code !== "WORLDS_UNAVAILABLE";
-      if (refused) {
-        await setup.saveStartEmpty(id, before);
+      // After any other answer, worlds-api may have done it.
+      if (error instanceof ConnectError && NOTHING_DONE.has(error.code)) {
         await setup.save({ problem });
       }
       throw error;

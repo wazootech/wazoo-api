@@ -161,8 +161,5 @@ CREATE TABLE IF NOT EXISTS cloudflare_resources (
   worker_names TEXT NOT NULL DEFAULT '[]',
   -- Where the newest Worker answers.
   address TEXT,
-  -- When the user confirmed to give up the worlds of a lost database. Only
-  -- worlds from before it may be removed. NULL when that is over.
-  start_empty_time TEXT,
   PRIMARY KEY (user_uid, account_id)
 );

@@ -24,47 +24,50 @@ type Running = {
   stored: StoredConnection;
 };
 
-const warn = (what: string, error: unknown): false => {
-  const message = error instanceof Error ? error.message : "unknown";
-  console.error(what, { message });
-  return false;
-};
+const LOST = "CLOUDFLARE_DATABASE_LOST";
+
+const warn = (what: string, error: unknown) =>
+  console.error(what, {
+    message: error instanceof Error ? error.message : "unknown",
+  });
 
 /**
- * Removes our rows of the named worlds, and returns the names that are gone. The
- * statement itself allows only worlds in this user's own Cloudflare, made before
- * the user confirmed to give up this connection's worlds. Whatever else
- * worlds-api names stays, and is not confirmed.
+ * Removes our rows of the worlds that worlds-api names, and returns the names that
+ * are still there. The statement itself allows only worlds of this user, in their
+ * own Cloudflare, whose database we know and none of their connections still uses.
  */
 async function removeRows(
   env: Bindings,
   userUid: string,
-  { id, removedWorldIds = [] }: UpstreamConnection,
-): Promise<string[]> {
-  if (removedWorldIds.length === 0) return [];
-  const names = JSON.stringify(removedWorldIds);
-  await db(env)
-    .prepare(
-      `DELETE FROM worlds WHERE user_uid = ? AND storage_location = 'CLOUDFLARE'
-       AND world_id IN (SELECT value FROM json_each(?))
-       AND create_time <= (SELECT start_empty_time FROM cloudflare_resources
-                           WHERE user_uid = ? AND connection_id = ?)`,
-    )
-    .bind(userUid, names, userUid, id)
-    .run();
+  connections: UpstreamConnection[],
+): Promise<Set<string>> {
+  const named = connections.flatMap(
+    ({ removedWorldIds = [] }) => removedWorldIds,
+  );
+  if (named.length === 0) return new Set();
+  const names = JSON.stringify(named);
+  const inUse = connections.flatMap(({ storageId }) => storageId || []);
+  // Without any ID, worlds-api can't tell us what is in use.
+  if (inUse.length > 0) {
+    await db(env)
+      .prepare(
+        `DELETE FROM worlds WHERE user_uid = ? AND storage_location = 'CLOUDFLARE'
+         AND world_id IN (SELECT value FROM json_each(?))
+         AND storage_id IS NOT NULL
+         AND storage_id NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(userUid, names, JSON.stringify(inUse))
+      .run();
+  }
   const { results } = await db(env)
     .prepare(
       "SELECT world_id FROM worlds WHERE world_id IN (SELECT value FROM json_each(?))",
     )
     .bind(names)
     .all<{ world_id: string }>();
-  if (results.length > 0) {
-    console.error("worlds-api named worlds that were not given up", {
-      count: results.length,
-    });
-  }
-  const left = new Set(results.map(({ world_id }) => world_id));
-  return removedWorldIds.filter((name) => !left.has(name));
+  const count = results.length;
+  if (count > 0) console.error("kept worlds named as given up", { count });
+  return new Set(results.map(({ world_id }) => world_id));
 }
 
 /**
@@ -81,27 +84,23 @@ export async function removeGivenUp(
   try {
     const { connections } = await worlds.list();
     await setup.requireCurrent();
+    const left = await removeRows(env, userUid, connections);
     const own = connections.find(({ id }) => id === resources?.connection_id);
-    // Also the ones of an account that the user has left since then.
-    for (const one of connections) {
-      if (one !== own) await removeRows(env, userUid, one);
+    const named = own?.removedWorldIds ?? [];
+    if (own?.state !== "active" && own?.state !== "blocked") {
+      const lost = own?.state === "prepared" && named.length === 0;
+      return { problem: lost ? LOST : null };
     }
-    if (!own) return { problem: null };
-    const removedWorldIds = await removeRows(env, userUid, own);
-    const inUse = own.state === "active" || own.state === "blocked";
-    let over = removedWorldIds.length === 0;
-    if (!over && inUse && resources?.address) {
+    const { check } = (await worlds.get(own.id)).connection;
+    if (check && !check.ok && check.code === "DATABASE_LOST") {
+      return { problem: LOST };
+    }
+    const removedWorldIds = named.filter((name) => !left.has(name));
+    if (removedWorldIds.length > 0 && resources?.address) {
       // When it fails, the next activation names them again.
-      over = await worlds
+      await worlds
         .activate(own.id, resources.address, { removedWorldIds })
-        .then(() => true)
         .catch((error) => warn("could not confirm the lost worlds", error));
-    }
-    // Confirmed, or it never happened: from now on, nothing may be removed.
-    if (over) await setup.saveStartEmpty(own.id, null);
-    if (!inUse) {
-      const lost = own.state === "prepared" && !own.removedWorldIds?.length;
-      return { problem: lost ? "CLOUDFLARE_DATABASE_LOST" : null };
     }
     return { ...markConnected(stored, row.account_id), problem: null };
   } catch (error) {

@@ -33,8 +33,6 @@ export type ResourcesRow = {
   /** A JSON list. */
   worker_names: string;
   address: string | null;
-  /** When the user confirmed to give up the worlds of a lost database. */
-  start_empty_time?: string | null;
 };
 
 /** StoredConnection is a connection, with what we created for it and before it. */
