@@ -471,7 +471,7 @@ export const disconnectCloudflare = <ThrowOnError extends boolean = false>(optio
 /**
  * Show the connected Cloudflare account
  *
- * Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_CHANGED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.
+ * Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_ROWS_READ_LIMIT, CLOUDFLARE_ROWS_WRITTEN_LIMIT, CLOUDFLARE_DATABASE_FULL, CLOUDFLARE_STORAGE_FULL, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_CHANGED, CLOUDFLARE_DATABASE_MISMATCH or CLOUDFLARE_CHECK_FAILED (any other reason). The first five are limits of the Cloudflare plan, and a new sign-in does not help with them. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.
  */
 export const getCloudflareConnection = <ThrowOnError extends boolean = false>(options?: Options<GetCloudflareConnectionData, ThrowOnError>): RequestResult<GetCloudflareConnectionResponses, GetCloudflareConnectionErrors, ThrowOnError> => (options?.client ?? client).get<GetCloudflareConnectionResponses, GetCloudflareConnectionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -497,7 +497,7 @@ export const startCloudflareSignIn = <ThrowOnError extends boolean = false>(opti
 /**
  * Finish a Cloudflare sign-in and set up the connection
  *
- * Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. The answer can also have the state DATABASE_CHANGED, or `oldWorkers` that are left. If the request is dropped, `getCloudflareConnection` says how it went: SETTING_UP lasts 2 minutes at most. After an answer was lost, it lasts that long even when the setup already failed. Wazoo's access to the Cloudflare account ends when the setup ends, also after an error; `accessNotice` says when that could not be confirmed. Any error can be tried again with a new sign-in, without duplicates.
+ * Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. The answer can also have the state DATABASE_CHANGED, or `oldWorkers` that are left. If the request is dropped, `getCloudflareConnection` says how it went: SETTING_UP lasts 2 minutes at most. After an answer was lost, it lasts that long even when the setup already failed. Wazoo's access to the Cloudflare account ends when the setup ends, also after an error; `accessNotice` says when that could not be confirmed. Any error can be tried again with a new sign-in, without duplicates, but a limit of the Cloudflare plan has to be over first.
  */
 export const finishCloudflareSignIn = <ThrowOnError extends boolean = false>(options: Options<FinishCloudflareSignInData, ThrowOnError>): RequestResult<FinishCloudflareSignInResponses, FinishCloudflareSignInErrors, ThrowOnError> => (options.client ?? client).post<FinishCloudflareSignInResponses, FinishCloudflareSignInErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -512,7 +512,7 @@ export const finishCloudflareSignIn = <ThrowOnError extends boolean = false>(opt
 /**
  * Try the connection again without a Cloudflare sign-in
  *
- * For a new Worker that didn't answer in time, or a database that the user repaired (DATABASE_CHANGED). `oldWorkers` need a sign-in instead. Changes nothing in the Cloudflare account.
+ * For a new Worker that didn't answer in time, a database that the user repaired (DATABASE_CHANGED), or a limit of the Cloudflare plan that is over. `oldWorkers` need a sign-in instead. Changes nothing in the Cloudflare account.
  */
 export const recheckCloudflareConnection = <ThrowOnError extends boolean = false>(options?: Options<RecheckCloudflareConnectionData, ThrowOnError>): RequestResult<RecheckCloudflareConnectionResponses, RecheckCloudflareConnectionErrors, ThrowOnError> => (options?.client ?? client).post<RecheckCloudflareConnectionResponses, RecheckCloudflareConnectionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

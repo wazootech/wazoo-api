@@ -5,7 +5,8 @@ import { ConnectError, type ConnectErrorCode } from "./errors";
 import { removeGivenUp } from "./given-up";
 import { markConnected } from "./install";
 import { UNFINISHED, isUnfinished, readConnection } from "./store";
-import { isGone } from "./worlds-api";
+import { PLAN_LIMITS } from "./plan-limits";
+import { isGone, type WorldsConnections } from "./worlds-api";
 
 /**
  * disconnect deletes our key, and nothing in the user's account. It returns
@@ -65,6 +66,21 @@ const NOTHING_DONE = new Set<ConnectErrorCode>([
   "CLOUDFLARE_NOT_AVAILABLE",
 ]);
 
+/** nothingDone says whether "start empty" surely gave up nothing before it failed. */
+async function nothingDone(
+  error: unknown,
+  worlds: WorldsConnections,
+  id: string,
+): Promise<boolean> {
+  if (!(error instanceof ConnectError)) return false;
+  if (NOTHING_DONE.has(error.code)) return true;
+  if (!(error.code in PLAN_LIMITS)) return false;
+  // A limit can come before or after it. Given-up worlds are named until we confirm them.
+  const list = await worlds.list().catch(() => null);
+  const own = list?.connections.find((one) => one.id === id);
+  return own?.removedWorldIds?.length === 0;
+}
+
 /**
  * startEmpty gives up the worlds of a deleted database, which the user confirmed.
  * It can be repeated. When the end fails, the hourly check finishes it.
@@ -86,8 +102,9 @@ export async function startEmpty(
     try {
       await worlds.startEmpty(id, address, lostWorlds);
     } catch (error) {
-      // After any other answer, worlds-api may have done it.
-      if (error instanceof ConnectError && NOTHING_DONE.has(error.code)) {
+      // After any other answer, worlds-api may have done it. The earlier problem
+      // also says that the database is lost, which no check can see in a limit.
+      if (await nothingDone(error, worlds, id)) {
         await setup.save({ problem });
       }
       throw error;

@@ -94,6 +94,7 @@ export async function install(
     name,
     workerName,
     connectionId,
+    storageId: connection.storageId,
   };
   const address = await workerAddress(place);
   await requireOwnWorker(place);

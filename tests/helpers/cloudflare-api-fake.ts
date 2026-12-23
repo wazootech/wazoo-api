@@ -1,6 +1,12 @@
 import { reply, type Account } from "./cloudflare-fake";
 
-type Database = { uuid: string; name: string; created_at: string };
+type Database = {
+  uuid: string;
+  name: string;
+  created_at: string;
+  /** The ID in its table wazoo_connection, if it has one. */
+  storageId?: string;
+};
 type Script = {
   metadata: {
     main_module: string;
@@ -72,6 +78,14 @@ export class FakeCloudflareApi {
     if (req.method === "GET") {
       const part = url.searchParams.get("name") ?? "";
       return ok(this.databases.filter(({ name }) => name.includes(part)));
+    }
+    if (url.pathname.endsWith("/query")) {
+      const asked = this.databases.find(({ uuid }) =>
+        url.pathname.includes(`/${uuid}/`),
+      );
+      return asked?.storageId
+        ? ok([{ results: [{ id: asked.storageId }], success: true }])
+        : no(400, 7500, "no such table: wazoo_connection: SQLITE_ERROR");
     }
     const { name } = (await req.json()) as { name: string };
     if (this.databases.some((database) => database.name === name)) {

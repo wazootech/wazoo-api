@@ -86,7 +86,7 @@ export type User = {
  */
 export type CloudflareConnection = {
     /**
-     * NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DATABASE_CHANGED: the database has something that Wazoo did not create, so its worlds are not read or written until the user removes `databaseObjects` or restores the database, and recheckCloudflareConnection succeeds. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.
+     * NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. When `problem` is a limit of the Cloudflare plan, call recheckCloudflareConnection once the limit is over instead. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted or emptied in Cloudflare. The user can restore it there, a deleted one within 7 days, and connect again, or give up its worlds with startEmptyCloudflareDatabase. DATABASE_CHANGED: the database has something that Wazoo did not create, so its worlds are not read or written until the user removes `databaseObjects` or restores the database, and recheckCloudflareConnection succeeds. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.
      */
     state: 'NOT_CONNECTED' | 'SETTING_UP' | 'SETUP_FAILED' | 'CONNECTED' | 'UNREACHABLE' | 'DATABASE_LOST' | 'DATABASE_CHANGED' | 'DISCONNECTED';
     problem: CloudflareProblem;
@@ -2119,7 +2119,7 @@ export type FinishCloudflareSignInErrors = {
      */
     409: CloudflareError;
     /**
-     * CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes), CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_DATABASE_MISMATCH or WORLDS_UNAVAILABLE.
+     * CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes), CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_ROWS_READ_LIMIT, CLOUDFLARE_ROWS_WRITTEN_LIMIT, CLOUDFLARE_DATABASE_FULL, CLOUDFLARE_STORAGE_FULL, CLOUDFLARE_DATABASE_MISMATCH or WORLDS_UNAVAILABLE.
      */
     502: CloudflareError;
     /**

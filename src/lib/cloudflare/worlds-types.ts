@@ -59,6 +59,10 @@ const CODES: Record<string, ConnectErrorCode> = {
   // Our own secret is missing there, so trying again does not help.
   CONNECTIONS_NOT_CONFIGURED: "CLOUDFLARE_NOT_AVAILABLE",
   DAILY_LIMIT: "CLOUDFLARE_DAILY_LIMIT",
+  ROWS_READ_LIMIT: "CLOUDFLARE_ROWS_READ_LIMIT",
+  ROWS_WRITTEN_LIMIT: "CLOUDFLARE_ROWS_WRITTEN_LIMIT",
+  DATABASE_FULL: "CLOUDFLARE_DATABASE_FULL",
+  STORAGE_FULL: "CLOUDFLARE_STORAGE_FULL",
 };
 
 /** connectorProblem translates a code from worlds-api. */

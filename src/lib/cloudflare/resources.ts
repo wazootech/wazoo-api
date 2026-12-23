@@ -13,6 +13,8 @@ export type Place = {
   name: string;
   workerName: string;
   connectionId: string;
+  /** The random ID that worlds-api wrote into the connection's database. */
+  storageId?: string | null;
 };
 
 /** ifFound returns null when Cloudflare says that there is no such thing. */
@@ -38,14 +40,36 @@ type DatabaseProgress = Pick<
 >;
 
 /**
+ * holdsStorage says whether a database has the ID of the connection's storage.
+ * So the user restored the one they deleted, after we had made a new one.
+ */
+async function holdsStorage(
+  { api, storageId }: Place,
+  path: string,
+): Promise<boolean> {
+  if (!storageId) return false;
+  const sql = "SELECT id FROM wazoo_connection";
+  type Answer = { results?: { id?: unknown }[] };
+  try {
+    const { result } = await api<Answer[]>("POST", `${path}/query`, { sql });
+    return result[0]?.results?.[0]?.id === storageId;
+  } catch (error) {
+    // Most often it has no such table. Then it isn't ours.
+    if (error instanceof CloudflareApiError) return false;
+    throw error;
+  }
+}
+
+/**
  * ensureDatabase returns our database's ID, and creates it when there is none.
  * One that has our name but isn't ours is never used.
  */
 export async function ensureDatabase(
-  { api, accountId, name }: Place,
+  place: Place,
   progress: DatabaseProgress,
   save: (values: DatabaseProgress) => Promise<void>,
 ): Promise<string> {
+  const { api, accountId, name } = place;
   const path = `/accounts/${accountId}/d1/database`;
   type Database = { uuid: string; name: string; created_at: string };
   const { result } = await api<Database[]>(
@@ -63,7 +87,8 @@ export async function ensureDatabase(
       !progress.database_id &&
       asked !== null &&
       Date.parse(found.created_at) >= Date.parse(asked) - CLOCK_SKEW_MS;
-    if (!ours) throw new ConnectError("CLOUDFLARE_NAME_TAKEN");
+    if (!ours && !(await holdsStorage(place, `${path}/${found.uuid}`)))
+      throw new ConnectError("CLOUDFLARE_NAME_TAKEN");
     await save({ database_id: found.uuid, database_request_time: asked });
     return found.uuid;
   }
