@@ -27,7 +27,7 @@ export const recheckRoute = createRoute({
   operationId: "recheckCloudflareConnection",
   summary: "Try the connection again without a Cloudflare sign-in",
   description:
-    "For a new Worker that didn't answer in time, a database that the user repaired (DATABASE_CHANGED), or `oldWorkers` that they deleted themselves. Changes nothing in the Cloudflare account.",
+    "For a new Worker that didn't answer in time, or a database that the user repaired (DATABASE_CHANGED). `oldWorkers` need a sign-in instead. Changes nothing in the Cloudflare account.",
   "x-mint": { metadata: { title: "Recheck Cloudflare connection" } },
   responses: {
     200: connection,

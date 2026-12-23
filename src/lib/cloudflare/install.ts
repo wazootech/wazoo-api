@@ -105,11 +105,13 @@ export async function install(
     const wait = ACTIVATION.keyWaitMs;
     const { oldWorkers } = await activate(worlds, setup, target, wait);
     await setup.save(markConnected(stored, account.id));
-    const left = await removeOldWorkers(place, oldWorkers ?? [], workers);
+    const named = oldWorkers ?? [];
+    const { gone, left } = await removeOldWorkers(place, named, workers);
     await record({ worker_names: JSON.stringify(left) });
+    // The caller activates once more, which tells worlds-api that they are gone.
+    return { ...target, deletedWorkers: gone };
   } catch (error) {
     if (!isStarting(error)) throw error;
+    return target;
   }
-  // The caller activates once more, which also checks that the old ones are gone.
-  return target;
 }

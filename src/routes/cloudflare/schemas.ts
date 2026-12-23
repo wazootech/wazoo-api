@@ -62,7 +62,7 @@ export const CloudflareConnectionSchema = z
     }),
     oldWorkers: z.array(z.string()).openapi({
       description:
-        "Workers in the Cloudflare account that still accept a replaced key. While there are any, the replacement is unfinished and the old key still works. A new sign-in tries again to delete them. The user can also delete them in Cloudflare, then call recheckCloudflareConnection.",
+        "Workers of a replaced key that are not known to be deleted. While there are any, the replacement is unfinished and the old key may still work. A new sign-in deletes them, except one that lost the tag Wazoo gave it: the user has to delete that one in Cloudflare. One that the user deleted stays here until the next sign-in.",
     }),
     searchByMeaning: z.boolean().openapi({
       description:

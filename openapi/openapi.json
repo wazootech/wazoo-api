@@ -255,7 +255,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Workers in the Cloudflare account that still accept a replaced key. While there are any, the replacement is unfinished and the old key still works. A new sign-in tries again to delete them. The user can also delete them in Cloudflare, then call recheckCloudflareConnection."
+            "description": "Workers of a replaced key that are not known to be deleted. While there are any, the replacement is unfinished and the old key may still work. A new sign-in deletes them, except one that lost the tag Wazoo gave it: the user has to delete that one in Cloudflare. One that the user deleted stays here until the next sign-in."
           },
           "searchByMeaning": {
             "type": "boolean",
@@ -5202,7 +5202,7 @@
         ],
         "operationId": "recheckCloudflareConnection",
         "summary": "Try the connection again without a Cloudflare sign-in",
-        "description": "For a new Worker that didn't answer in time, a database that the user repaired (DATABASE_CHANGED), or `oldWorkers` that they deleted themselves. Changes nothing in the Cloudflare account.",
+        "description": "For a new Worker that didn't answer in time, or a database that the user repaired (DATABASE_CHANGED). `oldWorkers` need a sign-in instead. Changes nothing in the Cloudflare account.",
         "x-mint": {
           "metadata": {
             "title": "Recheck Cloudflare connection"

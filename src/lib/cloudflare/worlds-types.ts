@@ -13,7 +13,7 @@ export type UpstreamConnection = {
   latestVersion?: string;
   vectors?: boolean;
   worlds: number;
-  /** Workers of replaced keys that still answer, and accept their old key. */
+  /** Workers of replaced keys, until we confirm that they are deleted. */
   oldWorkers?: string[];
   check?: ConnectorCheck;
 };

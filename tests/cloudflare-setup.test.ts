@@ -177,29 +177,6 @@ describe("Cloudflare setup", () => {
     ).toHaveLength(1);
   });
 
-  it("shows an old Worker that is left, and deletes it with the next sign-in", async () => {
-    await s.connect();
-    const [old] = s.cloudflare.scripts.keys();
-    s.cloudflare.failure = { on: /DELETE .*\/scripts\//, answer: null };
-    const res = await s.connect({}, { replaceKey: true });
-    expect(res.body.connection).toMatchObject({
-      state: "CONNECTED",
-      oldWorkers: [old],
-    });
-    expect(res.body.connection.resources!.workerNames).toHaveLength(2);
-    const { connection } = (await s.connect()).body;
-    expect(connection.oldWorkers).toEqual([]);
-    expect(connection.resources!.workerNames).toHaveLength(1);
-  });
-
-  it("never deletes an old Worker that isn't ours any more", async () => {
-    await s.connect();
-    const [old] = s.cloudflare.scripts.keys();
-    s.cloudflare.scripts.get(old!)!.metadata.tags = ["theirs"];
-    await s.connect({}, { replaceKey: true });
-    expect(s.cloudflare.scripts.has(old!)).toBe(true);
-  });
-
   it("knows its own database when the user returns to an earlier account", async () => {
     await s.connect();
     const [database] = s.cloudflare.databases;

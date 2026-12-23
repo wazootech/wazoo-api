@@ -52,28 +52,40 @@ export async function requireOwnWorker(place: Place): Promise<void> {
   }
 }
 
+/** OldWorkers says what became of the Workers of replaced keys. */
+export type OldWorkers = {
+  /** Named by worlds-api, and surely no longer in the account. */
+  gone: string[];
+  /** Which of our Workers are still there, with the one in use. */
+  left: string[];
+};
+
 /**
- * removeOldWorkers deletes the Workers that still accept a replaced key, and
- * returns which of `known` are still there. It never deletes the Worker in use,
- * one that worlds-api didn't name, or one that isn't ours.
+ * removeOldWorkers deletes the Workers that still accept a replaced key. It never
+ * deletes the Worker in use, one that worlds-api didn't name, or one that isn't
+ * ours.
  */
 export async function removeOldWorkers(
   place: Place,
-  old: string[],
+  named: string[],
   known: string[],
-): Promise<string[]> {
+): Promise<OldWorkers> {
+  const gone: string[] = [];
   const left: string[] = [];
-  for (const workerName of new Set([...known, ...old])) {
-    const one = { ...place, workerName };
+  for (const workerName of new Set([...known, ...named])) {
     if (workerName === place.workerName) {
       left.push(workerName);
       continue;
     }
+    const one = { ...place, workerName };
     try {
-      const found = await findWorker(one);
-      if (found === "none") continue;
-      if (found === "ours" && old.includes(workerName)) {
+      let found = await findWorker(one);
+      if (found === "ours" && named.includes(workerName)) {
         await ifFound(place.api("DELETE", scriptPath(one)));
+        found = "none";
+      }
+      if (found === "none") {
+        if (named.includes(workerName)) gone.push(workerName);
         continue;
       }
     } catch (error) {
@@ -83,7 +95,7 @@ export async function removeOldWorkers(
     }
     if (known.includes(workerName)) left.push(workerName);
   }
-  return left;
+  return { gone, left };
 }
 
 /** uploadWorker creates or updates our Worker and turns its address on. */

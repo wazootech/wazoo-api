@@ -17,20 +17,26 @@ export const isStarting = (error: unknown): boolean =>
   error instanceof ConnectError && WHILE_STARTING.has(error.code);
 
 /** Target is the Worker to use. */
-export type Target = { connectionId: string; address: string };
+export type Target = {
+  connectionId: string;
+  address: string;
+  /** Old Workers that Cloudflare confirmed as deleted, or no longer has. */
+  deletedWorkers?: string[];
+};
 
 /** activate lets worlds-api check the Worker and start using it. */
 export async function activate(
   worlds: WorldsConnections,
   setup: RunningSetup,
-  { connectionId, address }: Target,
+  { connectionId, address, deletedWorkers }: Target,
   waitMs: number,
 ): Promise<UpstreamConnection> {
   const end = Date.now() + waitMs;
   for (;;) {
     await setup.requireCurrent();
     try {
-      return (await worlds.activate(connectionId, address)).connection;
+      return (await worlds.activate(connectionId, address, deletedWorkers))
+        .connection;
     } catch (error) {
       if (!isStarting(error) || Date.now() + ACTIVATION.retryMs > end)
         throw error;

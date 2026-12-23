@@ -13,7 +13,7 @@ type Connection = {
   /** The database that has this connection's ID in it. */
   database?: string;
   worlds: string[];
-  /** Workers of replaced keys. */
+  /** Workers of replaced keys, until their deletion is confirmed. */
   replaced: string[];
   version?: string;
 };
@@ -40,6 +40,9 @@ export class FakeWorldsConnections {
   /** Set to make the next prepare wait until it is called. */
   slowPrepare: { release: () => void } | null = null;
 
+  /** Old Workers to name, when not the right ones. */
+  named: string[] | null = null;
+
   constructor(private readonly cloudflare: FakeCloudflareApi) {}
 
   async handle(req: Request, url: URL): Promise<Response> {
@@ -62,7 +65,9 @@ export class FakeWorldsConnections {
     }
     const connection = this.connections.find((c) => c.id === id);
     if (!connection) return no(404, "CONNECTION_NOT_FOUND");
-    if (action === "activate") return this.activate(connection, body.address);
+    if (action === "activate") {
+      return this.activate(connection, body.address, body.deletedWorkers);
+    }
     if (action === "start-empty") {
       return this.startEmpty(connection, body.address, body.lostWorlds);
     }
@@ -99,7 +104,7 @@ export class FakeWorldsConnections {
       latestVersion: this.latestVersion,
       vectors: worker?.metadata.bindings.some((b) => b.name === "VECTORS"),
       worlds: c.worlds.length,
-      oldWorkers: c.replaced.filter((n) => this.cloudflare.scripts.has(n)),
+      oldWorkers: this.named ?? c.replaced,
     };
   }
 
@@ -165,7 +170,11 @@ export class FakeWorldsConnections {
     return this.objects.length > 0 ? "DATABASE_CHANGED" : null;
   }
 
-  private activate(c: Connection, address: string): Response {
+  private activate(
+    c: Connection,
+    address: string,
+    deleted: string[] = [],
+  ): Response {
     if (this.unreachable > 0) {
       this.unreachable--;
       return no(502, "CONNECTOR_UNREACHABLE");
@@ -177,6 +186,7 @@ export class FakeWorldsConnections {
     c.address = address;
     c.database = this.boundDatabase(c);
     c.replaced.push(...c.keys.slice(0, -1).map((k) => k.workerName));
+    c.replaced = c.replaced.filter((name) => !deleted.includes(name));
     c.keys = c.keys.slice(-1);
     c.version = this.latestVersion;
     return reply({ connection: this.show(c) });
