@@ -277,6 +277,12 @@
             "type": "string",
             "nullable": true,
             "format": "date-time"
+          },
+          "accessUnconfirmedTime": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the user last signed in to Cloudflare without Wazoo being able to confirm that its access ended. The user can end it in Cloudflare, under Connected Applications. Null when every access ended, during the first minute, and after 30 days. Wazoo can't see whether the user ended it."
           }
         },
         "required": [
@@ -293,7 +299,8 @@
           "updateAvailable",
           "databaseBytes",
           "connectTime",
-          "disconnectTime"
+          "disconnectTime",
+          "accessUnconfirmedTime"
         ],
         "description": "The user's Cloudflare connection, or null. Deleting the account deletes Wazoo's key for it, but not its `resources`: tell the user before they confirm."
       },
@@ -1878,6 +1885,31 @@
                         }
                       ]
                     },
+                    "cloudflareResources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "databaseId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "workerAddress": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "databaseId",
+                          "workerAddress"
+                        ]
+                      },
+                      "description": "The database and the Worker's address that Wazoo stored for each Cloudflare account that was ever connected."
+                    },
                     "worlds": {
                       "type": "array",
                       "items": {
@@ -1892,6 +1924,14 @@
                           "state": {
                             "type": "string"
                           },
+                          "storageLocation": {
+                            "type": "string",
+                            "enum": [
+                              "WAZOO",
+                              "CLOUDFLARE"
+                            ],
+                            "description": "Where the world's data is stored: `WAZOO` for our storage, `CLOUDFLARE` for the user's own Cloudflare account."
+                          },
                           "createTime": {
                             "type": "string"
                           },
@@ -1903,7 +1943,8 @@
                         "required": [
                           "id",
                           "displayName",
-                          "state"
+                          "state",
+                          "storageLocation"
                         ]
                       }
                     },
@@ -1962,6 +2003,7 @@
                   "required": [
                     "user",
                     "cloudflareConnection",
+                    "cloudflareResources",
                     "worlds",
                     "apiTokens",
                     "usageEvents"
@@ -3165,12 +3207,66 @@
               }
             }
           },
+          "409": {
+            "description": "The World can't be restored as things are now (code WORLD_RESTORE_BLOCKED). The message says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The World's data no longer exists (code WORLD_GONE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "429": {
             "description": "The account has no room for another World",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The World's database is lost or can't be reached (code WORLD_DATABASE_UNAVAILABLE). `retryable` says whether trying again can help.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean",
+                          "description": "Whether the same request can work later."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }

@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS worlds (
   -- worlds-api's ID of the database that has the world. NULL when unknown, and
   -- never changed once known. Users don't see it.
   storage_id TEXT,
+  -- 1 when an admin suspended the world. Its owner can't end that.
+  suspended_by_platform INTEGER NOT NULL DEFAULT 0,
   create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   update_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
@@ -129,6 +131,16 @@ CREATE TABLE IF NOT EXISTS cloudflare_sign_ins (
 );
 
 CREATE INDEX IF NOT EXISTS idx_cloudflare_sign_ins_user ON cloudflare_sign_ins(user_uid);
+
+-- One row per use of a user's Cloudflare access that we don't know to have ended.
+-- It has no part of the access. Deleted when the access ended, or after 30 days.
+CREATE TABLE IF NOT EXISTS cloudflare_open_access (
+  uid TEXT PRIMARY KEY,
+  user_uid TEXT NOT NULL REFERENCES users(uid) ON DELETE CASCADE,
+  start_time TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_cloudflare_open_access_user ON cloudflare_open_access(user_uid);
 
 -- One row per user who connected, also after disconnecting.
 CREATE TABLE IF NOT EXISTS cloudflare_connections (

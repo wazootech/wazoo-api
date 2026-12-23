@@ -73,6 +73,10 @@ export const CloudflareConnectionSchema = z
     databaseBytes: z.number().nullable(),
     connectTime: z.string().datetime().nullable(),
     disconnectTime: z.string().datetime().nullable(),
+    accessUnconfirmedTime: z.string().datetime().nullable().openapi({
+      description:
+        "When the user last signed in to Cloudflare without Wazoo being able to confirm that its access ended. The user can end it in Cloudflare, under Connected Applications. Null when every access ended, during the first minute, and after 30 days. Wazoo can't see whether the user ended it.",
+    }),
   })
   .openapi("CloudflareConnection");
 
