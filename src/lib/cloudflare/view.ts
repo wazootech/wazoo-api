@@ -4,8 +4,11 @@ import { connectErrorMessage } from "./errors";
 import { accessUnconfirmedTime } from "./open-access";
 import { status } from "./status";
 import {
+  databaseIn,
   isSettingUp,
+  lostIn,
   readConnection,
+  type Database,
   type ResourcesRow,
   type StoredConnection,
 } from "./store";
@@ -53,15 +56,25 @@ async function readUpstream(
 }
 
 /** What we created, or null when that is nothing. */
-function created(row: ResourcesRow | null): CloudflareConnection["resources"] {
+function created(
+  row: ResourcesRow | null,
+  storageId?: string | null,
+): CloudflareConnection["resources"] {
   if (!row) return null;
   const { resource_name: name } = row;
   const workerNames = JSON.parse(row.worker_names) as string[];
-  if (!row.database_request_time && !row.has_index && !workerNames.length) {
+  if (!row.database_name && !row.has_index && !workerNames.length) {
     return null;
   }
+  // The one with the worlds counts, not an empty one from after the loss. Until
+  // the connection works, the Worker may still use that one, so it isn't unused.
+  const lost = lostIn(row, storageId);
+  const database = lost ?? databaseIn(row);
+  const unused = lost ? [] : (JSON.parse(row.unused_databases) as Database[]);
   return {
-    databaseName: row.database_request_time ? name : null,
+    databaseId: database?.id ?? null,
+    databaseName: database?.name ?? row.database_name,
+    unusedDatabaseNames: unused.map((one) => one.name),
     workerNames,
     indexName: row.has_index ? name : null,
   };
@@ -85,10 +98,14 @@ export async function connectionView(
     problem: problem && {
       code: problem,
       message: connectErrorMessage(problem),
+      // Saved together with this problem, so they are never from an earlier one.
+      ...(problem === "CLOUDFLARE_DATABASE_UNCLEAR" && {
+        databaseCopies: JSON.parse(row.database_copies) as Database[],
+      }),
     },
     accountId: row.account_id,
     accountName: row.account_name,
-    resources: created(stored.resources),
+    resources: created(stored.resources, upstream?.storageId),
     earlierAccounts: stored.earlier.flatMap((one) => {
       const resources = created(one);
       const { account_id: accountId, account_name: accountName } = one;

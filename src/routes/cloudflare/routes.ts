@@ -55,7 +55,7 @@ export const startEmptyRoute = createRoute({
     200: connection,
     ...shared,
     409: failure(
-      "CLOUDFLARE_DATABASE_NOT_LOST, or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.",
+      "CLOUDFLARE_DATABASE_NOT_LOST, CLOUDFLARE_LOOK_NEEDED (the last sign-in is over 15 minutes ago, failed or found the database or a copy: sign in again first), or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.",
     ),
     502: failure(
       "The Worker or database can't be used (the codes of `problem`), or WORLDS_UNAVAILABLE.",

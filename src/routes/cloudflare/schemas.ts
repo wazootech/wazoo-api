@@ -12,13 +12,34 @@ export const CONNECTION_STATES = [
   "DISCONNECTED",
 ] as const;
 
+/** DatabaseCopiesSchema names copies of the connection's database. */
+export const DatabaseCopiesSchema = z
+  .array(z.object({ id: z.string(), name: z.string() }))
+  .optional()
+  .openapi({
+    description:
+      "Only with CLOUDFLARE_DATABASE_UNCLEAR: copies of the Wazoo database that the last sign-in found in the Cloudflare account, while the original was gone or empty. Wazoo does not use them. The database with the ID that Wazoo knows is never in this list; that ID is `databaseId` in the connection's `resources`. Don't tell the user to delete a copy: it may be all that is left of their worlds.",
+  });
+
 const ProblemSchema = z
-  .object({ code: z.string(), message: z.string() })
+  .object({
+    code: z.string(),
+    message: z.string(),
+    databaseCopies: DatabaseCopiesSchema,
+  })
   .openapi("CloudflareProblem");
 
 const ResourcesSchema = z
   .object({
+    databaseId: z.string().nullable().openapi({
+      description:
+        "The ID that Cloudflare needs to restore the database after it was deleted. While the database is lost, this is the lost one, not a newer empty one.",
+    }),
     databaseName: z.string().nullable(),
+    unusedDatabaseNames: z.array(z.string()).openapi({
+      description:
+        "Empty databases that Wazoo made while the real one was deleted. They never had a world, and the user can delete them.",
+    }),
     workerNames: z.array(z.string()),
     indexName: z.string().nullable(),
   })
@@ -40,7 +61,7 @@ export const CloudflareConnectionSchema = z
   .object({
     state: z.enum(CONNECTION_STATES).openapi({
       description:
-        "NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. When `problem` is a limit of the Cloudflare plan, call recheckCloudflareConnection once the limit is over instead. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted or emptied in Cloudflare. The user can restore it there, a deleted one within 7 days, and connect again, or give up its worlds with startEmptyCloudflareDatabase. DATABASE_CHANGED: the database has something that Wazoo did not create, so its worlds are not read or written until the user removes `databaseObjects` or restores the database, and recheckCloudflareConnection succeeds. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.",
+        "NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. When `problem` is a limit of the Cloudflare plan, call recheckCloudflareConnection once the limit is over instead. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted or emptied in Cloudflare. The user can restore it there under any name, a deleted one within 7 days, and connect again, or give up its worlds with startEmptyCloudflareDatabase. DATABASE_CHANGED: the database has something that Wazoo did not create, so its worlds are not read or written until the user removes `databaseObjects` or restores the database, and recheckCloudflareConnection succeeds. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.",
     }),
     problem: ProblemSchema.nullable().openapi({
       description:

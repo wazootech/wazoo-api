@@ -86,7 +86,7 @@ export type User = {
  */
 export type CloudflareConnection = {
     /**
-     * NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. When `problem` is a limit of the Cloudflare plan, call recheckCloudflareConnection once the limit is over instead. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted or emptied in Cloudflare. The user can restore it there, a deleted one within 7 days, and connect again, or give up its worlds with startEmptyCloudflareDatabase. DATABASE_CHANGED: the database has something that Wazoo did not create, so its worlds are not read or written until the user removes `databaseObjects` or restores the database, and recheckCloudflareConnection succeeds. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.
+     * NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. When `problem` is a limit of the Cloudflare plan, call recheckCloudflareConnection once the limit is over instead. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted or emptied in Cloudflare. The user can restore it there under any name, a deleted one within 7 days, and connect again, or give up its worlds with startEmptyCloudflareDatabase. DATABASE_CHANGED: the database has something that Wazoo did not create, so its worlds are not read or written until the user removes `databaseObjects` or restores the database, and recheckCloudflareConnection succeeds. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.
      */
     state: 'NOT_CONNECTED' | 'SETTING_UP' | 'SETUP_FAILED' | 'CONNECTED' | 'UNREACHABLE' | 'DATABASE_LOST' | 'DATABASE_CHANGED' | 'DISCONNECTED';
     problem: CloudflareProblem;
@@ -129,13 +129,28 @@ export type CloudflareConnection = {
 export type CloudflareProblem = {
     code: string;
     message: string;
+    /**
+     * Only with CLOUDFLARE_DATABASE_UNCLEAR: copies of the Wazoo database that the last sign-in found in the Cloudflare account, while the original was gone or empty. Wazoo does not use them. The database with the ID that Wazoo knows is never in this list; that ID is `databaseId` in the connection's `resources`. Don't tell the user to delete a copy: it may be all that is left of their worlds.
+     */
+    databaseCopies?: Array<{
+        id: string;
+        name: string;
+    }>;
 } | null;
 
 /**
  * What Wazoo created in the Cloudflare account. Wazoo only ever deletes the Worker of a replaced key. Null means that it was not created.
  */
 export type CloudflareResources = {
+    /**
+     * The ID that Cloudflare needs to restore the database after it was deleted. While the database is lost, this is the lost one, not a newer empty one.
+     */
+    databaseId: string | null;
     databaseName: string | null;
+    /**
+     * Empty databases that Wazoo made while the real one was deleted. They never had a world, and the user can delete them.
+     */
+    unusedDatabaseNames: Array<string>;
     workerNames: Array<string>;
     indexName: string | null;
 } | null;
@@ -364,6 +379,13 @@ export type CloudflareError = {
             name: string;
         }>;
         /**
+         * Only with CLOUDFLARE_DATABASE_UNCLEAR: copies of the Wazoo database that the last sign-in found in the Cloudflare account, while the original was gone or empty. Wazoo does not use them. The database with the ID that Wazoo knows is never in this list; that ID is `databaseId` in the connection's `resources`. Don't tell the user to delete a copy: it may be all that is left of their worlds.
+         */
+        databaseCopies?: Array<{
+            id: string;
+            name: string;
+        }>;
+        /**
          * Show this text to the user. It is there only when Wazoo could not confirm that its access to the Cloudflare account ended, and says where to remove it.
          */
         accessNotice?: string;
@@ -395,6 +417,10 @@ export type FinishedCloudflareSignIn = {
      * Show this text to the user. It is there only when Wazoo could not confirm that its access to the Cloudflare account ended, and says where to remove it.
      */
     accessNotice: string | null;
+    /**
+     * Whether Wazoo found the deleted database again and uses it, with its worlds, instead of a newer empty one. Tell the user.
+     */
+    databaseRestored: boolean;
 };
 
 export type FinishCloudflareSignInRequest = {
@@ -2115,7 +2141,7 @@ export type FinishCloudflareSignInErrors = {
      */
     403: CloudflareError;
     /**
-     * The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something has our name that Wazoo does not recognize; it may hold worlds, so never advise deleting it), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.
+     * The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something has our name that Wazoo does not recognize; it may hold worlds, so never advise deleting it), CLOUDFLARE_DATABASE_UNCLEAR (the original database is gone or empty, and only the copies in `databaseCopies` are there; never advise deleting one), CLOUDFLARE_TOO_MANY_DATABASES, CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.
      */
     409: CloudflareError;
     /**
@@ -2199,7 +2225,7 @@ export type StartEmptyCloudflareDatabaseErrors = {
      */
     403: CloudflareError;
     /**
-     * CLOUDFLARE_DATABASE_NOT_LOST, or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.
+     * CLOUDFLARE_DATABASE_NOT_LOST, CLOUDFLARE_LOOK_NEEDED (the last sign-in is over 15 minutes ago, failed or found the database or a copy: sign in again first), or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.
      */
     409: CloudflareError;
     /**

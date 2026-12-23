@@ -48,7 +48,7 @@ describe("the worlds that a user gave up", () => {
     connection().worlds.push(...LOST);
     for (const id of LOST) addWorld(id);
     addWorld("w_ours", "WAZOO");
-    if (emptied) connection().database = "without our mark";
+    if (emptied) s.cloudflare.databases[0]!.storageId = undefined;
     else s.cloudflare.databases = [];
     await s.connect();
     expect((await s.status()).state).toBe("DATABASE_LOST");

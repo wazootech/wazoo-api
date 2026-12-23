@@ -76,16 +76,15 @@ export class FakeCloudflareApi {
 
   private async d1(req: Request, url: URL): Promise<Response> {
     if (req.method === "GET") {
-      const part = url.searchParams.get("name") ?? "";
-      return ok(this.databases.filter(({ name }) => name.includes(part)));
+      return ok(this.databases, this.databases.length);
     }
     if (url.pathname.endsWith("/query")) {
       const asked = this.databases.find(({ uuid }) =>
         url.pathname.includes(`/${uuid}/`),
       );
-      return asked?.storageId
-        ? ok([{ results: [{ id: asked.storageId }], success: true }])
-        : no(400, 7500, "no such table: wazoo_connection: SQLITE_ERROR");
+      // For the table's name and for the ID in it.
+      const results = asked?.storageId ? [{ id: asked.storageId }] : [];
+      return ok([{ results, success: true }]);
     }
     const { name } = (await req.json()) as { name: string };
     if (this.databases.some((database) => database.name === name)) {

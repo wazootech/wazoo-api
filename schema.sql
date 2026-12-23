@@ -155,7 +155,9 @@ CREATE TABLE IF NOT EXISTS cloudflare_connections (
   setup_expire_time TEXT,
   connect_time TEXT,
   disconnect_time TEXT,
-  create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  -- A JSON list of the copies that the last sign-in found instead of the database.
+  database_copies TEXT NOT NULL DEFAULT '[]'
 );
 
 -- What we created in each Cloudflare account that a user connected. A row stays
@@ -166,15 +168,25 @@ CREATE TABLE IF NOT EXISTS cloudflare_resources (
   account_name TEXT NOT NULL,
   -- The connection's ID in worlds-api, which keeps the keys.
   connection_id TEXT NOT NULL,
-  -- The name of the database and the index.
+  -- The name of the index, and how each database's name starts.
   resource_name TEXT NOT NULL,
   database_id TEXT,
-  -- When we asked for the database. An older one with its name isn't ours.
+  -- Not used any more.
   database_request_time TEXT,
   has_index INTEGER NOT NULL DEFAULT 0,
   -- A JSON list. A replaced key gets a new Worker before the old one goes.
   worker_names TEXT NOT NULL DEFAULT '[]',
   -- Where the newest Worker answers.
   address TEXT,
+  -- Random, and saved before we ask for the database.
+  database_name TEXT,
+  -- The database that had the worlds, as JSON. Null once the connection works.
+  lost_database TEXT,
+  -- A JSON list of databases that never had a world.
+  unused_databases TEXT NOT NULL DEFAULT '[]',
+  -- When a sign-in last looked for the databases. Null from its start until then.
+  database_look_time TEXT,
+  -- The database that the Worker surely uses. Null while we are not sure.
+  worker_database_id TEXT,
   PRIMARY KEY (user_uid, account_id)
 );

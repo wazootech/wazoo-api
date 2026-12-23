@@ -4,7 +4,13 @@ import { alone } from "./alone";
 import { ConnectError, type ConnectErrorCode } from "./errors";
 import { removeGivenUp } from "./given-up";
 import { markConnected } from "./install";
-import { UNFINISHED, isUnfinished, readConnection } from "./store";
+import {
+  UNFINISHED,
+  isUnfinished,
+  lostIn,
+  readConnection,
+  type StoredConnection,
+} from "./store";
 import { PLAN_LIMITS } from "./plan-limits";
 import { isGone, type WorldsConnections } from "./worlds-api";
 
@@ -66,6 +72,27 @@ const NOTHING_DONE = new Set<ConnectErrorCode>([
   "CLOUDFLARE_NOT_AVAILABLE",
 ]);
 
+/** How long a look for the lost database counts. Only a sign-in lets us look. */
+export const LOOK_MS = 15 * 60 * 1000;
+
+/**
+ * Refuses when in doubt whether the database is really gone. Only a sign-in can
+ * see that. So the last one must have looked, and not have stopped at a copy. And
+ * the Worker must use the recorded database, or the new worlds would be in another
+ * one than we think. A deleted database can come back at any time, so that look must
+ * also be recent, and must not have found it. worlds-api itself asks an emptied one.
+ */
+function requireLook({ resources }: StoredConnection): void {
+  if (!resources) return;
+  const { database_look_time: looked, database_id: used } = resources;
+  const lost = lostIn(resources);
+  const since = new Date(Date.now() - LOOK_MS).toISOString();
+  const mayBeGone = !lost || (!!looked && looked > since && lost.id !== used);
+  if (!looked || resources.worker_database_id !== used || !mayBeGone) {
+    throw new ConnectError("CLOUDFLARE_LOOK_NEEDED");
+  }
+}
+
 /** nothingDone says whether "start empty" surely gave up nothing before it failed. */
 async function nothingDone(
   error: unknown,
@@ -97,6 +124,9 @@ export async function startEmpty(
   }
   const { problem } = stored.row;
   await alone(env, userUid, stored, async (worlds, setup) => {
+    // Read again: a sign-in may have found the database until now.
+    const latest = await readConnection(env, userUid);
+    if (latest) requireLook(latest);
     // First, so that the hourly check finds it whatever fails from here on.
     await setup.save({ problem: UNFINISHED });
     try {

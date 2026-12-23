@@ -15,11 +15,16 @@ export type ConnectionRow = {
   account_id: string;
   account_name: string;
   problem: ConnectErrorCode | null;
+  /** A JSON list of the copies that the problem is about. */
+  database_copies: string;
   setup_id: string | null;
   setup_expire_time: string | null;
   connect_time: string | null;
   disconnect_time: string | null;
 };
+
+/** Database is one that we made in the user's account. */
+export type Database = { id: string; name: string };
 
 /** ResourcesRow is what we created in one Cloudflare account. */
 export type ResourcesRow = {
@@ -28,11 +33,44 @@ export type ResourcesRow = {
   connection_id: string;
   resource_name: string;
   database_id: string | null;
-  database_request_time: string | null;
+  /** Random, and saved before we ask for the database. */
+  database_name: string | null;
+  /** The one that had the worlds, in JSON. Null once the connection works. */
+  lost_database: string | null;
+  /** A JSON list of those that never had a world. */
+  unused_databases: string;
+  /** When a sign-in last looked for the databases. Null from its start until then. */
+  database_look_time: string | null;
+  /** The one that the Worker surely uses. Null while we are not sure. */
+  worker_database_id: string | null;
   has_index: number;
   /** A JSON list. */
   worker_names: string;
   address: string | null;
+};
+
+/** databaseIn returns the database that the Worker uses, once it exists. */
+export const databaseIn = (
+  row: Pick<ResourcesRow, "database_id" | "database_name">,
+): Database | null =>
+  row.database_id && row.database_name
+    ? { id: row.database_id, name: row.database_name }
+    : null;
+
+/** Lost is a lost database, with the storage ID that it had. Never show that ID. */
+export type Lost = Database & { storageId?: string };
+
+/**
+ * lostIn returns the database that had the worlds, until the connection works. With
+ * another storage ID in use now, its worlds were given up, so it doesn't count.
+ */
+export const lostIn = (
+  row: Pick<ResourcesRow, "lost_database"> | null,
+  storageId?: string | null,
+): Database | null => {
+  if (!row?.lost_database) return null;
+  const { storageId: earlier, ...lost } = JSON.parse(row.lost_database) as Lost;
+  return storageId && earlier !== storageId ? null : lost;
 };
 
 /** StoredConnection is a connection, with what we created for it and before it. */

@@ -3,7 +3,8 @@ import type { Access } from "./access";
 import { ACTIVATION, activate, isStarting, prepare } from "./activate";
 import type { Target } from "./activate";
 import type { CloudflareAccount } from "./errors";
-import { ensureDatabase, ensureIndex, type Place } from "./resources";
+import { ensureDatabase } from "./databases";
+import { ensureIndex, type Place } from "./resources";
 import type { RunningSetup } from "./running-setup";
 import {
   isUnfinished,
@@ -30,7 +31,11 @@ export type Installation = {
 
 const NOTHING_YET = {
   database_id: null,
-  database_request_time: null,
+  database_name: null,
+  lost_database: null,
+  unused_databases: "[]",
+  database_look_time: null,
+  worker_database_id: null,
   has_index: 0,
   worker_names: "[]",
   address: null,
@@ -78,7 +83,8 @@ export async function install(
     mine = { ...mine, ...values };
     await setup.saveResources(mine);
   };
-  await record({});
+  // "Start empty" waits until this sign-in has looked for the database.
+  await record({ database_look_time: null });
   await setup.save({
     account_id: account.id,
     account_name: account.name,
@@ -98,16 +104,25 @@ export async function install(
   };
   const address = await workerAddress(place);
   await requireOwnWorker(place);
-  const databaseId = await ensureDatabase(place, mine, record);
+  const database = await ensureDatabase(place, mine, record);
   if (mayCreateIndex) {
     await ensureIndex(place, () => record({ has_index: 1 }));
   }
   const before = JSON.parse(mine.worker_names) as string[];
   const workers = [...new Set([...before, workerName])];
   await record({ worker_names: JSON.stringify(workers), address });
-  await uploadWorker(place, prepared, databaseId, mayCreateIndex);
+  // If the answer gets lost, we don't know which database the Worker uses.
+  if (mine.worker_database_id !== database.id) {
+    await record({ worker_database_id: null });
+  }
+  await uploadWorker(place, prepared, database.id, mayCreateIndex);
+  await record({
+    worker_database_id: database.id,
+    // The Worker uses it now, so there is no other one that could be lost.
+    ...(database.emptied && { lost_database: null }),
+  });
 
-  const target = { connectionId, address };
+  const target = { connectionId, address, database };
   const hasOld = workers.length > 1 || !!connection.oldWorkers?.length;
   if (!hasOld) return target;
   // An old Worker still accepts its key. Only this access can delete it, and

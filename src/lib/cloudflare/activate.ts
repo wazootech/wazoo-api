@@ -1,3 +1,4 @@
+import type { Chosen } from "./databases";
 import { ConnectError } from "./errors";
 import type { RunningSetup } from "./running-setup";
 import type { WorldsConnections } from "./worlds-api";
@@ -22,13 +23,14 @@ export type Target = {
   address: string;
   /** Old Workers that Cloudflare confirmed as deleted, or no longer has. */
   deletedWorkers?: string[];
+  database: Chosen;
 };
 
 /** activate lets worlds-api check the Worker and start using it. */
 export async function activate(
   worlds: WorldsConnections,
   setup: RunningSetup,
-  { connectionId, address, deletedWorkers }: Target,
+  { connectionId, address, deletedWorkers, database }: Target,
   waitMs: number,
 ): Promise<UpstreamConnection> {
   const end = Date.now() + waitMs;
@@ -37,7 +39,16 @@ export async function activate(
     try {
       return (await worlds.activate(connectionId, address, { deletedWorkers }))
         .connection;
-    } catch (error) {
+    } catch (cause) {
+      // We just saw the worlds' database. So the version from before answered,
+      // which still has the empty one.
+      const early =
+        database.holdsStorage &&
+        cause instanceof ConnectError &&
+        cause.code === "CLOUDFLARE_DATABASE_LOST";
+      const error = early
+        ? new ConnectError("CLOUDFLARE_WORKER_UNREACHABLE")
+        : cause;
       if (!isStarting(error) || Date.now() + ACTIVATION.retryMs > end)
         throw error;
       await new Promise((done) => setTimeout(done, ACTIVATION.retryMs));
