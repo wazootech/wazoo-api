@@ -3,6 +3,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
+import { requireNoPlatformSuspension } from "../../lib/platform-suspension";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
 import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
@@ -98,6 +99,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         400,
       );
     }
+    requireNoPlatformSuspension(c, existing);
     const database = db(c.env);
     const quota = await quotaStatus(
       c,

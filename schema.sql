@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS worlds (
   purge_status TEXT NOT NULL DEFAULT 'none',
   -- 'WAZOO' or 'CLOUDFLARE'; NULL when worlds-api did not say: stored with us.
   storage_location TEXT,
+  -- 1 when an admin suspended the world. Its owner can't end that.
+  suspended_by_platform INTEGER NOT NULL DEFAULT 0,
   create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   update_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );

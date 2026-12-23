@@ -26,7 +26,7 @@ export async function claimRestore(
         );
   const { changes } = await database
     .prepare(
-      "UPDATE worlds SET state = 'active', delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'deleted'" +
+      "UPDATE worlds SET state = 'active', suspended_by_platform = 0, delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'deleted'" +
         (room ? ` AND ${room.sql}` : ""),
     )
     .bind(at, world.user_uid, world.world_id, ...(room?.args ?? []))
@@ -42,9 +42,10 @@ export async function releaseRestore(
 ): Promise<void> {
   await database
     .prepare(
-      "UPDATE worlds SET state = 'deleted', delete_time = ?, expire_time = ?, update_time = ? WHERE user_uid = ? AND world_id = ? AND update_time = ?",
+      "UPDATE worlds SET state = 'deleted', suspended_by_platform = ?, delete_time = ?, expire_time = ?, update_time = ? WHERE user_uid = ? AND world_id = ? AND update_time = ?",
     )
     .bind(
+      world.suspended_by_platform ?? 0,
       world.delete_time ?? null,
       world.expire_time ?? null,
       world.update_time ?? claimedAt,
