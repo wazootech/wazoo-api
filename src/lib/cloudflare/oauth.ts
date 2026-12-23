@@ -2,10 +2,17 @@ import type { Bindings } from "../../env";
 
 /** OAUTH is where Cloudflare handles sign-ins. */
 export const OAUTH = "https://dash.cloudflare.com/oauth2";
-/** REQUIRED_SCOPES are what a setup needs. */
-export const REQUIRED_SCOPES = ["d1.write", "workers-scripts.write"];
-/** INDEX_SCOPE lets us create the search index. The user can decline it. */
-export const INDEX_SCOPE = "vectorize.write";
+/**
+ * SCOPES are the permissions we ask for. Each covers the whole chosen account.
+ * Our OAuth client at Cloudflare must allow the same ones.
+ */
+export const SCOPES = {
+  database: "d1.write",
+  /** Cloudflare's form has no "write". "Edit" can't create or delete a Worker. */
+  workers: "workers-scripts.admin",
+  /** For the search index. The user can decline it. */
+  index: "vectorize.write",
+};
 
 /** OAuthConfig is our OAuth client at Cloudflare. */
 export type OAuthConfig = {
@@ -36,7 +43,7 @@ export function authorizeUrl(
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     // No offline_access: we want no lasting access.
-    scope: [...REQUIRED_SCOPES, INDEX_SCOPE].join(" "),
+    scope: Object.values(SCOPES).join(" "),
     state,
     code_challenge: codeChallenge,
     code_challenge_method: "S256",

@@ -1,5 +1,5 @@
 import { ConnectError } from "./errors";
-import { INDEX_SCOPE, OAUTH, REQUIRED_SCOPES, type OAuthConfig } from "./oauth";
+import { OAUTH, SCOPES, type OAuthConfig } from "./oauth";
 
 /** CloudflareAccess is one short sign-in. Never store, return or log it. */
 export type CloudflareAccess = {
@@ -121,9 +121,9 @@ export async function exchangeCode(
   // Without a scope in the answer, all of them were granted (RFC 6749, 5.1).
   if (typeof answer?.scope !== "string") return { token, mayCreateIndex: true };
   const granted = new Set(answer.scope.split(/\s+/));
-  if (!REQUIRED_SCOPES.every((scope) => granted.has(scope))) {
+  if (!granted.has(SCOPES.database) || !granted.has(SCOPES.workers)) {
     await revokeToken(config, token, report);
     throw new ConnectError("CLOUDFLARE_PERMISSION_MISSING");
   }
-  return { token, mayCreateIndex: granted.has(INDEX_SCOPE) };
+  return { token, mayCreateIndex: granted.has(SCOPES.index) };
 }

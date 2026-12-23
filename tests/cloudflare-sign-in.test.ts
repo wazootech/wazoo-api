@@ -52,7 +52,7 @@ describe("Cloudflare sign-in", () => {
     expect(query).toMatchObject({
       response_type: "code",
       redirect_uri: "https://console.wazoo.dev/cloudflare/callback",
-      scope: "d1.write workers-scripts.write vectorize.write",
+      scope: "d1.write workers-scripts.admin vectorize.write",
       code_challenge_method: "S256",
     });
     expect(query.state!.length).toBeGreaterThanOrEqual(43);
@@ -102,14 +102,15 @@ describe("Cloudflare sign-in", () => {
   it("needs D1 and Workers, and revokes the access without them", async () => {
     for (const scopes of [
       "d1.write",
-      "workers-scripts.write vectorize.write",
+      "workers-scripts.admin vectorize.write",
+      "d1.write workers-scripts.edit",
     ]) {
       const back = h.signIn.approve(await h.start(), { scopes });
       await expect(finish(back)).rejects.toMatchObject({
         code: "CLOUDFLARE_PERMISSION_MISSING",
       });
     }
-    expect(h.signIn.issued).toHaveLength(2);
+    expect(h.signIn.issued).toHaveLength(3);
     expect(h.signIn.live.size).toBe(0);
   });
 
@@ -129,9 +130,9 @@ describe("Cloudflare sign-in", () => {
         async ({ mayCreateIndex }) => mayCreateIndex,
       );
     };
-    expect(await allowed("d1.write workers-scripts.write")).toBe(false);
+    expect(await allowed("d1.write workers-scripts.admin")).toBe(false);
     expect(
-      await allowed("vectorize.write d1.write workers-scripts.write"),
+      await allowed("vectorize.write d1.write workers-scripts.admin"),
     ).toBe(true);
     expect(await allowed("d1.write", true)).toBe(true);
   });
