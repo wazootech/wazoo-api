@@ -38,8 +38,9 @@ records only how wazoo-api consumes it.
 | `WORKOS_API_KEY` | prod (preview: pending staging keys) | via sync | own value | WorkOS SSO API key (`sk_` prefix). Used in `src/routes/auth/login.ts` and `src/routes/auth/verify.ts` to exchange auth codes and refresh sessions. |
 | `WORKOS_CLIENT_ID` | prod (preview: pending staging keys) | via sync | own value | WorkOS OIDC client identifier. Used alongside `WORKOS_API_KEY` in `src/routes/auth/verify.ts`. |
 | `RESEND_API_KEY` | prod (`/wazoo-api`) | ⚠️ see provenance gap | n/a | Resend API key (`re_` prefix). Used in `src/lib/email.ts:14` for transactional email. **The prod binding has no vault source** (see §5). |
-| `CLOUDFLARE_OAUTH_CLIENT_ID`, `CLOUDFLARE_OAUTH_CLIENT_SECRET` | prod | via sync | unset | Our OAuth client at Cloudflare, for users who connect their own account. Used in `src/lib/cloudflare/oauth.ts`, only when the variable `CLOUDFLARE_CONNECT_ENABLED` is `true`. |
+| `CLOUDFLARE_OAUTH_CLIENT_ID`, `CLOUDFLARE_OAUTH_CLIENT_SECRET` | prod | via sync | unset | Our OAuth client at Cloudflare, for users who connect their own account. Used in `src/lib/cloudflare/oauth.ts`, only when `CLOUDFLARE_CONNECT_ENABLED` or `CLOUDFLARE_CONNECT_USERS` allows it. |
 | `CLOUDFLARE_CONNECT_ENABLED` | **not a secret** | `[vars]` | optional | `true` lets users connect their own Cloudflare account. Turn it on only after the migration ran and the OAuth client allows the scopes in `src/lib/cloudflare/oauth.ts`. |
+| `CLOUDFLARE_CONNECT_USERS` | **not a secret** | `[vars]` | optional | Lets only these users connect, while `CLOUDFLARE_CONNECT_ENABLED` is not `true`: SHA-256 hashes of user IDs, in hex, with commas between. This repository is public, so never list a user ID or an e-mail address. |
 | `OTP_FROM_ADDRESS` | **not a secret** | `[vars]` | optional | "From" address for OTP emails. Read in `src/lib/email.ts`; set in `wrangler.toml` to `Wazoo <noreply@mail.wazoo.dev>` (the code default). Not in the vault. |
 
 ### Non-secret configuration

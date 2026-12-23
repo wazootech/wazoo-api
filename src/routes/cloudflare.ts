@@ -26,7 +26,10 @@ export function registerCloudflareRoutes(app: OpenAPIHono<AppEnv>) {
     const { userUid } = requireUser(c, "read");
     return attempt(c, async () => {
       const connection = await connectionView(c.env, userUid);
-      if (connection.state === "NOT_CONNECTED" && !oauthConfig(c.env)) {
+      if (
+        connection.state === "NOT_CONNECTED" &&
+        !(await oauthConfig(c.env, userUid))
+      ) {
         throw new ConnectError("CLOUDFLARE_NOT_AVAILABLE");
       }
       return connection;
@@ -36,7 +39,7 @@ export function registerCloudflareRoutes(app: OpenAPIHono<AppEnv>) {
   app.openapi(startSignInRoute, async (c) => {
     const caller = requireUser(c, "write");
     const { accountId = null, replaceKey } = c.req.valid("json");
-    const config = oauthConfig(c.env);
+    const config = await oauthConfig(c.env, caller.userUid);
     if (!config) return notAvailable(c);
     const limitKey = `cloudflare-sign-in:${caller.userUid}`;
     if (await rateLimit(c.env, limitKey, SIGN_INS_PER_HOUR, HOUR_MS)) {
@@ -51,7 +54,7 @@ export function registerCloudflareRoutes(app: OpenAPIHono<AppEnv>) {
 
   app.openapi(finishSignInRoute, async (c) => {
     const caller = requireUser(c, "write");
-    const config = oauthConfig(c.env);
+    const config = await oauthConfig(c.env, caller.userUid);
     if (!config) return notAvailable(c);
     const back = c.req.valid("json");
     const report: AccessReport = { mayRemain: false };
