@@ -215,7 +215,7 @@
               "DATABASE_LOST",
               "DISCONNECTED"
             ],
-            "description": "NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DISCONNECTED: the user disconnected; the same Cloudflare account can be connected again."
+            "description": "NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it."
           },
           "problem": {
             "$ref": "#/components/schemas/CloudflareProblem"
@@ -1588,6 +1588,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "A Cloudflare setup is still running (CLOUDFLARE_SETUP_RUNNING). It ends within 2 minutes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1678,6 +1688,16 @@
                   "required": [
                     "error"
                   ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The worlds data API didn't answer about the Cloudflare connection (WORLDS_UNAVAILABLE). Try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1906,7 +1926,7 @@
             }
           },
           "502": {
-            "description": "The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), so there is no export. Try again.",
+            "description": "The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), or about the Cloudflare connection (WORLDS_UNAVAILABLE), so there is no export. Try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4753,7 +4773,7 @@
         ],
         "operationId": "getCloudflareConnection",
         "summary": "Show the connected Cloudflare account",
-        "description": "Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned.",
+        "description": "Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.",
         "x-mint": {
           "metadata": {
             "title": "Get Cloudflare connection"
@@ -5013,7 +5033,7 @@
         ],
         "operationId": "finishCloudflareSignIn",
         "summary": "Finish a Cloudflare sign-in and set up the connection",
-        "description": "Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. Wazoo's access to the Cloudflare account ends when it returns, also after an error. Any error can be tried again with a new sign-in, without duplicates.",
+        "description": "Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. If the request is dropped, `getCloudflareConnection` says how it went: SETTING_UP lasts 2 minutes at most. Wazoo's access to the Cloudflare account ends when the setup ends, also after an error. Any error can be tried again with a new sign-in, without duplicates.",
         "x-mint": {
           "metadata": {
             "title": "Finish Cloudflare sign-in"
@@ -5079,7 +5099,7 @@
             }
           },
           "409": {
-            "description": "The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (not the account that was connected before), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something that Wazoo did not create has the name), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.",
+            "description": "The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something that Wazoo did not create has the name), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5089,7 +5109,7 @@
             }
           },
           "502": {
-            "description": "CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes) or WORLDS_UNAVAILABLE.",
+            "description": "CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes), CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_MISMATCH or WORLDS_UNAVAILABLE.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5189,7 +5209,7 @@
             }
           },
           "502": {
-            "description": "CLOUDFLARE_WORKER_UNREACHABLE or WORLDS_UNAVAILABLE.",
+            "description": "The Worker or database can't be used (the codes of `problem`), or WORLDS_UNAVAILABLE.",
             "content": {
               "application/json": {
                 "schema": {

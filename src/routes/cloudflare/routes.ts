@@ -49,7 +49,7 @@ export const getConnectionRoute = createRoute({
   operationId: "getCloudflareConnection",
   summary: "Show the connected Cloudflare account",
   description:
-    "Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned.",
+    "Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.",
   "x-mint": { metadata: { title: "Get Cloudflare connection" } },
   responses: {
     200: connection,
@@ -86,7 +86,7 @@ export const finishSignInRoute = createRoute({
   operationId: "finishCloudflareSignIn",
   summary: "Finish a Cloudflare sign-in and set up the connection",
   description:
-    "Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. Wazoo's access to the Cloudflare account ends when it returns, also after an error. Any error can be tried again with a new sign-in, without duplicates.",
+    "Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. If the request is dropped, `getCloudflareConnection` says how it went: SETTING_UP lasts 2 minutes at most. Wazoo's access to the Cloudflare account ends when the setup ends, also after an error. Any error can be tried again with a new sign-in, without duplicates.",
   "x-mint": { metadata: { title: "Finish Cloudflare sign-in" } },
   request: { body: jsonBody(FinishSignInBodySchema) },
   responses: {
@@ -96,10 +96,10 @@ export const finishSignInRoute = createRoute({
       "The return is forged, expired, already used or from another session (CLOUDFLARE_SIGN_IN_INVALID).",
     ),
     409: failure(
-      "The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (not the account that was connected before), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something that Wazoo did not create has the name), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.",
+      "The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something that Wazoo did not create has the name), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.",
     ),
     502: failure(
-      "CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes) or WORLDS_UNAVAILABLE.",
+      "CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes), CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_MISMATCH or WORLDS_UNAVAILABLE.",
     ),
   },
 });
@@ -120,7 +120,9 @@ export const startEmptyRoute = createRoute({
     409: failure(
       "CLOUDFLARE_DATABASE_NOT_LOST, or CLOUDFLARE_LOST_WORLDS_CHANGED: show the new `worldCount` and ask again.",
     ),
-    502: failure("CLOUDFLARE_WORKER_UNREACHABLE or WORLDS_UNAVAILABLE."),
+    502: failure(
+      "The Worker or database can't be used (the codes of `problem`), or WORLDS_UNAVAILABLE.",
+    ),
   },
 });
 

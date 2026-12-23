@@ -471,7 +471,7 @@ export const disconnectCloudflare = <ThrowOnError extends boolean = false>(optio
 /**
  * Show the connected Cloudflare account
  *
- * Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned.
+ * Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.
  */
 export const getCloudflareConnection = <ThrowOnError extends boolean = false>(options?: Options<GetCloudflareConnectionData, ThrowOnError>): RequestResult<GetCloudflareConnectionResponses, GetCloudflareConnectionErrors, ThrowOnError> => (options?.client ?? client).get<GetCloudflareConnectionResponses, GetCloudflareConnectionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -497,7 +497,7 @@ export const startCloudflareSignIn = <ThrowOnError extends boolean = false>(opti
 /**
  * Finish a Cloudflare sign-in and set up the connection
  *
- * Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. Wazoo's access to the Cloudflare account ends when it returns, also after an error. Any error can be tried again with a new sign-in, without duplicates.
+ * Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. If the request is dropped, `getCloudflareConnection` says how it went: SETTING_UP lasts 2 minutes at most. Wazoo's access to the Cloudflare account ends when the setup ends, also after an error. Any error can be tried again with a new sign-in, without duplicates.
  */
 export const finishCloudflareSignIn = <ThrowOnError extends boolean = false>(options: Options<FinishCloudflareSignInData, ThrowOnError>): RequestResult<FinishCloudflareSignInResponses, FinishCloudflareSignInErrors, ThrowOnError> => (options.client ?? client).post<FinishCloudflareSignInResponses, FinishCloudflareSignInErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

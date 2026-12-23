@@ -31,7 +31,7 @@ export const CloudflareConnectionSchema = z
   .object({
     state: z.enum(CONNECTION_STATES).openapi({
       description:
-        "NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DISCONNECTED: the user disconnected; the same Cloudflare account can be connected again.",
+        "NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.",
     }),
     problem: ProblemSchema.nullable().openapi({
       description:

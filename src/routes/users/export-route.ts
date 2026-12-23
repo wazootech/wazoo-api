@@ -73,7 +73,7 @@ export const exportRoute = createRoute({
     },
     502: {
       description:
-        "The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), so there is no export. Try again.",
+        "The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), or about the Cloudflare connection (WORLDS_UNAVAILABLE), so there is no export. Try again.",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
   },

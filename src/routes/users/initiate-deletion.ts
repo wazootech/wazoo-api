@@ -5,6 +5,7 @@ import { createToken, sha256Hex } from "../../lib/crypto";
 import { db, id } from "@/lib/db";
 import { requireScope, respond } from "@/lib/http";
 import { CloudflareConnectionSchema } from "../cloudflare/schemas";
+import { ErrorResponseSchema } from "../../lib/schemas";
 import { DELETION_TOKEN_TTL_MS, requireUserToken } from "./shared";
 
 const initiateDeletionRoute = createRoute({
@@ -49,6 +50,11 @@ const initiateDeletionRoute = createRoute({
           }),
         },
       },
+    },
+    502: {
+      description:
+        "The worlds data API didn't answer about the Cloudflare connection (WORLDS_UNAVAILABLE). Try again.",
+      content: { "application/json": { schema: ErrorResponseSchema } },
     },
   },
 });

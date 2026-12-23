@@ -86,7 +86,7 @@ export type User = {
  */
 export type CloudflareConnection = {
     /**
-     * NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DISCONNECTED: the user disconnected; the same Cloudflare account can be connected again.
+     * NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.
      */
     state: 'NOT_CONNECTED' | 'SETTING_UP' | 'SETUP_FAILED' | 'CONNECTED' | 'UNREACHABLE' | 'DATABASE_LOST' | 'DISCONNECTED';
     problem: CloudflareProblem;
@@ -583,6 +583,10 @@ export type DeleteUserMeErrors = {
             message: string;
         };
     };
+    /**
+     * A Cloudflare setup is still running (CLOUDFLARE_SETUP_RUNNING). It ends within 2 minutes.
+     */
+    409: ErrorResponse;
 };
 
 export type DeleteUserMeError = DeleteUserMeErrors[keyof DeleteUserMeErrors];
@@ -645,6 +649,10 @@ export type InitiateAccountDeletionErrors = {
             message: string;
         };
     };
+    /**
+     * The worlds data API didn't answer about the Cloudflare connection (WORLDS_UNAVAILABLE). Try again.
+     */
+    502: ErrorResponse;
 };
 
 export type InitiateAccountDeletionError = InitiateAccountDeletionErrors[keyof InitiateAccountDeletionErrors];
@@ -684,7 +692,7 @@ export type ExportUserMeErrors = {
         };
     };
     /**
-     * The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), so there is no export. Try again.
+     * The worlds data API didn't say how much was used (USAGE_UNAVAILABLE), or about the Cloudflare connection (WORLDS_UNAVAILABLE), so there is no export. Try again.
      */
     502: ErrorResponse;
 };
@@ -2015,11 +2023,11 @@ export type FinishCloudflareSignInErrors = {
      */
     403: CloudflareError;
     /**
-     * The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (not the account that was connected before), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something that Wazoo did not create has the name), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.
+     * The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something that Wazoo did not create has the name), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.
      */
     409: CloudflareError;
     /**
-     * CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes) or WORLDS_UNAVAILABLE.
+     * CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes), CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_MISMATCH or WORLDS_UNAVAILABLE.
      */
     502: CloudflareError;
     /**
@@ -2062,7 +2070,7 @@ export type StartEmptyCloudflareDatabaseErrors = {
      */
     409: CloudflareError;
     /**
-     * CLOUDFLARE_WORKER_UNREACHABLE or WORLDS_UNAVAILABLE.
+     * The Worker or database can't be used (the codes of `problem`), or WORLDS_UNAVAILABLE.
      */
     502: CloudflareError;
     /**
