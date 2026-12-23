@@ -16,6 +16,33 @@ export function storageLocationOf(value: unknown): StorageLocation | undefined {
   return StorageLocationSchema.safeParse(value).data;
 }
 
+/**
+ * nextStorageLocation is where worlds-api will store the next world of an
+ * account: in its own Cloudflare account while one is connected, also when that
+ * can't be reached. It is for checks before a create. What counts afterwards is
+ * the place worlds-api answers with.
+ */
+export async function nextStorageLocation(
+  database: Database,
+  userUid: string,
+): Promise<StorageLocation> {
+  try {
+    const connected = await database
+      .prepare(
+        "SELECT 1 FROM cloudflare_connections WHERE user_uid = ? AND connect_time IS NOT NULL AND disconnect_time IS NULL",
+      )
+      .bind(userUid)
+      .first();
+    return connected ? "CLOUDFLARE" : "WAZOO";
+  } catch (error) {
+    // The table comes with the connections themselves (wazoo-api#247).
+    if (error instanceof Error && /no such table/.test(error.message)) {
+      return "WAZOO";
+    }
+    throw error;
+  }
+}
+
 /** WorldCounts is how many worlds an account has that are not deleted. */
 export interface WorldCounts extends Record<string, unknown> {
   total: number;

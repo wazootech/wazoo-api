@@ -4,6 +4,7 @@ import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
+import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
 import {
   ErrorResponseSchema,
@@ -98,7 +99,11 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
       );
     }
     const database = db(c.env);
-    const quota = await quotaStatus(c, user.uid);
+    const quota = await quotaStatus(
+      c,
+      user.uid,
+      storageLocationOf(existing.storage_location) ?? "WAZOO",
+    );
     const claimedAt = now();
     const claimed = await claimRestore(
       database,

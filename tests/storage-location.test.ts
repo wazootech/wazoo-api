@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { TestD1 } from "./helpers/d1-test-adapter";
 import {
   api,
@@ -130,6 +130,56 @@ describe("where a world is stored (worlds-api#331)", () => {
       expect((await call("GET", "/v1/worlds")).worlds).toEqual([]);
     },
   );
+
+  describe("for an account that connected its own Cloudflare", () => {
+    /** Records the connection as the Platform API does (wazoo-api#247). */
+    function connect(disconnected = false) {
+      run(`CREATE TABLE IF NOT EXISTS cloudflare_connections (
+             user_uid TEXT PRIMARY KEY, connect_time TEXT, disconnect_time TEXT);
+           DELETE FROM cloudflare_connections;
+           INSERT INTO cloudflare_connections SELECT uid, '2026-12-23',
+             ${disconnected ? "'2026-12-24'" : "NULL"} FROM users`);
+    }
+    afterEach(() => run("DROP TABLE IF EXISTS cloudflare_connections"));
+
+    it("creates worlds there up to ten, also with the free place used", async () => {
+      seed("1", "WAZOO");
+      connect();
+      worldsApiSays("CLOUDFLARE");
+      for (let n = 2; n <= 10; n++) expect((await create()).status).toBe(201);
+      const refused = await create();
+      expect(refused.status).toBe(429);
+      expect(refused.quota?.limitQuantity).toBe(10);
+    });
+
+    it("counts by the place that worlds-api chose", async () => {
+      seed("1", "WAZOO");
+      connect();
+      worldsApiSays("WAZOO");
+      const refused = await create();
+      expect(refused.status).toBe(429);
+      expect(refused.quota?.limitQuantity).toBe(1);
+    });
+
+    it("has one place on our storage again after disconnecting", async () => {
+      seed("1", "CLOUDFLARE");
+      connect(true);
+      worldsApiSays("WAZOO");
+      expect((await create()).status).toBe(201);
+      const refused = await create();
+      expect(refused.status).toBe(429);
+      expect(refused.quota?.limitQuantity).toBe(1);
+    });
+
+    it("says which limit refused a restore", async () => {
+      seed("1", "WAZOO");
+      seed("2", "WAZOO", "deleted");
+      connect();
+      const refused = await restore("2");
+      expect(refused.status).toBe(429);
+      expect(refused.quota?.limitQuantity).toBe(1);
+    });
+  });
 
   it("restores a world to the place it was in", async () => {
     worldsApiSays("WAZOO");

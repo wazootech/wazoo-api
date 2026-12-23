@@ -107,6 +107,8 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       return failed("worlds-api did not return a canonical world ID");
     const canonicalWorldId = parsedWorld.data.id;
 
+    const storageLocation = storageLocationOf(parsedWorld.data.storageLocation);
+
     // The count above is only a fast path. This conditional insert is the
     // atomic gate: it re-counts inside the same statement (wazoo-api#150).
     const inserted = await insertWorldRow(database, {
@@ -114,7 +116,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       userUid: user.uid,
       displayName: world.displayName,
       region: world.region,
-      storageLocation: storageLocationOf(parsedWorld.data.storageLocation),
+      storageLocation,
       now: world.now,
       maxWorlds: isAdmin(c) ? undefined : await maxWorldsOf(c, user.uid),
     });
@@ -128,7 +130,10 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
         throw new HTTPException(409, {
           message: "Account deletion in progress",
         });
-      return worldLimitError(c, await quotaStatus(c, user.uid));
+      return worldLimitError(
+        c,
+        await quotaStatus(c, user.uid, storageLocation ?? "WAZOO"),
+      );
     }
 
     if (isAdmin(c) && quota.state !== "OK" && quota.state !== "WARN") {
