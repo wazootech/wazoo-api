@@ -16,6 +16,8 @@ import { registerCheckoutRoutes } from "./routes/checkout";
 import { registerCloudflareRoutes } from "./routes/cloudflare";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
+import { runHourlyJobs } from "./lib/hourly-jobs";
+import { repeatSuspensions } from "./lib/repeat-suspensions";
 import { alertOnDatabaseSize } from "./lib/size-alert";
 
 const app = new OpenAPIHono<AppEnv>();
@@ -88,7 +90,8 @@ export const openApiDocOptions = {
 
 app.doc("/openapi.json", openApiDocOptions);
 
-/** The Worker: the API, and an hourly check of the shared database's size. */
+/** The Worker: the API, and the hourly jobs. */
 export default Object.assign(app, {
-  scheduled: (_event: unknown, env: Bindings) => alertOnDatabaseSize(env),
+  scheduled: (_event: unknown, env: Bindings) =>
+    runHourlyJobs(env, [alertOnDatabaseSize, repeatSuspensions]),
 });

@@ -8,10 +8,7 @@ import {
   requireNoPlatformSuspension,
 } from "../../lib/platform-suspension";
 import { worldForUser, type WorldRow } from "./shared";
-import { writeWorldState } from "./state-writes";
-
-/** A state that a world can be patched to. */
-export type PatchedState = "ACTIVE" | "SUSPENDED";
+import { writeWorldState, type WrittenState } from "./state-writes";
 
 /** What came of a change: done, not possible for a deleted world, or refused by worlds-api. */
 export type StateChange = "changed" | "deleted" | { failure: string };
@@ -74,6 +71,31 @@ async function suspendAsPlatform(
 }
 
 /**
+ * resumeAsPlatform records the end of the suspension first, so that the hourly
+ * job, which reads the record after its own call, can't undo the resume.
+ */
+async function resumeAsPlatform(
+  c: Context<AppEnv>,
+  world: WorldRow,
+): Promise<StateChange> {
+  const at = now();
+  const change = "state = 'active', suspended_by_platform = 0";
+  if (!(await record(c, world, change, at))) return "deleted";
+  const failure = await writeWorldState(c.env, world.world_id, "ACTIVE");
+  if (failure === null) {
+    await auditPlatformSuspension(c, world, "ACTIVE");
+    return "changed";
+  }
+  if (world.state === "suspended") {
+    // Put it back, unless someone changed it since then.
+    const flag = world.suspended_by_platform ? 1 : 0;
+    const before = `state = 'suspended', suspended_by_platform = ${flag}`;
+    await record(c, world, before, now(), `AND update_time = '${at}'`);
+  }
+  return { failure };
+}
+
+/**
  * changeState suspends or resumes a world, here and in worlds-api, which
  * enforces it. A suspended world counts toward the limit, so resuming it takes
  * no place. A deleted one does not, so only restoring it can make it active.
@@ -81,19 +103,18 @@ async function suspendAsPlatform(
 export async function changeState(
   c: Context<AppEnv>,
   world: WorldRow,
-  state: PatchedState,
+  state: WrittenState,
 ): Promise<StateChange> {
   const admin = isAdmin(c);
   if (admin && state === "SUSPENDED") return suspendAsPlatform(c, world);
-  if (!admin && state === "ACTIVE") return resumeAsOwner(c, world);
+  if (state === "ACTIVE") {
+    return admin ? resumeAsPlatform(c, world) : resumeAsOwner(c, world);
+  }
 
-  // These two take effect here only once worlds-api confirms them.
+  // It takes effect here only once worlds-api confirms it.
   const failure = await writeWorldState(c.env, world.world_id, state);
   if (failure !== null) return { failure };
-  const change = admin
-    ? "state = 'active', suspended_by_platform = 0"
-    : "state = 'suspended'";
-  if (!(await record(c, world, change, now()))) return "deleted";
-  if (admin) await auditPlatformSuspension(c, world, state);
-  return "changed";
+  return (await record(c, world, "state = 'suspended'", now()))
+    ? "changed"
+    : "deleted";
 }
