@@ -210,6 +210,8 @@ describe("any order of what a user does and what fails", () => {
       expect(bound(), why).toBe(one.uuid);
       expect(after.worldCount, why).toBe(worlds.length);
     },
+    // About a second each, but over five on a busy build machine.
+    30_000,
   );
 
   it("came across everything that matters", () => {
