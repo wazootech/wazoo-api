@@ -20,6 +20,7 @@ function makeBindings(dbPath: string): TestBindings {
     WORLDS_API_ADMIN_KEY: "test",
     WAZOO_PLATFORM_ADMIN_TOKEN: ADMIN_TOKEN,
     WAZOO_ENV: "test",
+    WORLD_LIMIT_SINCE: "2100-01-01T00:00:00Z",
   };
 }
 

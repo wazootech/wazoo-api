@@ -2,17 +2,14 @@ import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { all, db, first } from "./db";
 import { respond } from "./http";
-
-export const privateBetaQuota = {
-  name: "PRIVATE_BETA_DEFAULT",
-  maxWorlds: 10,
-  maxPendingApplications: 200,
-};
+import { maxWorldsOf } from "./world-limit";
 
 export type QuotaStatus = {
   state: "OK" | "WARN" | "THROTTLED" | "SUSPENDED";
   reason?: string;
   usagePercent?: number;
+  /** How many worlds the account can have. */
+  limitQuantity?: number;
 };
 
 export async function activeWorldCount(
@@ -29,29 +26,44 @@ export async function activeWorldCount(
   return row?.count ?? 0;
 }
 
+/** quotaStatus says how close an account is to the number of worlds it can have. */
 export async function quotaStatus(
   c: Context<AppEnv>,
   userUid: string,
-): Promise<QuotaStatus> {
+): Promise<QuotaStatus & { limitQuantity: number }> {
+  const limitQuantity = await maxWorldsOf(c, userUid);
   const count = await activeWorldCount(c, userUid);
-  if (count >= privateBetaQuota.maxWorlds) {
+  const usagePercent = Math.min(100, usagePercentOf(count, limitQuantity));
+  if (count >= limitQuantity) {
     return {
       state: "THROTTLED",
       reason: "MAX_WORLDS_EXCEEDED",
-      usagePercent: 100,
+      usagePercent,
+      limitQuantity,
     };
   }
-  if (count >= Math.floor(privateBetaQuota.maxWorlds * 0.8)) {
+  if (usagePercent >= 80) {
     return {
       state: "WARN",
       reason: "MAX_WORLDS_80_PERCENT",
-      usagePercent: Math.floor((count / privateBetaQuota.maxWorlds) * 100),
+      usagePercent,
+      limitQuantity,
     };
   }
-  return {
-    state: "OK",
-    usagePercent: Math.floor((count / privateBetaQuota.maxWorlds) * 100),
-  };
+  return { state: "OK", usagePercent, limitQuantity };
+}
+
+/** worldLimitError refuses one more world, saying what makes room for it. */
+export function worldLimitError(c: Context<AppEnv>, quota: QuotaStatus) {
+  const message =
+    quota.limitQuantity === 1
+      ? "Your account can have 1 World. Delete it to make room for another."
+      : `Your account can have ${quota.limitQuantity} Worlds. Delete one to make room for another.`;
+  return quotaError(c, message, {
+    ...quota,
+    state: "THROTTLED",
+    reason: "MAX_WORLDS_EXCEEDED",
+  });
 }
 
 export function quotaError(
@@ -110,8 +122,9 @@ export async function worldUsageQuota(
 }
 
 /**
- * Plan-cap quota summary for billing: the user's active world count against
- * the alpha cap plus per-world metric limits.
+ * Quota summary for billing: the account's active worlds against the number it
+ * can have, plus the limits of this world. The state leaves out an account limit
+ * of one world, because everyone who uses it would be at 100% all the time.
  */
 export async function worldBillingQuota(
   c: Context<AppEnv>,
@@ -120,14 +133,18 @@ export async function worldBillingQuota(
   totals: Array<{ metric: string; quantity: number }>,
 ): Promise<QuotaSummary> {
   const active = await activeWorldCount(c, userUid);
+  const limitQuantity = await maxWorldsOf(c, userUid);
   const perWorld = await worldUsageQuota(c, worldId, totals);
-  return summarizeLimits([
+  const limits = [
     {
       metric: "MAX_WORLDS",
       quantity: active,
-      limitQuantity: privateBetaQuota.maxWorlds,
-      usagePercent: usagePercentOf(active, privateBetaQuota.maxWorlds),
+      limitQuantity,
+      usagePercent: usagePercentOf(active, limitQuantity),
     },
     ...perWorld.limits,
-  ]);
+  ];
+  return limitQuantity === 1
+    ? { ...perWorld, limits }
+    : summarizeLimits(limits);
 }

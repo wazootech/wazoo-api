@@ -3,14 +3,16 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
-import {
-  activeWorldCount,
-  privateBetaQuota,
-  quotaError,
-} from "../../lib/quota";
+import { quotaStatus, worldLimitError } from "../../lib/quota";
 import { undeleteWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
-import { WorldSingleSchema, worldIdParam, emailQuery } from "../../lib/schemas";
+import {
+  ErrorResponseSchema,
+  WorldSingleSchema,
+  worldIdParam,
+  emailQuery,
+} from "../../lib/schemas";
+import { claimRestore, releaseRestore } from "./restore";
 import {
   currentUser,
   notFound,
@@ -43,6 +45,10 @@ const undeleteRoute = createRoute({
         },
       },
     },
+    429: {
+      description: "The account has no room for another World",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -54,8 +60,8 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
     const worldId = c.req.param("worldId");
     const existing = await worldForUser(c, user.uid, worldId);
     if (!existing) return notFound(c);
-    if (existing.state !== "deleted")
-      return respond(
+    const notDeleted = () =>
+      respond(
         c,
         {
           error: {
@@ -65,6 +71,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         },
         400,
       );
+    if (existing.state !== "deleted") return notDeleted();
     if (
       existing.expire_time &&
       new Date(existing.expire_time).getTime() <= Date.now()
@@ -80,41 +87,41 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         400,
       );
     }
-    const activeCount = await activeWorldCount(c, user.uid);
-    if (!isAdmin(c) && activeCount >= privateBetaQuota.maxWorlds) {
-      return quotaError(c, "Maximum active Worlds exceeded", {
-        state: "THROTTLED",
-        reason: "MAX_WORLDS_EXCEEDED",
-        usagePercent: 100,
-      });
+    const database = db(c.env);
+    const quota = await quotaStatus(c, user.uid);
+    const claimedAt = now();
+    const claimed = await claimRestore(
+      database,
+      existing,
+      claimedAt,
+      isAdmin(c) ? undefined : quota.limitQuantity,
+    );
+    if (!claimed) {
+      const current = await worldForUser(c, user.uid, worldId);
+      return current?.state === "deleted"
+        ? worldLimitError(c, quota)
+        : notDeleted();
     }
-    if (existing.world_id) {
-      const res = await undeleteWorld({
-        client: worldsAdminClient(c.env),
-        path: { worldId: existing.world_id },
-      });
-      if (res.error) {
-        return respond(
-          c,
-          {
-            error: {
-              code: "WORLD_UNDELETE_FAILED",
-              message: worldsApiError(res),
-            },
+    const res = await undeleteWorld({
+      client: worldsAdminClient(c.env),
+      path: { worldId: existing.world_id },
+    });
+    if (res.error) {
+      await releaseRestore(database, existing, claimedAt);
+      return respond(
+        c,
+        {
+          error: {
+            code: "WORLD_UNDELETE_FAILED",
+            message: worldsApiError(res),
           },
-          502,
-        );
-      }
+        },
+        502,
+      );
     }
 
-    await db(c.env)
-      .prepare(
-        "UPDATE worlds SET state = 'active', delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ?",
-      )
-      .bind(now(), user.uid, existing.world_id)
-      .run();
     const row = await first<WorldRow>(
-      db(c.env)
+      database
         .prepare("SELECT * FROM worlds WHERE user_uid = ? AND world_id = ?")
         .bind(user.uid, existing.world_id),
     );

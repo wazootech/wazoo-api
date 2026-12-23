@@ -5,7 +5,7 @@ import type { AppEnv } from "../../env";
 import { recordAdminAudit } from "../../lib/audit";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
-import { privateBetaQuota, quotaError, quotaStatus } from "../../lib/quota";
+import { quotaStatus, worldLimitError } from "../../lib/quota";
 import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
@@ -31,7 +31,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       throw new HTTPException(409, { message: "Account deletion in progress" });
     const quota = await quotaStatus(c, user.uid);
     if (!isAdmin(c) && quota.state === "THROTTLED") {
-      return quotaError(c, "User has reached the alpha World limit", quota);
+      return worldLimitError(c, quota);
     }
 
     const database = db(c.env);
@@ -101,7 +101,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       displayName: world.displayName,
       region: world.region,
       now: world.now,
-      maxWorlds: isAdmin(c) ? undefined : privateBetaQuota.maxWorlds,
+      maxWorlds: isAdmin(c) ? undefined : quota.limitQuantity,
     });
     if (!inserted) {
       await rollbackProvisioning(c.env, canonicalWorldId);
@@ -113,11 +113,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
         throw new HTTPException(409, {
           message: "Account deletion in progress",
         });
-      return quotaError(
-        c,
-        "User has reached the alpha World limit",
-        await quotaStatus(c, user.uid),
-      );
+      return worldLimitError(c, await quotaStatus(c, user.uid));
     }
 
     if (isAdmin(c) && quota.state !== "OK" && quota.state !== "WARN") {

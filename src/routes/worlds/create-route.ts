@@ -53,6 +53,9 @@ export const createRouteDef = createRoute({
               state: z.string(),
               reason: z.string().optional(),
               usagePercent: z.number().optional(),
+              limitQuantity: z.number().optional().openapi({
+                description: "How many Worlds the account can have.",
+              }),
             }),
           }),
         },

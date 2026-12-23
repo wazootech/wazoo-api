@@ -912,6 +912,10 @@ export type CreateWorldErrors = {
             state: string;
             reason?: string;
             usagePercent?: number;
+            /**
+             * How many Worlds the account can have.
+             */
+            limitQuantity?: number;
         };
     };
     /**
@@ -1086,6 +1090,10 @@ export type UndeleteWorldErrors = {
             message: string;
         };
     };
+    /**
+     * The account has no room for another World
+     */
+    429: ErrorResponse;
 };
 
 export type UndeleteWorldError = UndeleteWorldErrors[keyof UndeleteWorldErrors];
