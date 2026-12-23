@@ -60,7 +60,7 @@ export const ERRORS = {
   ],
   CLOUDFLARE_DATABASE_LOST: [
     409,
-    "The Wazoo database was deleted in Cloudflare, and the worlds in it are gone.",
+    "The Wazoo database was deleted or emptied in Cloudflare. A deleted one can be restored there within 7 days after it was deleted. Restore it, then connect Cloudflare again. If you start empty instead, you give up its worlds for good.",
   ],
   CLOUDFLARE_DATABASE_MISMATCH: [
     502,
