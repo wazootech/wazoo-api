@@ -381,7 +381,7 @@ export type StartCloudflareSignInRequest = {
     replaceKey?: boolean;
 };
 
-export type FinishCloudflareSignInResponse = {
+export type FinishedCloudflareSignIn = {
     connection: CloudflareConnection;
     /**
      * Show this text to the user. It is there only when Wazoo could not confirm that its access to the Cloudflare account ended, and says where to remove it.
@@ -2072,10 +2072,10 @@ export type FinishCloudflareSignInResponses = {
     /**
      * The connection
      */
-    200: FinishCloudflareSignInResponse;
+    200: FinishedCloudflareSignIn;
 };
 
-export type FinishCloudflareSignInResponse2 = FinishCloudflareSignInResponses[keyof FinishCloudflareSignInResponses];
+export type FinishCloudflareSignInResponse = FinishCloudflareSignInResponses[keyof FinishCloudflareSignInResponses];
 
 export type RecheckCloudflareConnectionData = {
     body?: never;

@@ -48,7 +48,7 @@ export const FinishResponseSchema = z
     connection: CloudflareConnectionSchema,
     accessNotice: z.string().nullable().openapi({ description: ACCESS_NOTICE }),
   })
-  .openapi("FinishCloudflareSignInResponse");
+  .openapi("FinishedCloudflareSignIn");
 
 /** StartEmptyBodySchema confirms that the lost worlds are given up. */
 export const StartEmptyBodySchema = z

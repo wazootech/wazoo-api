@@ -1035,7 +1035,7 @@
         },
         "additionalProperties": false
       },
-      "FinishCloudflareSignInResponse": {
+      "FinishedCloudflareSignIn": {
         "type": "object",
         "properties": {
           "connection": {
@@ -5122,7 +5122,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FinishCloudflareSignInResponse"
+                  "$ref": "#/components/schemas/FinishedCloudflareSignIn"
                 }
               }
             }
