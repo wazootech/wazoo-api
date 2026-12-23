@@ -1236,9 +1236,30 @@ export type UndeleteWorldErrors = {
         };
     };
     /**
+     * The World can't be restored as things are now (code WORLD_RESTORE_BLOCKED). The message says why.
+     */
+    409: ErrorResponse;
+    /**
+     * The World's data no longer exists (code WORLD_GONE)
+     */
+    410: ErrorResponse;
+    /**
      * The account has no room for another World
      */
     429: ErrorResponse;
+    /**
+     * The World's database is lost or can't be reached (code WORLD_DATABASE_UNAVAILABLE). `retryable` says whether trying again can help.
+     */
+    503: {
+        error: {
+            code: string;
+            message: string;
+            /**
+             * Whether the same request can work later.
+             */
+            retryable?: boolean;
+        };
+    };
 };
 
 export type UndeleteWorldError = UndeleteWorldErrors[keyof UndeleteWorldErrors];

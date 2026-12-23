@@ -2,7 +2,8 @@ import { getWorld, undeleteWorld } from "@wazootech/worlds-client";
 import type { Bindings } from "../../env";
 import type { Database } from "../../lib/db";
 import { roomForWorld, storageLocationOf } from "../../lib/storage-location";
-import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
+import { worldsAdminClient } from "../../lib/worlds-client";
+import { restoreRefusal, type RestoreRefusal } from "./restore-refusal";
 import type { WorldRow } from "./shared";
 
 /**
@@ -65,12 +66,12 @@ export async function releaseRestore(
 export async function restoreInWorldsApi(
   env: Bindings,
   worldId: string,
-): Promise<"restored" | "active" | { failure: string }> {
+): Promise<"restored" | "active" | RestoreRefusal> {
   const request = { client: worldsAdminClient(env), path: { worldId } };
   const restored = await undeleteWorld(request);
-  if (!restored.error) return "restored";
-  const { data } = await getWorld(request);
-  return data?.state === "active"
+  if (!restored.error && restored.response?.ok) return "restored";
+  const read = await getWorld(request);
+  return read.data?.state === "active"
     ? "active"
-    : { failure: worldsApiError(restored) };
+    : restoreRefusal(restored, read);
 }

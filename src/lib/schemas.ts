@@ -30,6 +30,17 @@ export const ErrorResponseSchema = z
   })
   .openapi("ErrorResponse");
 
+/** DatabaseUnavailableSchema is an error that says whether to try again. */
+export const DatabaseUnavailableSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    retryable: z.boolean().optional().openapi({
+      description: "Whether the same request can work later.",
+    }),
+  }),
+});
+
 export const UserSchema = z
   .object({
     uid: z.string(),
