@@ -512,7 +512,7 @@ export const finishCloudflareSignIn = <ThrowOnError extends boolean = false>(opt
 /**
  * Try the connection again without a Cloudflare sign-in
  *
- * For a new Worker that didn't answer in time, a database that the user repaired (DATABASE_CHANGED), or `oldWorkers` that they deleted themselves. Changes nothing in the Cloudflare account.
+ * For a new Worker that didn't answer in time, or a database that the user repaired (DATABASE_CHANGED). `oldWorkers` need a sign-in instead. Changes nothing in the Cloudflare account.
  */
 export const recheckCloudflareConnection = <ThrowOnError extends boolean = false>(options?: Options<RecheckCloudflareConnectionData, ThrowOnError>): RequestResult<RecheckCloudflareConnectionResponses, RecheckCloudflareConnectionErrors, ThrowOnError> => (options?.client ?? client).post<RecheckCloudflareConnectionResponses, RecheckCloudflareConnectionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -106,7 +106,7 @@ export type CloudflareConnection = {
      */
     databaseObjects: Array<string>;
     /**
-     * Workers in the Cloudflare account that still accept a replaced key. While there are any, the replacement is unfinished and the old key still works. A new sign-in tries again to delete them. The user can also delete them in Cloudflare, then call recheckCloudflareConnection.
+     * Workers of a replaced key that are not known to be deleted. While there are any, the replacement is unfinished and the old key may still work. A new sign-in deletes them. One that the user deleted in Cloudflare also stays here until the next sign-in.
      */
     oldWorkers: Array<string>;
     /**

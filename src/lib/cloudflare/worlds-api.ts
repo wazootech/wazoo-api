@@ -72,9 +72,10 @@ export function worldsConnections(
     list: () => call<{ connections: UpstreamConnection[] }>("GET", ""),
     prepare: (cloudflareAccountId: string, replaceKey: boolean) =>
       call<Prepared>("POST", "", { cloudflareAccountId, replaceKey }),
-    activate: (id: string, address: string) =>
+    activate: (id: string, address: string, deletedWorkers?: string[]) =>
       call<{ connection: UpstreamConnection }>("POST", `${one(id)}/activate`, {
         address,
+        deletedWorkers,
       }),
     get: (id: string) =>
       call<{ connection: UpstreamConnection }>("GET", one(id)),
