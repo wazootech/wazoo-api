@@ -21,6 +21,11 @@ describe("how much a new account can store (wazoo-api#248)", () => {
       const req = requestFromCall(input, init);
       const body = await req.clone().text();
       calls.push({ method: req.method, url: req.url, body });
+      if (req.url.endsWith("/storage-limit")) {
+        expect(req.headers.get("authorization")).toBe(
+          `Bearer ${h.env.WORLDS_API_ADMIN_KEY}`,
+        );
+      }
       if (reply && req.url.endsWith("/storage-limit")) return reply(req.method);
       return fallback(req);
     });

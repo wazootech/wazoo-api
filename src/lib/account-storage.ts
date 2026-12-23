@@ -21,18 +21,26 @@ export async function limitAccountStorage(
   userUid: string,
 ): Promise<boolean> {
   const client = worldsAdminClient(env);
-  const url = `/admin/namespaces/${encodeURIComponent(userUid)}/storage-limit`;
+  const request = {
+    url: `/admin/namespaces/${encodeURIComponent(userUid)}/storage-limit`,
+    // The client sends the admin key only to calls that say they need it.
+    security: [{ scheme: "bearer" as const, type: "http" as const }],
+  };
   const totalOf = (answer: { data?: unknown }) =>
     StorageLimitSchema.safeParse(answer.data).data?.totalBytes;
   try {
-    const current = totalOf(await client.get({ url }));
+    const current = totalOf(await client.get(request));
     if (current !== undefined && current !== null) return true;
     const stored = await client.put({
-      url,
+      ...request,
       body: { totalBytes: NEW_ACCOUNT_STORAGE_BYTES },
       headers: { "content-type": "application/json" },
     });
-    return totalOf(stored) === NEW_ACCOUNT_STORAGE_BYTES;
+    if (totalOf(stored) === NEW_ACCOUNT_STORAGE_BYTES) return true;
+    console.error("worlds-api did not set the storage limit of an account", {
+      status: stored.response?.status,
+    });
+    return false;
   } catch (error) {
     console.error("setting the storage limit of an account failed", { error });
     return false;
