@@ -14,6 +14,7 @@ import { registerAdminRoutes } from "./routes/admin";
 import { registerPlanRoutes } from "./routes/plans";
 import { registerCheckoutRoutes } from "./routes/checkout";
 import { finishGivenUp } from "./lib/cloudflare/given-up";
+import { fillStorageIds } from "./lib/cloudflare/storage-ids";
 import { registerCloudflareRoutes } from "./routes/cloudflare";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
@@ -93,5 +94,5 @@ app.doc("/openapi.json", openApiDocOptions);
 /** The Worker: the API, and the hourly jobs. */
 export default Object.assign(app, {
   scheduled: (_event: unknown, env: Bindings) =>
-    runHourlyJobs(env, [alertOnDatabaseSize, finishGivenUp]),
+    runHourlyJobs(env, [alertOnDatabaseSize, finishGivenUp, fillStorageIds]),
 });

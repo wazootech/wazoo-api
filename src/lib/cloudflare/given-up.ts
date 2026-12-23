@@ -47,13 +47,12 @@ async function removeRows(
   if (named.length === 0) return new Set();
   const names = JSON.stringify(named);
   const inUse = connections.flatMap(({ storageId }) => storageId || []);
-  // Without any ID, worlds-api can't tell us what is in use.
+  // Without any ID, we can't tell what is in use. A world without one never matches.
   if (inUse.length > 0) {
     await db(env)
       .prepare(
         `DELETE FROM worlds WHERE user_uid = ? AND storage_location = 'CLOUDFLARE'
          AND world_id IN (SELECT value FROM json_each(?))
-         AND storage_id IS NOT NULL
          AND storage_id NOT IN (SELECT value FROM json_each(?))`,
       )
       .bind(userUid, names, JSON.stringify(inUse))

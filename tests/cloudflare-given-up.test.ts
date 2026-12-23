@@ -192,6 +192,7 @@ describe("the worlds that a user gave up", () => {
   it("never include a world stored with Wazoo", async () => {
     await loseDatabase();
     connection().worlds.push("w_ours");
+    h.run("UPDATE worlds SET storage_id = 'x' WHERE world_id = 'w_ours'");
     expect((await startEmpty(3)).body.connection.state).toBe("CONNECTED");
     expect(listed()).toEqual(["w_ours"]);
     expect(connection().removed).toEqual(["w_ours"]);
@@ -285,7 +286,7 @@ describe("the worlds that a user gave up", () => {
     expect(recorded()).toBe(UNFINISHED.problem.code);
     await finishGivenUp(h.env);
     expect(listed()).toEqual(["w_ours"]);
-    expect((await s.status()).state).toBe("DATABASE_LOST");
+    expect(recorded()).toBe("CLOUDFLARE_DATABASE_LOST");
     s.worlds.failClaim = false;
     expect((await startEmpty(0)).body.connection.problem).toBeNull();
     expect((await s.status()).state).toBe("CONNECTED");
