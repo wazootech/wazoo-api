@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import type { AppEnv, Bindings } from "../env";
 import { db, first } from "./db";
 
-/** The most worlds any account can have. */
+/** The most worlds any account can have, wherever they are stored. */
 export const MAX_WORLDS = 10;
 /** What a new account can have when the setting is missing or invalid. */
 export const DEFAULT_NEW_ACCOUNT_WORLDS = 1;
@@ -40,8 +40,8 @@ export function worldLimit(env: Bindings): WorldLimit {
 }
 
 /**
- * maxWorldsOf is how many worlds an account can have. It is the only place
- * that decides this. A connected Cloudflare account will raise it to MAX_WORLDS
+ * maxWorldsOf is how many worlds an account can have on our storage. It is the
+ * only place that decides this. A connected Cloudflare account will raise it to MAX_WORLDS
  * here (wazoo-api#247).
  */
 export async function maxWorldsOf(

@@ -105,6 +105,10 @@ export type World = {
     state: 'ACTIVE' | 'SUSPENDED' | 'DELETED';
     restorable: boolean;
     backend: 'worlds-api';
+    /**
+     * Where the World's data is stored: `WAZOO` for our storage, `CLOUDFLARE` for the Cloudflare account of its owner. Absent when it was not recorded.
+     */
+    storage?: 'WAZOO' | 'CLOUDFLARE';
     createTime?: string;
     updateTime?: string;
     deleteTime?: string;

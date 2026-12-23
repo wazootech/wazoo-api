@@ -2,12 +2,14 @@ import type { Context } from "hono";
 import type { AppEnv } from "../../env";
 import { db, first, type UserRef } from "../../lib/db";
 import { resolveUser, respond } from "../../lib/http";
+import { worldStorageOf } from "../../lib/world-storage";
 
 export interface WorldRow extends Record<string, unknown> {
   user_uid: string;
   world_id: string;
   display_name: string;
   region: string;
+  storage?: string | null;
   state: string;
   create_time?: string;
   update_time?: string;
@@ -26,6 +28,7 @@ export function worldResource(row: WorldRow) {
     state: row.state.toUpperCase(),
     restorable,
     backend: "worlds-api",
+    storage: worldStorageOf(row),
     createTime: row.create_time,
     updateTime: row.update_time,
     deleteTime: row.delete_time ?? undefined,

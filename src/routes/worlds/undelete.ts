@@ -4,6 +4,7 @@ import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
+import { maxWorldsOf } from "../../lib/world-limit";
 import { undeleteWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import {
@@ -94,7 +95,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
       database,
       existing,
       claimedAt,
-      isAdmin(c) ? undefined : quota.limitQuantity,
+      isAdmin(c) ? undefined : await maxWorldsOf(c, user.uid),
     );
     if (!claimed) {
       const current = await worldForUser(c, user.uid, worldId);

@@ -1,4 +1,5 @@
 import type { Database } from "../../lib/db";
+import { roomForWorld, worldStorageOf } from "../../lib/world-storage";
 import type { WorldRow } from "./shared";
 
 /**
@@ -12,20 +13,16 @@ export async function claimRestore(
   at: string,
   maxWorlds?: number,
 ): Promise<boolean> {
-  const capped = maxWorlds !== undefined;
+  const room =
+    maxWorlds === undefined
+      ? undefined
+      : roomForWorld(world.user_uid, worldStorageOf(world), maxWorlds);
   const { changes } = await database
     .prepare(
       "UPDATE worlds SET state = 'active', delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'deleted'" +
-        (capped
-          ? " AND (SELECT COUNT(*) FROM worlds WHERE user_uid = ? AND state != 'deleted') < ?"
-          : ""),
+        (room ? ` AND ${room.sql}` : ""),
     )
-    .bind(
-      at,
-      world.user_uid,
-      world.world_id,
-      ...(capped ? [world.user_uid, maxWorlds] : []),
-    )
+    .bind(at, world.user_uid, world.world_id, ...(room?.args ?? []))
     .run();
   return changes > 0;
 }

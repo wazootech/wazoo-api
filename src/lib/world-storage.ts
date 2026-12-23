@@ -1,0 +1,63 @@
+import { z } from "@hono/zod-openapi";
+import type { Database } from "./db";
+import { MAX_WORLDS } from "./world-limit";
+
+/** WorldStorageSchema is where a world's data is: with Wazoo, or in the account owner's Cloudflare account. */
+export const WorldStorageSchema = z.enum(["WAZOO", "CLOUDFLARE"]).openapi({
+  description:
+    "Where the World's data is stored: `WAZOO` for our storage, `CLOUDFLARE` for the Cloudflare account of its owner. Absent when it was not recorded.",
+});
+
+/** WorldStorage is a place where worlds-api can store a world. */
+export type WorldStorage = z.infer<typeof WorldStorageSchema>;
+
+/** worldStorageOf reads the place from a worlds-api answer or a stored row; undefined when absent or unknown. */
+export function worldStorageOf(
+  world: Record<string, unknown>,
+): WorldStorage | undefined {
+  return WorldStorageSchema.safeParse(world.storage).data;
+}
+
+/** WorldCounts is how many worlds an account has that are not deleted. */
+export interface WorldCounts extends Record<string, unknown> {
+  total: number;
+  /** The ones on our storage. A world with no recorded place is one of them. */
+  ours: number;
+}
+
+/** worldCounts counts the worlds of an account, by the place they are stored in. */
+export async function worldCounts(
+  database: Database,
+  userUid: string,
+): Promise<WorldCounts> {
+  const row = await database
+    .prepare(
+      "SELECT COUNT(*) AS total, COUNT(CASE WHEN storage = 'CLOUDFLARE' THEN NULL ELSE 1 END) AS ours FROM worlds WHERE user_uid = ? AND state != 'deleted'",
+    )
+    .bind(userUid)
+    .first<WorldCounts>();
+  return row ?? { total: 0, ours: 0 };
+}
+
+/**
+ * roomForWorld is an SQL condition, and its arguments, that holds while an
+ * account has room for one more world stored in `storage`. All worlds count
+ * toward MAX_WORLDS, and the ones on our storage also toward `maxOurs`. Put it
+ * in the statement that adds the world, so parallel requests can't pass it.
+ */
+export function roomForWorld(
+  userUid: string,
+  storage: WorldStorage | undefined,
+  maxOurs: number,
+): { sql: string; args: (string | number)[] } {
+  const count =
+    "(SELECT COUNT(*) FROM worlds WHERE user_uid = ? AND state != 'deleted'";
+  const total = `${count}) < ?`;
+  if (storage === "CLOUDFLARE") {
+    return { sql: total, args: [userUid, MAX_WORLDS] };
+  }
+  return {
+    sql: `${total} AND ${count} AND storage IS NOT 'CLOUDFLARE') < ?`,
+    args: [userUid, MAX_WORLDS, userUid, maxOurs],
+  };
+}

@@ -6,10 +6,12 @@ import { recordAdminAudit } from "../../lib/audit";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
+import { maxWorldsOf } from "../../lib/world-limit";
 import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import { worldId as worldIdSchema } from "../../lib/schemas";
+import { worldStorageOf } from "../../lib/world-storage";
 import { insertWorldRow } from "./insert";
 import { rollbackProvisioning, revokeProvisioningKey } from "./rollback";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "../../lib/world-token-policy";
@@ -100,8 +102,9 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       userUid: user.uid,
       displayName: world.displayName,
       region: world.region,
+      storage: worldStorageOf(parsedWorld.data),
       now: world.now,
-      maxWorlds: isAdmin(c) ? undefined : quota.limitQuantity,
+      maxWorlds: isAdmin(c) ? undefined : await maxWorldsOf(c, user.uid),
     });
     if (!inserted) {
       await rollbackProvisioning(c.env, canonicalWorldId);

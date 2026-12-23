@@ -84,3 +84,13 @@ an account is created.
 first, then prod). Until it runs, new accounts fail with a 500; existing users
 can still sign in. A "duplicate column name" error means that statement is
 already applied. Existing users keep `NULL` and are never asked.
+
+## 2026-12-23-world-storage.sql
+
+Adds `worlds.storage`, where a world's data is stored (`WAZOO` or `CLOUDFLARE`),
+as worlds-api says when it creates the world.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod). Until it runs, creating and restoring worlds fails with a 500.
+A "duplicate column name" error means it is already applied. Existing worlds keep
+`NULL` and count as stored with us.
