@@ -19,6 +19,8 @@ describe("repeating the platform's suspensions", () => {
   /** The states in worlds-api, the calls, and what runs before and after one. */
   let remote: Map<string, string>;
   let calls: string[];
+  /** The call that gets no answer. */
+  let hanging: string | undefined;
   let before: Partial<Record<string, () => Promise<unknown>>>;
   let after: Partial<Record<string, () => Promise<unknown>>>;
 
@@ -49,10 +51,13 @@ describe("repeating the platform's suspensions", () => {
   };
 
   beforeEach(() => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "error")
+      .mockReset()
+      .mockImplementation(() => {});
     sql("DELETE FROM worlds");
     remote = new Map();
     calls = [];
+    hanging = undefined;
     before = {};
     after = {};
     h.worldsApiMock.mockImplementation(async (input, init) => {
@@ -62,6 +67,13 @@ describe("repeating the platform's suspensions", () => {
       const [, , id = "", action = String(init?.method ?? "GET")] =
         url.pathname.split("/");
       calls.push(action);
+      if (hanging === action && input instanceof Request) {
+        const { signal } = input;
+        await new Promise((_, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason)),
+        );
+      }
+      if (!remote.has(id)) return Response.json({ error: {} }, { status: 404 });
       const run = async (hooks: typeof before) => {
         const hook = hooks[action];
         delete hooks[action];
@@ -140,6 +152,62 @@ describe("repeating the platform's suspensions", () => {
     await expect(repeatSuspensions(h.env)).rejects.toThrow("1 suspensions");
     const suspended = [...remote.values()].filter((s) => s === "suspended");
     expect(suspended).toHaveLength(REPEAT.worlds - 1);
+  });
+
+  it.each([1, 2])(
+    "resumes a world again when that fails, %s times",
+    async (failures) => {
+      add(WORLD, "suspended", 1);
+      const offline = () => Promise.reject(new Error("offline"));
+      before.suspend = async () => {
+        expect(await asAdmin("ACTIVE")).toBe(200);
+        // The job's own resume, and with 2 also its second try.
+        before.resume = async () => {
+          if (failures === 2) before.resume = offline;
+          return offline();
+        };
+      };
+      const run = repeatSuspensions(h.env);
+      if (failures === 1) await run;
+      else await expect(run).rejects.toThrow("1 suspensions");
+      expect(remote.get(WORLD)).toBe(failures === 1 ? "active" : "suspended");
+      expect(vi.mocked(console.error).mock.calls).toEqual(
+        failures === 1
+          ? []
+          : [[expect.stringMatching(/resume it again/), expect.anything()]],
+      );
+    },
+  );
+
+  it("resumes a world when its suspend fails after it arrived", async () => {
+    add(WORLD, "suspended", 1);
+    after.suspend = async () => {
+      expect(await asAdmin("ACTIVE")).toBe(200);
+      remote.set(WORLD, "suspended");
+      throw new Error("offline");
+    };
+    await repeatSuspensions(h.env);
+    expect(remote.get(WORLD)).toBe("active");
+  });
+
+  it("skips a world that worlds-api does not have", async () => {
+    add(WORLD, "suspended", 1);
+    remote.clear();
+    await repeatSuspensions(h.env);
+    expect(calls).toEqual(["GET"]);
+  });
+
+  it.each(["GET", "suspend"])("ends a %s without an answer", async (call) => {
+    vi.spyOn(AbortSignal, "timeout").mockImplementationOnce(() => {
+      const limit = new AbortController();
+      setTimeout(() => limit.abort(new Error("too late")), 50);
+      return limit.signal;
+    });
+    add(idOf(1), "suspended", 1);
+    add(idOf(2), "suspended", 1);
+    hanging = call;
+    await expect(repeatSuspensions(h.env)).rejects.toThrow("1 suspensions");
+    expect(calls.filter((one) => one === call)).toHaveLength(1);
   });
 
   it("runs although the check of the database's size fails", async () => {

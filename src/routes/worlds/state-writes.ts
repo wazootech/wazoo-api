@@ -15,11 +15,13 @@ export async function writeWorldState(
   env: Bindings,
   worldId: string,
   state: WrittenState,
+  signal?: AbortSignal,
 ): Promise<string | null> {
   const write = state === "SUSPENDED" ? suspendWorld : resumeWorld;
   const res = await write({
     client: worldsAdminClient(env),
     path: { worldId },
+    signal,
   });
   return res.error || !res.response?.ok ? worldsApiError(res) : null;
 }
