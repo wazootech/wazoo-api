@@ -8,6 +8,7 @@ export const CONNECTION_STATES = [
   "CONNECTED",
   "UNREACHABLE",
   "DATABASE_LOST",
+  "DATABASE_CHANGED",
   "DISCONNECTED",
 ] as const;
 
@@ -18,20 +19,28 @@ const ProblemSchema = z
 const ResourcesSchema = z
   .object({
     databaseName: z.string().nullable(),
-    workerName: z.string().nullable(),
+    workerNames: z.array(z.string()),
     indexName: z.string().nullable(),
   })
   .openapi("CloudflareResources", {
     description:
-      "What Wazoo created in the Cloudflare account. Wazoo never deletes it. Null means that it was not created.",
+      "What Wazoo created in the Cloudflare account. Wazoo only ever deletes the Worker of a replaced key. Null means that it was not created.",
   });
+
+const EarlierAccountSchema = z
+  .object({
+    accountId: z.string(),
+    accountName: z.string(),
+    resources: ResourcesSchema,
+  })
+  .openapi("EarlierCloudflareAccount");
 
 /** CloudflareConnectionSchema is what a user sees of their connection. */
 export const CloudflareConnectionSchema = z
   .object({
     state: z.enum(CONNECTION_STATES).openapi({
       description:
-        "NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.",
+        "NOT_CONNECTED: never connected. SETTING_UP: a setup or update is running. SETUP_FAILED: a first setup stopped halfway; sign in again to continue it. CONNECTED: works. UNREACHABLE: connected, but the last check failed. DATABASE_LOST: the database was deleted in Cloudflare, and its worlds with it. DATABASE_CHANGED: the database has something that Wazoo did not create, so its worlds are not read or written until the user removes `databaseObjects` or restores the database, and recheckCloudflareConnection succeeds. DISCONNECTED: the user disconnected; connect the same Cloudflare account again, or another one if no worlds are stored in it.",
     }),
     problem: ProblemSchema.nullable().openapi({
       description:
@@ -40,8 +49,20 @@ export const CloudflareConnectionSchema = z
     accountId: z.string().nullable(),
     accountName: z.string().nullable(),
     resources: ResourcesSchema.nullable(),
+    earlierAccounts: z.array(EarlierAccountSchema).openapi({
+      description:
+        "Other Cloudflare accounts that were used before and still have something that Wazoo created.",
+    }),
     worldCount: z.number().int().openapi({
       description: "How many worlds are stored in this connection's database.",
+    }),
+    databaseObjects: z.array(z.string()).openapi({
+      description:
+        "What Wazoo did not create in the database. Only with DATABASE_CHANGED, otherwise empty.",
+    }),
+    oldWorkers: z.array(z.string()).openapi({
+      description:
+        "Workers in the Cloudflare account that still accept a replaced key. While there are any, the replacement is unfinished and the old key still works. A new sign-in tries again to delete them. The user can also delete them in Cloudflare, then call recheckCloudflareConnection.",
     }),
     searchByMeaning: z.boolean().openapi({
       description:
@@ -61,67 +82,3 @@ export type CloudflareConnection = z.infer<typeof CloudflareConnectionSchema>;
 export const CloudflareConnectionResponseSchema = z.object({
   connection: CloudflareConnectionSchema,
 });
-
-/** StartSignInBodySchema is the body that starts a Cloudflare sign-in. */
-export const StartSignInBodySchema = z
-  .object({
-    accountId: z
-      .string()
-      .regex(/^[0-9a-f]{32}$/)
-      .optional()
-      .openapi({
-        description:
-          "The Cloudflare account to use, when the user gave access to several (CLOUDFLARE_ACCOUNT_CHOICE_NEEDED).",
-      }),
-    replaceKey: z.boolean().optional().default(false).openapi({
-      description: "Also replace the key that Wazoo uses for this connection.",
-    }),
-  })
-  .strict()
-  .openapi("StartCloudflareSignInRequest");
-
-/** SignInSchema says where to send the user. */
-export const SignInSchema = z
-  .object({
-    url: z.string().url().openapi({
-      description: "Cloudflare's sign-in page. It works once.",
-    }),
-    expireTime: z.string().datetime(),
-  })
-  .openapi("CloudflareSignIn");
-
-/** FinishSignInBodySchema is what Cloudflare added to the callback address. */
-export const FinishSignInBodySchema = z
-  .object({
-    state: z.string().min(1).max(200),
-    code: z.string().min(1).max(2000),
-  })
-  .strict()
-  .openapi("FinishCloudflareSignInRequest");
-
-/** StartEmptyBodySchema confirms that the lost worlds are given up. */
-export const StartEmptyBodySchema = z
-  .object({
-    lostWorlds: z.number().int().min(0).openapi({
-      description:
-        "The `worldCount` that the user saw and confirmed. With another number nothing changes.",
-    }),
-  })
-  .strict()
-  .openapi("StartEmptyRequest");
-
-/** CloudflareErrorSchema is an error, with the accounts to choose from. */
-export const CloudflareErrorSchema = z
-  .object({
-    error: z.object({
-      code: z.string(),
-      message: z.string(),
-      accounts: z
-        .array(z.object({ id: z.string(), name: z.string() }))
-        .optional()
-        .openapi({
-          description: "Only with CLOUDFLARE_ACCOUNT_CHOICE_NEEDED.",
-        }),
-    }),
-  })
-  .openapi("CloudflareError");

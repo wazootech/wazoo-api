@@ -8,6 +8,7 @@ type Change = [method: string, path: string, body?: object];
 const CHANGES: Change[] = [
   ["POST", `${PATH}/sign-in`, {}],
   ["POST", `${PATH}/finish`, { state: "s", code: "c" }],
+  ["POST", `${PATH}/recheck`],
   ["POST", `${PATH}/start-empty`, { lostWorlds: 0 }],
   ["DELETE", PATH],
 ];
@@ -38,7 +39,7 @@ describe("who may change a Cloudflare connection", () => {
       const res = await call(token, change);
       expect(res.status).toBe(403);
       expect(await res.json()).toMatchObject({
-        error: { code: "PERMISSION_DENIED" },
+        error: { code: "CLOUDFLARE_SESSION_REQUIRED" },
       });
     },
   );

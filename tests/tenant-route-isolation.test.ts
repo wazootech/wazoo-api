@@ -96,6 +96,7 @@ for (const route of [
   `GET ${CLOUDFLARE}`,
   `POST ${CLOUDFLARE}/sign-in`,
   `POST ${CLOUDFLARE}/finish`,
+  `POST ${CLOUDFLARE}/recheck`,
   `POST ${CLOUDFLARE}/start-empty`,
   `DELETE ${CLOUDFLARE}`,
 ]) {

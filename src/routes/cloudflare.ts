@@ -7,13 +7,28 @@ import {
   disconnectRoute,
   finishSignInRoute,
   getConnectionRoute,
+  recheckRoute,
   startEmptyRoute,
   startSignInRoute,
 } from "./cloudflare/routes";
 
+/**
+ * Changes need their own scope. Sessions from before it existed lack it, so the
+ * answer tells the console to start a new session.
+ */
+function requireWriteScope(c: Context<AppEnv>): void {
+  const { scope, userUid } = c.get("auth");
+  if (!userUid || scope.split(/\s+/).includes("cloudflare.write")) return;
+  throw new HTTPException(403, {
+    message: "Sign in to Wazoo again to change your Cloudflare connection.",
+    cause: "CLOUDFLARE_SESSION_REQUIRED",
+  });
+}
+
 /** The calling user. Admin tokens have no Cloudflare account to connect. */
-function requireUser(c: Context<AppEnv>, scope: string): string {
-  requireScope(c, scope);
+function requireUser(c: Context<AppEnv>, access: "read" | "write"): string {
+  if (access === "read") requireScope(c, "users.read");
+  else requireWriteScope(c);
   const { userUid } = c.get("auth");
   if (!userUid) {
     throw new HTTPException(401, {
@@ -38,17 +53,18 @@ const notAvailable = (c: Context<AppEnv>) =>
 /** registerCloudflareRoutes adds the endpoints of a user's own Cloudflare account. */
 export function registerCloudflareRoutes(app: OpenAPIHono<AppEnv>) {
   app.openapi(getConnectionRoute, (c) => {
-    requireUser(c, "users.read");
+    requireUser(c, "read");
     return notAvailable(c);
   });
   for (const route of [
     startSignInRoute,
     finishSignInRoute,
+    recheckRoute,
     startEmptyRoute,
     disconnectRoute,
   ]) {
     app.openapi(route, (c) => {
-      requireUser(c, "cloudflare.write");
+      requireUser(c, "write");
       return notAvailable(c);
     });
   }

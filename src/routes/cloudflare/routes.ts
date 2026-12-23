@@ -1,11 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import { common, connection, failure, jsonBody, shared } from "./responses";
-import {
-  FinishSignInBodySchema,
-  SignInSchema,
-  StartEmptyBodySchema,
-  StartSignInBodySchema,
-} from "./schemas";
+import { StartEmptyBodySchema } from "./bodies";
 
 const PATH = "/v1/users/me/cloudflare";
 
@@ -16,7 +11,7 @@ export const getConnectionRoute = createRoute({
   operationId: "getCloudflareConnection",
   summary: "Show the connected Cloudflare account",
   description:
-    "Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.",
+    "Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_CHANGED or CLOUDFLARE_DATABASE_MISMATCH. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.",
   "x-mint": { metadata: { title: "Get Cloudflare connection" } },
   responses: {
     200: connection,
@@ -25,48 +20,23 @@ export const getConnectionRoute = createRoute({
   },
 });
 
-export const startSignInRoute = createRoute({
+export const recheckRoute = createRoute({
   ...common,
   method: "post",
-  path: `${PATH}/sign-in`,
-  operationId: "startCloudflareSignIn",
-  summary: "Start a Cloudflare sign-in",
+  path: `${PATH}/recheck`,
+  operationId: "recheckCloudflareConnection",
+  summary: "Try the connection again without a Cloudflare sign-in",
   description:
-    "The one way to connect, continue a failed setup, update and reconnect: what happens depends on the connection. Send the user to `url`. Cloudflare returns them to the console, which calls finishCloudflareSignIn with the same session. If they decline, Cloudflare returns `error=access_denied` without a code, and there is nothing to finish.",
-  "x-mint": { metadata: { title: "Start Cloudflare sign-in" } },
-  request: { body: jsonBody(StartSignInBodySchema) },
-  responses: {
-    200: {
-      description: "Where to send the user",
-      content: { "application/json": { schema: SignInSchema } },
-    },
-    ...shared,
-    409: failure("A setup is still running (CLOUDFLARE_SETUP_RUNNING)."),
-    429: failure("Too many sign-ins (RESOURCE_EXHAUSTED)."),
-  },
-});
-
-export const finishSignInRoute = createRoute({
-  ...common,
-  method: "post",
-  path: `${PATH}/finish`,
-  operationId: "finishCloudflareSignIn",
-  summary: "Finish a Cloudflare sign-in and set up the connection",
-  description:
-    "Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. If the request is dropped, `getCloudflareConnection` says how it went: SETTING_UP lasts 2 minutes at most. Wazoo's access to the Cloudflare account ends when the setup ends, also after an error. Any error can be tried again with a new sign-in, without duplicates.",
-  "x-mint": { metadata: { title: "Finish Cloudflare sign-in" } },
-  request: { body: jsonBody(FinishSignInBodySchema) },
+    "For a new Worker that didn't answer in time, a database that the user repaired (DATABASE_CHANGED), or `oldWorkers` that they deleted themselves. Changes nothing in the Cloudflare account.",
+  "x-mint": { metadata: { title: "Recheck Cloudflare connection" } },
   responses: {
     200: connection,
     ...shared,
-    400: failure(
-      "The return is forged, expired, already used or from another session (CLOUDFLARE_SIGN_IN_INVALID).",
-    ),
     409: failure(
-      "The user has to act: CLOUDFLARE_ACCOUNT_CHOICE_NEEDED (choose one of `accounts` and sign in again), CLOUDFLARE_ACCOUNT_MISMATCH (worlds are stored in the account that was connected before, so only that one can be used), CLOUDFLARE_DISCONNECT_FIRST (another account is still connected), CLOUDFLARE_NO_ACCOUNT, CLOUDFLARE_PERMISSION_MISSING, CLOUDFLARE_SUBDOMAIN_MISSING (open Workers in the Cloudflare dashboard once), CLOUDFLARE_LIMIT_REACHED (the plan allows no more databases, indexes or Workers), CLOUDFLARE_NAME_TAKEN (something that Wazoo did not create has the name), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.",
+      "CLOUDFLARE_SIGN_IN_NEEDED (there is no Worker to check yet), CLOUDFLARE_DATABASE_LOST or CLOUDFLARE_SETUP_RUNNING.",
     ),
     502: failure(
-      "CLOUDFLARE_SIGN_IN_FAILED, CLOUDFLARE_SETUP_FAILED, CLOUDFLARE_WORKER_UNREACHABLE (a new Worker can take a few minutes), CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_MISMATCH or WORLDS_UNAVAILABLE.",
+      "The Worker or database can't be used (the codes of `problem`), or WORLDS_UNAVAILABLE.",
     ),
   },
 });
@@ -109,3 +79,5 @@ export const disconnectRoute = createRoute({
     502: failure("The worlds data API didn't answer (WORLDS_UNAVAILABLE)."),
   },
 });
+
+export * from "./sign-in-routes";
