@@ -54,7 +54,8 @@ export const CloudflareConnectionSchema = z
         "Other Cloudflare accounts that were used before and still have something that Wazoo created.",
     }),
     worldCount: z.number().int().openapi({
-      description: "How many worlds are stored in this connection's database.",
+      description:
+        "How many worlds are stored in this connection's database, without the deleted ones.",
     }),
     databaseObjects: z.array(z.string()).openapi({
       description:

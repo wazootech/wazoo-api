@@ -98,7 +98,7 @@ export type CloudflareConnection = {
      */
     earlierAccounts: Array<EarlierCloudflareAccount>;
     /**
-     * How many worlds are stored in this connection's database.
+     * How many worlds are stored in this connection's database, without the deleted ones.
      */
     worldCount: number;
     /**

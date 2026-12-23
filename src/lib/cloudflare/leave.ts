@@ -1,37 +1,11 @@
 import type { Bindings } from "../../env";
-import { db, now } from "../db";
+import { now } from "../db";
+import { alone } from "./alone";
 import { ConnectError } from "./errors";
+import { removeGivenUp } from "./given-up";
 import { markConnected } from "./install";
-import { startSetup } from "./running-setup";
-import {
-  readConnection,
-  type ConnectionRow,
-  type StoredConnection,
-} from "./store";
-import {
-  isGone,
-  worldsConnections,
-  type Pending,
-  type WorldsConnections,
-} from "./worlds-api";
-
-/** Does `work` while no setup can run, and ends in the state it returns. */
-async function alone(
-  env: Bindings,
-  userUid: string,
-  { row }: StoredConnection,
-  work: (worlds: WorldsConnections) => Promise<Partial<ConnectionRow>>,
-): Promise<void> {
-  const account = { id: row.account_id, name: row.account_name };
-  const pending: Pending = { changes: 0 };
-  const setup = await startSetup(env, userUid, account, pending);
-  let result: Partial<ConnectionRow> = {};
-  try {
-    result = await work(worldsConnections(env, userUid, pending));
-  } finally {
-    await setup.end(result);
-  }
-}
+import { UNFINISHED, isUnfinished, readConnection } from "./store";
+import { isGone } from "./worlds-api";
 
 /**
  * disconnect deletes our key, and nothing in the user's account. It returns
@@ -54,8 +28,11 @@ export async function disconnect(
       });
       removed++;
     }
-    const since = stored.row.disconnect_time;
-    return { problem: null, disconnect_time: since ?? now() };
+    const { row } = stored;
+    return {
+      problem: isUnfinished(row) ? UNFINISHED : null,
+      disconnect_time: row.disconnect_time ?? now(),
+    };
   });
   return removed > 0;
 }
@@ -68,12 +45,21 @@ export async function recheck(env: Bindings, userUid: string): Promise<void> {
     throw new ConnectError("CLOUDFLARE_SIGN_IN_NEEDED");
   }
   await alone(env, userUid, stored, async (worlds) => {
-    await worlds.activate(id, address);
-    return markConnected(stored, stored.row.account_id);
+    const { connection } = await worlds.activate(id, address);
+    const { removedWorldIds = [] } = connection;
+    const connected = markConnected(stored, stored.row.account_id);
+    if (!isUnfinished(stored.row) && removedWorldIds.length === 0) {
+      return connected;
+    }
+    const rest = await removeGivenUp(env, userUid, worlds, stored);
+    return { ...connected, ...rest };
   });
 }
 
-/** startEmpty gives up the worlds of a deleted database, which the user confirmed. */
+/**
+ * startEmpty gives up the worlds of a deleted database, which the user confirmed.
+ * It can be repeated. When the end fails, the hourly check finishes it.
+ */
 export async function startEmpty(
   env: Bindings,
   userUid: string,
@@ -84,23 +70,21 @@ export async function startEmpty(
   if (!stored || !id || !address) {
     throw new ConnectError("CLOUDFLARE_DATABASE_NOT_LOST");
   }
-  await alone(env, userUid, stored, async (worlds) => {
-    const { removedWorldIds } = await worlds.startEmpty(
-      id,
-      address,
-      lostWorlds,
-    );
-    const deletions = removedWorldIds.map((worldId) => ({
-      sql: "DELETE FROM worlds WHERE user_uid = ? AND world_id = ?",
-      args: [userUid, worldId],
-    }));
+  const { problem } = stored.row;
+  await alone(env, userUid, stored, async (worlds, setup) => {
+    // First, so that the hourly check finds it whatever fails from here on.
+    await setup.save({ problem: UNFINISHED });
     try {
-      if (deletions.length > 0) await db(env).batch(deletions);
+      await worlds.startEmpty(id, address, lostWorlds);
     } catch (error) {
-      // worlds-api won't name them again, so a person needs this list.
-      console.error("lost worlds are still listed", { removedWorldIds });
+      // Without a clear answer, worlds-api may have done it.
+      const refused =
+        error instanceof ConnectError && error.code !== "WORLDS_UNAVAILABLE";
+      if (refused) await setup.save({ problem });
       throw error;
     }
-    return markConnected(stored, stored.row.account_id);
+    const connected = markConnected(stored, stored.row.account_id);
+    const rest = await removeGivenUp(env, userUid, worlds, stored);
+    return { ...connected, ...rest };
   });
 }

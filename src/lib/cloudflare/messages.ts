@@ -2,7 +2,7 @@
 export const ERRORS = {
   CLOUDFLARE_NOT_AVAILABLE: [
     503,
-    "Connecting a Cloudflare account is not available yet.",
+    "Connecting Cloudflare is not available right now.",
   ],
   CLOUDFLARE_SIGN_IN_INVALID: [
     400,
@@ -91,6 +91,10 @@ export const ERRORS = {
   CLOUDFLARE_DATABASE_NOT_LOST: [
     409,
     "There is no new, empty database to start with. If you deleted the old one, connect again first.",
+  ],
+  CLOUDFLARE_START_EMPTY_UNFINISHED: [
+    502,
+    "Some lost worlds may still be listed. Wazoo removes them within a few hours, and you don't have to do anything.",
   ],
   CLOUDFLARE_LOST_WORLDS_CHANGED: [
     409,

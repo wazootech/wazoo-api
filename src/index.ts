@@ -13,6 +13,7 @@ import { registerMcpRoute } from "./routes/mcp";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerPlanRoutes } from "./routes/plans";
 import { registerCheckoutRoutes } from "./routes/checkout";
+import { finishGivenUp } from "./lib/cloudflare/given-up";
 import { registerCloudflareRoutes } from "./routes/cloudflare";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
@@ -88,7 +89,10 @@ export const openApiDocOptions = {
 
 app.doc("/openapi.json", openApiDocOptions);
 
-/** The Worker: the API, and an hourly check of the shared database's size. */
+/** The Worker: the API, and two hourly checks. The first one never throws. */
 export default Object.assign(app, {
-  scheduled: (_event: unknown, env: Bindings) => alertOnDatabaseSize(env),
+  scheduled: async (_event: unknown, env: Bindings) => {
+    await finishGivenUp(env);
+    await alertOnDatabaseSize(env);
+  },
 });

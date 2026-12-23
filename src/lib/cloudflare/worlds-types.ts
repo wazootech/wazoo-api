@@ -12,7 +12,10 @@ export type UpstreamConnection = {
   version?: string;
   latestVersion?: string;
   vectors?: boolean;
+  /** Without the deleted ones. */
   worlds: number;
+  /** Given up when the user started empty, until we confirm that our rows are gone. */
+  removedWorldIds?: string[];
   /** Workers of replaced keys, until we confirm that they are deleted. */
   oldWorkers?: string[];
   check?: ConnectorCheck;
@@ -49,6 +52,8 @@ const CODES: Record<string, ConnectErrorCode> = {
   // Also the answer for an account that was deleted.
   CONNECTION_NOT_FOUND: "CLOUDFLARE_SIGN_IN_NEEDED",
   NAMESPACE_DELETED: "CLOUDFLARE_SIGN_IN_NEEDED",
+  // Our own secret is missing there, so trying again does not help.
+  CONNECTIONS_NOT_CONFIGURED: "CLOUDFLARE_NOT_AVAILABLE",
   DAILY_LIMIT: "CLOUDFLARE_DAILY_LIMIT",
 };
 
