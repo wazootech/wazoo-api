@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../env";
+import { recordAdminAudit } from "./audit";
 import { isAdmin } from "./http";
 
 /**
@@ -15,5 +16,17 @@ export function requireNoPlatformSuspension(
   throw new HTTPException(403, {
     message:
       "Wazoo suspended this World, so only Wazoo can make it active again. Contact support.",
+  });
+}
+
+/** auditPlatformSuspension records that an admin suspended or resumed a world. */
+export async function auditPlatformSuspension(
+  c: Context<AppEnv>,
+  world: { user_uid: string; world_id: string },
+  state: string,
+): Promise<void> {
+  await recordAdminAudit(c, {
+    action: state === "ACTIVE" ? "worlds.resume" : "worlds.suspend",
+    targetResourceName: `users/${world.user_uid}/worlds/${world.world_id}`,
   });
 }

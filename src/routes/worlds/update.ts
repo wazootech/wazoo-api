@@ -2,9 +2,11 @@ import { revokeWorldKeys } from "../../lib/world-key-revocation";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
-import { recordAdminAudit } from "../../lib/audit";
 import { isAdmin, requireScope, respond } from "../../lib/http";
-import { requireNoPlatformSuspension } from "../../lib/platform-suspension";
+import {
+  auditPlatformSuspension,
+  requireNoPlatformSuspension,
+} from "../../lib/platform-suspension";
 import { updateWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import {
@@ -109,10 +111,7 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
       .run();
     if (changes === 0) return deleted();
     if (byPlatform) {
-      await recordAdminAudit(c, {
-        action: nextState === "ACTIVE" ? "worlds.resume" : "worlds.suspend",
-        targetResourceName: `users/${user.uid}/worlds/${existing.world_id}`,
-      });
+      await auditPlatformSuspension(c, existing, nextState);
     }
 
     // Block new grants before listing keys. Repeating SUSPENDED retries a partial sweep.
