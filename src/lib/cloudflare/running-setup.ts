@@ -15,6 +15,11 @@ export type RunningSetup = {
   requireCurrent(): Promise<void>;
   save(values: Partial<ConnectionRow>): Promise<void>;
   saveResources(row: ResourcesRow): Promise<void>;
+  /**
+   * After a finished sign-in or "start empty": the Worker surely uses the database
+   * that we recorded, so no other one is lost.
+   */
+  forgetLost(): Promise<void>;
   /** Saves the result and lets the next setup start. */
   end(values: Partial<ConnectionRow>): Promise<void>;
 };
@@ -70,22 +75,19 @@ export async function startSetup(
           row.address,
         ],
       ),
-    end: async (values) => {
-      // It works again, with the old worlds or without them.
-      if (values.connect_time && !values.problem) {
-        await write(
-          `UPDATE cloudflare_resources SET lost_database = NULL WHERE (user_uid, account_id) IN
-             (SELECT user_uid, account_id FROM cloudflare_connections WHERE ${CURRENT})`,
-          [],
-        );
-      }
-      await save(
+    forgetLost: () =>
+      write(
+        `UPDATE cloudflare_resources SET lost_database = NULL WHERE (user_uid, account_id) IN
+           (SELECT user_uid, account_id FROM cloudflare_connections WHERE ${CURRENT})`,
+        [],
+      ),
+    end: (values) =>
+      save(
         // worlds-api may still make a change that we stopped waiting for. The
         // setup then keeps its time, so that nothing else runs until that is over.
         pending.changes > 0
           ? { setup_id: setupId, ...values }
           : { ...values, setup_id: null, setup_expire_time: null },
-      );
-    },
+      ),
   };
 }

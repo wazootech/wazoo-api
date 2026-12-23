@@ -82,7 +82,8 @@ export async function install(
     mine = { ...mine, ...values };
     await setup.saveResources(mine);
   };
-  await record({});
+  // "Start empty" waits until this sign-in has looked for the database.
+  await record({ database_look_time: null });
   await setup.save({
     account_id: account.id,
     account_name: account.name,
@@ -110,6 +111,8 @@ export async function install(
   const workers = [...new Set([...before, workerName])];
   await record({ worker_names: JSON.stringify(workers), address });
   await uploadWorker(place, prepared, database.id, mayCreateIndex);
+  // The Worker uses it now, so there is no other one that could be lost.
+  if (database.emptied) await record({ lost_database: null });
 
   const target = { connectionId, address, database };
   const hasOld = workers.length > 1 || !!connection.oldWorkers?.length;

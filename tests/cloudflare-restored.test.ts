@@ -131,6 +131,65 @@ describe("a deleted database that the user restored in Cloudflare", () => {
     expect(s.worlds.connections[0]!.worlds).toEqual(["w_kept"]);
   });
 
+  it("wins over a copy, and several copies without it are refused", async () => {
+    const { old, fresh } = await lose();
+    const copy = { ...old, uuid: "copy", name: `${old.name}-copy` };
+    const second = { ...copy, uuid: "copy-2", name: `${old.name}-second` };
+    s.cloudflare.databases = [copy, fresh, second];
+    const { error } = (await s.connect()).body;
+    expect(error.code).toBe("CLOUDFLARE_DATABASE_UNCLEAR");
+    expect(error.message).toContain(`${copy.name}, ${second.name}`);
+    expect((await startEmpty()).body.error.code).toBe("CLOUDFLARE_LOOK_NEEDED");
+    s.cloudflare.databases = [copy, fresh, second, old];
+    expect((await s.connect()).body.databaseRestored).toBe(true);
+    expect(bound()).toBe(old.uuid);
+  });
+
+  it("is not looked for among too many, unless we know its ID", async () => {
+    const { old, fresh } = await lose();
+    const many = Array.from({ length: 11 }, (_, i) => ({
+      ...old,
+      storageId: undefined,
+      uuid: `u${i}`,
+    }));
+    s.cloudflare.databases = [...many, fresh];
+    expect((await s.connect()).body.error.code).toBe(
+      "CLOUDFLARE_TOO_MANY_DATABASES",
+    );
+    s.cloudflare.databases = [...many, fresh, old];
+    expect((await s.connect()).status).toBe(200);
+    expect(bound()).toBe(old.uuid);
+  });
+
+  it("stays known when only a recheck found it, also under another name", async () => {
+    await s.connect();
+    const connection = s.worlds.connections[0]!;
+    connection.worlds.push("w_kept");
+    const old = {
+      ...s.cloudflare.databases[0]!,
+      storageId: connection.storageId!,
+    };
+    s.cloudflare.databases = [];
+    // Makes a new database, but the Worker keeps the old one.
+    s.cloudflare.failure = { on: /PUT .*\/scripts\//, answer: null };
+    await s.connect();
+    s.cloudflare.databases.push({ ...old, name: "renamed" });
+    const recheck = await h.call("POST", `${CLOUDFLARE}/recheck`);
+    expect(recheck.body.connection).toMatchObject({
+      state: "CONNECTED",
+      resources: { databaseId: old.uuid, unusedDatabaseNames: [] },
+    });
+    expect((await s.connect()).status).toBe(200);
+    expect(bound()).toBe(old.uuid);
+  });
+
+  it("does not call a database unused that holds an ID", async () => {
+    const { old, fresh } = await lose();
+    s.cloudflare.databases = [{ ...fresh, storageId: "another" }, old];
+    const { connection } = (await s.connect()).body;
+    expect(connection.resources!.unusedDatabaseNames).toEqual([]);
+  });
+
   it.each([
     ["Internal error", 502, "CLOUDFLARE_SETUP_FAILED"],
     ["exceeded D1's daily row read limit", 502, "CLOUDFLARE_ROWS_READ_LIMIT"],

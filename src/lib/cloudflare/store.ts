@@ -33,11 +33,11 @@ export type ResourcesRow = {
   database_id: string | null;
   /** Random, and saved before we ask for the database. */
   database_name: string | null;
-  /** The one that had the worlds, in JSON. Null while they are not lost. */
+  /** The one that had the worlds, in JSON. Null once the connection works. */
   lost_database: string | null;
   /** A JSON list of those that never had a world. */
   unused_databases: string;
-  /** When we last looked for the databases, with the user's access. */
+  /** When a sign-in last looked for the databases. Null from its start until then. */
   database_look_time: string | null;
   has_index: number;
   /** A JSON list. */
@@ -52,6 +52,12 @@ export const databaseIn = (
   row.database_id && row.database_name
     ? { id: row.database_id, name: row.database_name }
     : null;
+
+/** lostIn returns the database that had the worlds, until the connection works. */
+export const lostIn = (
+  row: Pick<ResourcesRow, "lost_database"> | null,
+): Database | null =>
+  row?.lost_database ? (JSON.parse(row.lost_database) as Database) : null;
 
 /** StoredConnection is a connection, with what we created for it and before it. */
 export type StoredConnection = {

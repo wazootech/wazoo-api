@@ -101,6 +101,7 @@ export async function removeGivenUp(
         .activate(own.id, resources.address, { removedWorldIds })
         .catch((error) => warn("could not confirm the lost worlds", error));
     }
+    await setup.forgetLost();
     return { ...markConnected(stored, row.account_id), problem: null };
   } catch (error) {
     warn("lost worlds may still be listed", error);

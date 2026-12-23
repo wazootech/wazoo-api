@@ -7,6 +7,7 @@ import { markConnected } from "./install";
 import {
   UNFINISHED,
   isUnfinished,
+  lostIn,
   readConnection,
   type StoredConnection,
 } from "./store";
@@ -75,16 +76,17 @@ const NOTHING_DONE = new Set<ConnectErrorCode>([
 export const LOOK_MS = 15 * 60 * 1000;
 
 /**
- * Refuses when the lost database could be back: Cloudflare can restore it at any
- * time, and here we have no access to see it. An emptied one needs no look,
- * because worlds-api asks it right before.
+ * Refuses when in doubt whether the lost database is really gone. Cloudflare can
+ * restore it at any time, and only a sign-in can see that. So the last one must
+ * be recent, must have looked, and must not have found it. An emptied one needs
+ * no look, because worlds-api asks it right before.
  */
-function requireLook({ row, resources }: StoredConnection): void {
+function requireLook({ resources }: StoredConnection): void {
+  const lost = lostIn(resources);
+  if (!lost) return;
   const since = new Date(Date.now() - LOOK_MS).toISOString();
   const looked = (resources?.database_look_time ?? "") > since;
-  // After a failed setup, the Worker may still use another database than ours.
-  const unsure = row.problem === "CLOUDFLARE_WORKER_UNREACHABLE";
-  if (unsure || (resources?.lost_database && !looked)) {
+  if (!looked || lost.id === resources?.database_id) {
     throw new ConnectError("CLOUDFLARE_LOOK_NEEDED");
   }
 }

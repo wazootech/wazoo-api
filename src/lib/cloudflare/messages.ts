@@ -1,3 +1,4 @@
+import { DATABASE_ERRORS } from "./database-messages";
 import { PLAN_LIMITS } from "./plan-limits";
 
 /** ERRORS has the HTTP status and message of each error that a user can see. */
@@ -58,10 +59,6 @@ export const ERRORS = {
     502,
     "The setup was cut off. Sign in to Cloudflare again to continue it.",
   ],
-  CLOUDFLARE_DATABASE_LOST: [
-    409,
-    "The Wazoo database was deleted or emptied in Cloudflare. Restore it there, under any name, then connect Cloudflare again. A deleted one can be restored within 7 days after it was deleted. If you start empty instead, you give up its worlds for good.",
-  ],
   CLOUDFLARE_DATABASE_MISMATCH: [
     502,
     "The database in Cloudflare is an old copy, or belongs to another Wazoo connection. Restore its newest state in Cloudflare, then check again.",
@@ -78,6 +75,7 @@ export const ERRORS = {
     502,
     "The Wazoo Worker in Cloudflare is out of date. Sign in again to update it.",
   ],
+  ...DATABASE_ERRORS,
   ...PLAN_LIMITS,
   CLOUDFLARE_CHECK_FAILED: [
     502,
@@ -90,10 +88,6 @@ export const ERRORS = {
   CLOUDFLARE_SIGN_IN_NEEDED: [
     409,
     "Wazoo has no working connection to this Cloudflare account. Sign in to Cloudflare again.",
-  ],
-  CLOUDFLARE_LOOK_NEEDED: [
-    409,
-    "Connect Cloudflare again first, so that Wazoo can look for the old database once more. Then start empty within 15 minutes.",
   ],
   CLOUDFLARE_DATABASE_NOT_LOST: [
     409,

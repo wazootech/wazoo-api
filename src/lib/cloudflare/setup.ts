@@ -93,6 +93,7 @@ export async function finishSignIn(
     const rest = unfinished
       ? await removeGivenUp(env, userUid, { worlds, setup: setup!, stored })
       : {};
+    if (!unfinished) await setup!.forgetLost();
     await setup!.end({ ...connected, ...rest });
     return target.database.restored;
   } catch (cause) {

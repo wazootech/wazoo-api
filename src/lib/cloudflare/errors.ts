@@ -21,8 +21,11 @@ export class ConnectError extends Error {
   constructor(
     readonly code: ConnectErrorCode,
     readonly accounts?: CloudflareAccount[],
+    /** What the message is about, for example names in the user's account. */
+    names: string[] = [],
   ) {
-    super(ERRORS[code][1]);
+    const about = names.length > 0 ? ` (${names.join(", ")})` : "";
+    super(ERRORS[code][1] + about);
   }
 }
 
