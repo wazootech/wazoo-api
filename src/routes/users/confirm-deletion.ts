@@ -2,6 +2,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { sha256Hex } from "../../lib/crypto";
 import { db } from "@/lib/db";
+import { holdPlace } from "@/lib/new-account-cap";
 import { requireScope, respond } from "@/lib/http";
 import { stripeDelete } from "@/lib/stripe";
 import { deleteNamespaceWorlds } from "@wazootech/worlds-client";
@@ -115,10 +116,10 @@ export function registerConfirmDeletion(app: OpenAPIHono<AppEnv>) {
     // (worlds.user_uid), platform tokens (platform_api_tokens.user_uid), and
     // usage events (usage_events.user_uid); the per-world databases themselves
     // are destroyed by worlds-api's purge sweep after the grace period.
-    await database
-      .prepare("DELETE FROM users WHERE uid = ?")
-      .bind(userUid)
-      .run();
+    await database.batch([
+      ...holdPlace(c.env, userUid),
+      { sql: "DELETE FROM users WHERE uid = ?", args: [userUid] },
+    ]);
 
     return c.body(null, 204);
   });

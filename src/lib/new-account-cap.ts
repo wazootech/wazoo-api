@@ -1,4 +1,5 @@
 import type { Bindings } from "../env";
+import { id, type BatchStatement } from "./db";
 
 /** NewAccountCap is how many accounts may exist that were created since a time. */
 export interface NewAccountCap {
@@ -9,6 +10,13 @@ export interface NewAccountCap {
 
 const HEALTH_PREFIX = "health+";
 const HEALTH_DOMAIN = "@wazoo.dev";
+const HEALTH_LIKE = `${HEALTH_PREFIX}%${HEALTH_DOMAIN}`;
+
+/** Marks a deleted account that still takes a place. It names no person. */
+const HOLD_ACTION = "users.holdPlace";
+/** worlds-api erases a world in the daily sweep after its 30 days. */
+const HOLD_MS = 31 * 24 * 60 * 60 * 1000;
+const holdStart = () => new Date(Date.now() - HOLD_MS).toISOString();
 
 /**
  * newAccountCap reads the cap from the settings, or null when it is not set. A
@@ -40,7 +48,7 @@ export function isHealthAccount(email: string): boolean {
  * cappedEmail is the SQL value for the email of a new account. At the cap it is
  * NULL, which the column refuses, so the whole transaction is undone. The count
  * is part of the insert: parallel sign-ups can't both take the last place.
- * Deleted accounts have no row, so they give their place back.
+ * Deleted accounts count while `holdPlace` says that their worlds are stored.
  */
 export function cappedEmail(
   email: string,
@@ -48,8 +56,9 @@ export function cappedEmail(
 ): { sql: string; args: unknown[] } {
   if (!cap || isHealthAccount(email)) return { sql: "?", args: [email] };
   return {
-    sql: "CASE WHEN (SELECT COUNT(*) FROM users WHERE create_time >= ? AND email NOT LIKE ?) < ? THEN ? END",
-    args: [cap.since, `${HEALTH_PREFIX}%${HEALTH_DOMAIN}`, cap.max, email],
+    sql: `CASE WHEN (SELECT COUNT(*) FROM users WHERE create_time >= ? AND email NOT LIKE ?)
+      + (SELECT COUNT(*) FROM admin_audit_events WHERE action = ? AND create_time >= ?) < ? THEN ? END`,
+    args: [cap.since, HEALTH_LIKE, HOLD_ACTION, holdStart(), cap.max, email],
   };
 }
 
@@ -59,4 +68,24 @@ export function isCapReached(error: unknown): boolean {
     error instanceof Error &&
     error.message.includes("NOT NULL constraint failed: users.email")
   );
+}
+
+/**
+ * holdPlace keeps the place of an account that is about to be deleted for as
+ * long as worlds-api stores its worlds. Otherwise deleting an account and
+ * signing up again would get around the cap. An account that was not counted,
+ * or has nothing stored, holds none. Run it in the batch that deletes the user.
+ */
+export function holdPlace(env: Bindings, userUid: string): BatchStatement[] {
+  const cap = newAccountCap(env);
+  if (!cap) return [];
+  return [
+    {
+      sql: `INSERT INTO admin_audit_events (uid, action, target_resource_name, outcome)
+        SELECT ?, ?, 'users/' || uid, 'SUCCESS' FROM users
+        WHERE uid = ? AND create_time >= ? AND email NOT LIKE ? AND EXISTS (
+          SELECT 1 FROM worlds WHERE user_uid = users.uid AND (delete_time IS NULL OR delete_time >= ?))`,
+      args: [id(), HOLD_ACTION, userUid, cap.since, HEALTH_LIKE, holdStart()],
+    },
+  ];
 }

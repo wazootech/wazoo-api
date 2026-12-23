@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import app from "../src/index";
 import type { Bindings } from "../src/env";
+import { sha256Hex } from "../src/lib/crypto";
 import { newAccountCap } from "../src/lib/new-account-cap";
 import { createTestD1, type TestD1 } from "./helpers/d1-test-adapter";
 
@@ -37,13 +38,18 @@ let env: Bindings;
 let logged: MockInstance;
 let nextIp = 0;
 
-async function call(path: string, body?: object) {
+async function call(
+  path: string,
+  body?: object,
+  bearer = ADMIN,
+  method = body ? "POST" : "GET",
+) {
   const res = await app.request(
     path,
     {
-      method: body ? "POST" : "GET",
+      method,
       headers: {
-        authorization: `Bearer ${ADMIN}`,
+        authorization: `Bearer ${bearer}`,
         "content-type": "application/json",
         "cf-connecting-ip": `198.51.100.${nextIp++ % 250}`,
       },
@@ -52,10 +58,11 @@ async function call(path: string, body?: object) {
     env,
     ctx,
   );
-  const json = (await res.json()) as {
+  const json = (await res.json().catch(() => ({}))) as {
+    token?: string;
     error?: { code: string; message: string };
   };
-  return { status: res.status, error: json.error };
+  return { ...json, status: res.status };
 }
 
 const answers = { ageConfirmed: true, country: "US" };
@@ -177,16 +184,71 @@ it("gives no health exemption to an address that isn't verified or isn't ours", 
   expect(emails()).toEqual([OLD]);
 });
 
-it("keeps a place until its account is gone, so leaving and returning uses one", async () => {
-  await signUp("a@example.com");
-  await signUp("b@example.com");
-  run("UPDATE users SET state = 'deleting' WHERE email = 'a@example.com'");
-  expect(await signUp("c@example.com")).toEqual(FULL);
-  for (let i = 0; i < 3; i++) {
-    run("DELETE FROM users WHERE email = 'a@example.com'");
-    expect((await signUp("a@example.com")).status).toBe(201);
-    expect(await signUp("c@example.com")).toEqual(FULL);
+describe("a deleted account", () => {
+  /** Signs up, stores a world if asked, and deletes the account for real. */
+  async function comeAndGo(email: string, world?: { deletedDaysAgo?: number }) {
+    const { token } = await signUp(email);
+    if (world) {
+      const days = world.deletedDaysAgo;
+      const deleted =
+        days === undefined
+          ? "NULL"
+          : `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${days} days')`;
+      run(
+        `INSERT INTO worlds (world_id, user_uid, display_name, delete_time) SELECT 'w-' || uid, uid, 'W', ${deleted} FROM users WHERE email = '${email}'`,
+      );
+    }
+    // The confirmation token is only ever emailed, so plant a known one.
+    const confirmationToken = "wzdel_test";
+    run(
+      `INSERT INTO deletion_requests (uid, user_uid, token_hash, expires_at) SELECT 'd-' || uid, uid, '${await sha256Hex(confirmationToken)}', '2999-01-01T00:00:00.000Z' FROM users WHERE email = '${email}'`,
+    );
+    const body = { confirmationToken };
+    const done = await call("/v1/users/me", body, token, "DELETE");
+    expect(done.status).toBe(204);
+    expect(emails()).not.toContain(email);
   }
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(Response.json({ deletedWorlds: 1, revokedKeys: 0 })),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps its place while its worlds are stored, so returning takes another", async () => {
+    await comeAndGo("a@example.com", {});
+    await comeAndGo("a@example.com", { deletedDaysAgo: 3 });
+    expect(await signUp("a@example.com")).toEqual(FULL);
+    expect((await signUp(OLD)).status).toBe(201);
+
+    run(
+      "UPDATE admin_audit_events SET create_time = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-32 days')",
+    );
+    expect((await signUp("a@example.com")).status).toBe(201);
+  });
+
+  it("gives its place back at once when nothing of it is stored", async () => {
+    for (let i = 0; i < 3; i++) await comeAndGo("a@example.com");
+    await comeAndGo("a@example.com", { deletedDaysAgo: 40 });
+    expect((await signUp("a@example.com")).status).toBe(201);
+    expect((await signUp("b@example.com")).status).toBe(201);
+    expect(await signUp("c@example.com")).toEqual(FULL);
+  });
+
+  it("takes no place if it was not counted", async () => {
+    await comeAndGo(OLD, {});
+    await comeAndGo(HEALTH, {});
+    expect((await signUp("a@example.com")).status).toBe(201);
+    expect((await signUp("b@example.com")).status).toBe(201);
+  });
+
+  it("counts until it is gone", async () => {
+    await signUp("a@example.com");
+    await signUp("b@example.com");
+    run("UPDATE users SET state = 'deleting' WHERE email = 'a@example.com'");
+    expect(await signUp("c@example.com")).toEqual(FULL);
+  });
 });
 
 it("has no cap when the setting is missing", async () => {

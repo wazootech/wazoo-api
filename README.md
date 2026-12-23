@@ -87,7 +87,8 @@ Optional Stripe variables:
 `MAX_NEW_ACCOUNTS` in `wrangler.toml` limits how many accounts created since
 `NEW_ACCOUNTS_SINCE` can exist at once. At the cap, a new person gets
 `ALPHA_FULL`; anyone with an account can still sign in. A deleted account gives
-its place back. `health+…@wazoo.dev` accounts are not counted. Without
+its place back once its worlds are erased, after about 30 days, or at once if it
+stored none. `health+…@wazoo.dev` accounts are not counted. Without
 `MAX_NEW_ACCOUNTS` there is no cap. If either value is invalid, no new accounts
 are created.
 
