@@ -28,92 +28,94 @@ export type Answer = {
   };
 };
 
+/** What a test does with the API, as one user. */
+class CloudflareHarness {
+  env = {} as Bindings & { DB: TestD1 };
+  signIn = new FakeSignIn();
+  user = {} as Session;
+  /** What the Worker was asked to finish after the answer. */
+  waiting: Promise<unknown>[] = [];
+  logged: string[] = [];
+
+  async call(
+    method: string,
+    path: string,
+    body?: unknown,
+    token: string = this.user.token,
+  ): Promise<Answer> {
+    const res = await app.request(
+      path,
+      {
+        method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      },
+      this.env,
+      {
+        waitUntil: (promise: Promise<unknown>) => this.waiting.push(promise),
+        passThroughOnException: () => {},
+      } as unknown as ExecutionContext,
+    );
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  }
+
+  async session(email: string): Promise<Session> {
+    const minted = await this.call(
+      "POST",
+      "/v1/auth/workos",
+      { email, displayName: "T", ageConfirmed: true, country: "US" },
+      ADMIN_TOKEN,
+    );
+    expect(minted.status).toBe(201);
+    const { token } = minted.body;
+    const me = await this.call("GET", "/v1/users/me", undefined, token);
+    return { token, uid: me.body.user.uid };
+  }
+
+  /** Starts a sign-in and returns Cloudflare's page. */
+  async start(
+    body: object = {},
+    token: string = this.user.token,
+  ): Promise<string> {
+    const res = await this.call("POST", `${CLOUDFLARE}/sign-in`, body, token);
+    expect(res).toMatchObject({ status: 200 });
+    return res.body.url;
+  }
+
+  rows<T>(sql: string): T[] {
+    const client = new DatabaseSync(this.env.DB.path);
+    try {
+      return client.prepare(sql).all() as T[];
+    } finally {
+      client.close();
+    }
+  }
+
+  run(sql: string): void {
+    const client = new DatabaseSync(this.env.DB.path);
+    client.exec(sql);
+    client.close();
+  }
+
+  /** Everything we stored and logged, as text. */
+  traces(): string {
+    const tables = this.rows<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    );
+    const stored = tables.map(({ name }) => this.rows(`SELECT * FROM ${name}`));
+    return JSON.stringify([stored, this.logged]);
+  }
+}
+
 /** A fresh database, user session and fake Cloudflare for every test. */
 export function useCloudflareHarness(
   other: (req: Request, url: URL) => Promise<Response> | Response,
 ) {
-  const h = {
-    env: {} as Bindings & { DB: TestD1 },
-    signIn: new FakeSignIn(),
-    user: {} as Session,
-    /** What the Worker was asked to finish after the answer. */
-    waiting: [] as Promise<unknown>[],
-    logged: [] as string[],
-
-    async call(
-      method: string,
-      path: string,
-      body?: unknown,
-      token: string = h.user.token,
-    ): Promise<Answer> {
-      const res = await app.request(
-        path,
-        {
-          method,
-          headers: {
-            authorization: `Bearer ${token}`,
-            "content-type": "application/json",
-          },
-          body: body === undefined ? undefined : JSON.stringify(body),
-        },
-        h.env,
-        {
-          waitUntil: (promise: Promise<unknown>) => h.waiting.push(promise),
-          passThroughOnException: () => {},
-        } as unknown as ExecutionContext,
-      );
-      const text = await res.text();
-      return { status: res.status, body: text ? JSON.parse(text) : null };
-    },
-
-    async session(email: string): Promise<Session> {
-      const minted = await h.call(
-        "POST",
-        "/v1/auth/workos",
-        { email, displayName: "T", ageConfirmed: true, country: "US" },
-        ADMIN_TOKEN,
-      );
-      expect(minted.status).toBe(201);
-      const { token } = minted.body;
-      const me = await h.call("GET", "/v1/users/me", undefined, token);
-      return { token, uid: me.body.user.uid };
-    },
-
-    /** Starts a sign-in and returns Cloudflare's page. */
-    async start(
-      body: object = {},
-      token: string = h.user.token,
-    ): Promise<string> {
-      const res = await h.call("POST", `${CLOUDFLARE}/sign-in`, body, token);
-      expect(res).toMatchObject({ status: 200 });
-      return res.body.url;
-    },
-
-    rows<T>(sql: string): T[] {
-      const client = new DatabaseSync(h.env.DB.path);
-      try {
-        return client.prepare(sql).all() as T[];
-      } finally {
-        client.close();
-      }
-    },
-
-    run(sql: string): void {
-      const client = new DatabaseSync(h.env.DB.path);
-      client.exec(sql);
-      client.close();
-    },
-
-    /** Everything we stored and logged, as text. */
-    traces(): string {
-      const tables = h.rows<{ name: string }>(
-        "SELECT name FROM sqlite_master WHERE type = 'table'",
-      );
-      const stored = tables.map(({ name }) => h.rows(`SELECT * FROM ${name}`));
-      return JSON.stringify([stored, h.logged]);
-    },
-  };
-
+  const h = new CloudflareHarness();
   let dir = "";
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), "wazoo-api-cloudflare-"));
