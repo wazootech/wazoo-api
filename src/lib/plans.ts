@@ -16,7 +16,7 @@ export type PlanName = (typeof PLAN_NAMES)[number];
 export const DEFAULT_PLAN: PlanName = "free";
 
 /**
- * Daily rows written per plan. A stored quad costs about 13 rows, or about 18 if
+ * Daily rows written per plan. A stored quad costs about 13 rows, or about 17 if
  * its object is text, and long text costs more. With inference on, an asserted
  * quad costs about 13 more, and so does each quad inferred from it. These are
  * placeholders pending the owner's numbers; override per deployment with
