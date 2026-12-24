@@ -63,7 +63,7 @@ describe("how much a new account can store (wazoo-api#248)", () => {
     const put = calls.findIndex((call) => call.url.endsWith("/storage-limit"));
     // Only worlds-api can tell a limit that was cleared from one never set.
     expect(JSON.parse(calls[put]?.body ?? "")).toEqual({
-      totalBytes: 60_000_000,
+      totalBytes: 75_000_000,
       keepTotal: true,
     });
     expect(put).toBeLessThan(
