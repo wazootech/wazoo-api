@@ -44,6 +44,23 @@ export async function disconnect(
   return removed > 0;
 }
 
+/** whySilent looks closer when no Worker answered: its database may be gone. */
+async function whySilent(
+  error: unknown,
+  worlds: WorldsConnections,
+  id: string,
+): Promise<unknown> {
+  const silent =
+    error instanceof ConnectError &&
+    error.code === "CLOUDFLARE_WORKER_UNREACHABLE";
+  if (!silent) return error;
+  const found = await worlds.get(id).catch(() => null);
+  const check = found?.connection.check;
+  return check && !check.ok && check.code === "DATABASE_UNREACHABLE"
+    ? new ConnectError("CLOUDFLARE_DATABASE_UNREACHABLE")
+    : error;
+}
+
 /** recheck uses the newest Worker again, without a sign-in at Cloudflare. */
 export async function recheck(env: Bindings, userUid: string): Promise<void> {
   const stored = await readConnection(env, userUid);
@@ -52,7 +69,11 @@ export async function recheck(env: Bindings, userUid: string): Promise<void> {
     throw new ConnectError("CLOUDFLARE_SIGN_IN_NEEDED");
   }
   await alone(env, userUid, stored, async (worlds, setup) => {
-    const { connection } = await worlds.activate(id, address);
+    const { connection } = await worlds
+      .activate(id, address)
+      .catch(async (error: unknown) => {
+        throw await whySilent(error, worlds, id);
+      });
     const { removedWorldIds = [] } = connection;
     const connected = markConnected(stored, stored.row.account_id);
     if (!isUnfinished(stored.row) && removedWorldIds.length === 0) {

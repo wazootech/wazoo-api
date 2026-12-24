@@ -36,6 +36,33 @@ describe("a deleted database that the user restored in Cloudflare", () => {
     return { old, fresh: fresh! };
   };
 
+  it.each([
+    ["DATABASE_UNREACHABLE", "CLOUDFLARE_DATABASE_UNREACHABLE"],
+    ["CONNECTOR_UNREACHABLE", "CLOUDFLARE_WORKER_UNREACHABLE"],
+  ])("is named by a recheck when a check finds %s", async (found, code) => {
+    await s.connect();
+    const handle = s.worlds.handle.bind(s.worlds);
+    s.worlds.checkCode = found;
+    s.worlds.handle = async (req, url) =>
+      url.pathname.endsWith("/activate")
+        ? Response.json(
+            { error: { code: "CONNECTOR_UNREACHABLE" } },
+            { status: 502 },
+          )
+        : handle(req, url);
+    const recheck = () => h.call("POST", `${CLOUDFLARE}/recheck`);
+    expect(await recheck()).toMatchObject({
+      status: 502,
+      body: { error: { code } },
+    });
+    s.worlds.handle = handle;
+    s.worlds.checkCode = null;
+    expect((await recheck()).body.connection).toMatchObject({
+      state: "CONNECTED",
+      problem: null,
+    });
+  });
+
   it.each(["its old name", "another-name"])(
     "is used again next to the new one, under %s",
     async (name) => {
