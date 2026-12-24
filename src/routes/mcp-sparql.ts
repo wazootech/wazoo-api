@@ -12,7 +12,7 @@ Each triple pattern is read on its own, using only the constants written in it. 
 - Give each pattern a constant subject or object when you can. If the subject is a variable, name the predicate.
 - Unknown IRI? Use wazoo_search_worlds first. Unknown predicates? Read one item: SELECT ?p ?o WHERE { <item> ?p ?o }.
 - Write known values in the pattern, not in FILTER, VALUES or BIND. For up to about 10 known subjects, use one UNION branch each. Keep FILTER for numbers and dates.
-- Use a path only from a constant with up to a few dozen links: <task> ex:assignee/schema:name ?name. Otherwise write one pattern for each step.
+- Use a path only from a constant with up to about 10 links: <task> ex:assignee/schema:name ?name. Otherwise write one pattern for each step.
 - Do not send a path with a variable at both ends. It starts at every item in the world and can time out, also with + or *. In place of ?a ex:reportsTo+ ?b, send ?a ex:reportsTo ?b and follow the links yourself.
 - For missing facts, use NOT EXISTS. Keep patterns that belong together in one NOT EXISTS.
 - Only the default graph is searched unless you write GRAPH <name>. GRAPH ?g reads the whole world: use it once, to find the graph.
