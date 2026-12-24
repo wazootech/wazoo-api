@@ -4,6 +4,13 @@ import { ConnectError } from "./errors";
 /** Cloudflare's code for a metadata index that already exists. */
 const METADATA_INDEX_EXISTS = 40004;
 
+/**
+ * FILTERED_PROPERTIES are what every search by meaning filters on: the world,
+ * and the embedding model (`modelVectorizeIndex` in worlds-cloudflare). Without
+ * a metadata index on each, Vectorize finds nothing and reports no error.
+ */
+const FILTERED_PROPERTIES = ["world_id", "model_key"];
+
 /** Place is where a connection's resources go. */
 export type Place = {
   api: CloudflareApi;
@@ -55,15 +62,26 @@ export async function ensureIndex(
     const config = { dimensions: 1536, metric: "cosine" };
     await api("POST", path, { name, description, config });
   }
-  // Without this one first, vectors can't be found by world.
+  // Vectors written before these exist are never found.
   const { result } = await api<{
     metadataIndexes?: { propertyName: string }[];
   }>("GET", `${path}/${name}/metadata_index/list`);
-  if (result.metadataIndexes?.some((i) => i.propertyName === "world_id"))
-    return;
+  const listed = result.metadataIndexes?.map((one) => one.propertyName) ?? [];
+  for (const property of FILTERED_PROPERTIES) {
+    if (listed.includes(property)) continue;
+    await createMetadataIndex(api, `${path}/${name}`, property);
+  }
+}
+
+/** createMetadataIndex lets a search filter on a property. */
+async function createMetadataIndex(
+  api: CloudflareApi,
+  indexPath: string,
+  propertyName: string,
+): Promise<void> {
   try {
-    await api("POST", `${path}/${name}/metadata_index/create`, {
-      propertyName: "world_id",
+    await api("POST", `${indexPath}/metadata_index/create`, {
+      propertyName,
       indexType: "string",
     });
   } catch (error) {
