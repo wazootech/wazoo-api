@@ -56,7 +56,10 @@ describe("Cloudflare setup", () => {
       enabled: true,
       previews_enabled: false,
     });
-    expect(s.cloudflare.indexes.get(index)!.metadata).toEqual(["world_id"]);
+    expect(s.cloudflare.indexes.get(index)!.metadata).toEqual([
+      "world_id",
+      "model_key",
+    ]);
     expect(s.worlds.connections[0]!.address).toBe(
       `https://${workerName}.example.workers.dev`,
     );
@@ -101,7 +104,7 @@ describe("Cloudflare setup", () => {
         expect(s.cloudflare.indexes.size).toBe(1);
         expect(s.cloudflare.scripts.size).toBe(1);
         const [index] = s.cloudflare.indexes.values();
-        expect(index!.metadata).toEqual(["world_id"]);
+        expect(index!.metadata).toEqual(["world_id", "model_key"]);
       },
     );
   }
@@ -122,6 +125,14 @@ describe("Cloudflare setup", () => {
     };
     expect((await s.connect()).status).toBe(status);
     expect(s.cloudflare.failure).toBeNull();
+  });
+
+  it("adds what a search filters on to an index from before", async () => {
+    await s.connect();
+    const [index] = s.cloudflare.indexes.values();
+    index!.metadata = ["world_id"];
+    expect((await s.connect()).status).toBe(200);
+    expect(index!.metadata).toEqual(["world_id", "model_key"]);
   });
 
   it("never uses a database, index or Worker that it did not create", async () => {
