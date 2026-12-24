@@ -72,5 +72,6 @@ export async function ensureIndex(
       error instanceof CloudflareApiError &&
       error.codes.includes(METADATA_INDEX_EXISTS);
     if (!exists) throw error;
+    console.warn("Cloudflare did not list a metadata index that exists");
   }
 }
