@@ -51,9 +51,9 @@ export function budgetAppliedResponse() {
   return new Response(
     JSON.stringify({
       namespace: "ns",
-      dailyRows: 50000,
+      dailyRows: 75000,
       defaultDailyRows: null,
-      effectiveDailyRows: 50000,
+      effectiveDailyRows: 75000,
       rowsWrittenToday: 0,
       day: "2026-10-27",
     }),
