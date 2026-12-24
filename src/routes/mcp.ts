@@ -1,4 +1,3 @@
-import { worldId as worldIdSchema } from "../lib/schemas";
 import { provenanceInput } from "./mcp-provenance";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
@@ -16,6 +15,7 @@ import {
 import { requireScope } from "../lib/http";
 import * as z from "zod/v4";
 import { searchInput } from "./mcp-search";
+import { SPARQL_QUERY_DESCRIPTION, sparqlQueryInput } from "./mcp-sparql";
 
 /**
  * Register the MCP endpoint at /mcp.
@@ -78,11 +78,8 @@ function buildServer(deps: McpDeps): McpServer {
   server.registerTool(
     "wazoo_sparql_query",
     {
-      description: "Execute a SPARQL query against a world's RDF graph",
-      inputSchema: z.object({
-        worldId: worldIdSchema.describe("World ID to query"),
-        query: z.string().describe("SPARQL query string"),
-      }),
+      description: SPARQL_QUERY_DESCRIPTION,
+      inputSchema: sparqlQueryInput,
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
     async ({ worldId, query }) => {
