@@ -106,6 +106,24 @@ describe("Cloudflare setup", () => {
     );
   }
 
+  it.each([
+    ["accepts an index that is prepared but not listed yet", 40004, 200],
+    ["stops when the index can't be prepared", 40005, 502],
+  ])("%s", async (_name, code, status) => {
+    await s.connect();
+    const [index] = s.cloudflare.indexes.values();
+    index!.metadata = [];
+    s.cloudflare.failure = {
+      on: /POST .*\/metadata_index\/create/,
+      answer: Response.json(
+        { success: false, errors: [{ code, message: "refused" }] },
+        { status: 400 },
+      ),
+    };
+    expect((await s.connect()).status).toBe(status);
+    expect(s.cloudflare.failure).toBeNull();
+  });
+
   it("never uses a database, index or Worker that it did not create", async () => {
     // Fails before it creates anything, so that the name is known.
     s.cloudflare.subdomain = null;

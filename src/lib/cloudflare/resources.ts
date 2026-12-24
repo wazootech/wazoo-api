@@ -1,6 +1,9 @@
 import { CloudflareApiError, type CloudflareApi } from "./api";
 import { ConnectError } from "./errors";
 
+/** Cloudflare's code for a metadata index that already exists. */
+const METADATA_INDEX_EXISTS = 40004;
+
 /** Place is where a connection's resources go. */
 export type Place = {
   api: CloudflareApi;
@@ -58,8 +61,16 @@ export async function ensureIndex(
   }>("GET", `${path}/${name}/metadata_index/list`);
   if (result.metadataIndexes?.some((i) => i.propertyName === "world_id"))
     return;
-  await api("POST", `${path}/${name}/metadata_index/create`, {
-    propertyName: "world_id",
-    indexType: "string",
-  });
+  try {
+    await api("POST", `${path}/${name}/metadata_index/create`, {
+      propertyName: "world_id",
+      indexType: "string",
+    });
+  } catch (error) {
+    // The list can miss one that was created minutes ago.
+    const exists =
+      error instanceof CloudflareApiError &&
+      error.codes.includes(METADATA_INDEX_EXISTS);
+    if (!exists) throw error;
+  }
 }
