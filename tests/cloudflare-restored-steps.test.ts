@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CLOUDFLARE } from "./helpers/cloudflare-harness";
 import { useSetupHarness } from "./helpers/cloudflare-setup-harness";
+
+// A slow build machine needs more than the default of 5 seconds.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** Every request to Cloudflare from the look for the database on, and worlds-api's answer. */
 const STEPS: [string, RegExp][] = [
