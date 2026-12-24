@@ -122,20 +122,30 @@ export async function install(
     ...(database.emptied && { lost_database: null }),
   });
 
-  const target = { connectionId, address, database };
-  const hasOld = workers.length > 1 || !!connection.oldWorkers?.length;
-  if (!hasOld) return target;
-  // An old Worker still accepts its key. Only this access can delete it, and
-  // only after the new one is in use.
+  // Nothing uses these any more, for example after a disconnect. So they needn't
+  // wait for the new Worker, whose address can take longer than this access lasts.
+  const unused = connection.oldWorkers ?? [];
+  const removed = await removeOldWorkers(place, unused, workers);
+  await record({ worker_names: JSON.stringify(removed.left) });
+  const deletedWorkers = removed.gone;
+  const target = {
+    connectionId,
+    address,
+    database,
+    ...(deletedWorkers.length > 0 && { deletedWorkers }),
+  };
+  if (removed.left.length === 1) return target;
+  // A key that was just replaced is still in use, until the new Worker answers.
+  // Only this access can delete its Worker.
   try {
     const wait = ACTIVATION.keyWaitMs;
     const { oldWorkers } = await activate(worlds, setup, target, wait);
     await setup.save(markConnected(stored, account.id));
     const named = oldWorkers ?? [];
-    const { gone, left } = await removeOldWorkers(place, named, workers);
+    const { gone, left } = await removeOldWorkers(place, named, removed.left);
     await record({ worker_names: JSON.stringify(left) });
     // The caller activates once more, which tells worlds-api that they are gone.
-    return { ...target, deletedWorkers: gone };
+    return { ...target, deletedWorkers: [...deletedWorkers, ...gone] };
   } catch (error) {
     if (!isStarting(error)) throw error;
     return target;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ACTIVATION } from "../src/lib/cloudflare/activate";
 import { CLOUDFLARE } from "./helpers/cloudflare-harness";
 import { useSetupHarness } from "./helpers/cloudflare-setup-harness";
 
@@ -27,6 +28,45 @@ describe("the Workers of replaced keys", () => {
     expect(later.oldWorkers).toEqual([]);
     expect(later.resources!.workerNames).toEqual(workers());
     expect(workers()).toHaveLength(1);
+  });
+
+  it.each([false, true])(
+    "are deleted when connecting again, however slowly the new one starts (one gone: %s)",
+    async (gone) => {
+      await s.connect();
+      s.cloudflare.failure = { on: DELETE, answer: null };
+      await replaceKey();
+      const old = workers();
+      expect(old).toHaveLength(2);
+      if (gone) s.cloudflare.scripts.delete(old[0]!);
+      await h.call("DELETE", CLOUDFLARE);
+      expect((await s.status()).oldWorkers).toEqual(
+        expect.arrayContaining(old),
+      );
+
+      // More tries than fit into the wait while we have access.
+      const { keyWaitMs } = ACTIVATION;
+      ACTIVATION.keyWaitMs = 0;
+      s.worlds.unreachable = 2;
+      const { connection } = (await s.connect()).body;
+      ACTIVATION.keyWaitMs = keyWaitMs;
+      expect(connection).toMatchObject({ state: "CONNECTED", oldWorkers: [] });
+      expect(connection.resources!.workerNames).toEqual(workers());
+      expect(workers()).toHaveLength(1);
+      expect(old).not.toContain(workers()[0]);
+    },
+  );
+
+  it("are kept while a replaced key is still in use", async () => {
+    await s.connect();
+    const [inUse] = workers();
+    s.worlds.unreachable = 1_000;
+    expect((await replaceKey()).status).toBe(502);
+    expect(workers()).toContain(inUse);
+    expect(deletions()).toEqual([]);
+    s.worlds.unreachable = 0;
+    expect((await s.connect()).body.connection.oldWorkers).toEqual([]);
+    expect(workers()).not.toContain(inUse);
   });
 
   it("are confirmed when the user deleted them, or the answer was lost", async () => {
