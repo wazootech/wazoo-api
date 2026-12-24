@@ -11,7 +11,7 @@ export const getConnectionRoute = createRoute({
   operationId: "getCloudflareConnection",
   summary: "Show the connected Cloudflare account",
   description:
-    "Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_ROWS_READ_LIMIT, CLOUDFLARE_ROWS_WRITTEN_LIMIT, CLOUDFLARE_DATABASE_FULL, CLOUDFLARE_STORAGE_FULL, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_CHANGED, CLOUDFLARE_DATABASE_MISMATCH or CLOUDFLARE_CHECK_FAILED (any other reason). The first five are limits of the Cloudflare plan, and a new sign-in does not help with them. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.",
+    "Checks the connection each time. Without one, `state` is NOT_CONNECTED. When a check fails, this still returns 200 with the reason in `problem`: CLOUDFLARE_DAILY_LIMIT, CLOUDFLARE_ROWS_READ_LIMIT, CLOUDFLARE_ROWS_WRITTEN_LIMIT, CLOUDFLARE_DATABASE_FULL, CLOUDFLARE_STORAGE_FULL, CLOUDFLARE_WORKER_UNREACHABLE, CLOUDFLARE_WORKER_REFUSED, CLOUDFLARE_WORKER_OUTDATED, CLOUDFLARE_DATABASE_UNREACHABLE (the Worker answers, but its database does not: it was probably deleted), CLOUDFLARE_DATABASE_CHANGED, CLOUDFLARE_DATABASE_MISMATCH or CLOUDFLARE_CHECK_FAILED (any other reason). The first five are limits of the Cloudflare plan, and a new sign-in does not help with them. After a failed setup or update, `problem` has the code that it returned, or CLOUDFLARE_SETUP_INTERRUPTED when it was cut off.",
   "x-mint": { metadata: { title: "Get Cloudflare connection" } },
   responses: {
     200: connection,

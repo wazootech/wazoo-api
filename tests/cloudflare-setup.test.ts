@@ -267,6 +267,7 @@ describe("Cloudflare setup", () => {
     for (const [found, code] of [
       ["DAILY_LIMIT", "CLOUDFLARE_DAILY_LIMIT"],
       ["CONNECTOR_REFUSED", "CLOUDFLARE_WORKER_REFUSED"],
+      ["DATABASE_UNREACHABLE", "CLOUDFLARE_DATABASE_UNREACHABLE"],
       ["CONNECTOR_NEW_CODE", "CLOUDFLARE_CHECK_FAILED"],
     ]) {
       s.worlds.checkCode = found!;

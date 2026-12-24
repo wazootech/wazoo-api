@@ -4,6 +4,10 @@ export const DATABASE_ERRORS = {
     409,
     "The Wazoo database was deleted or emptied in Cloudflare. Restore it there, under any name, then connect Cloudflare again. A deleted one can be restored within 7 days after it was deleted. If you start empty instead, you give up its worlds for good.",
   ],
+  CLOUDFLARE_DATABASE_UNREACHABLE: [
+    502,
+    "The Wazoo Worker in Cloudflare answers, but its database does not. It was probably deleted. A deleted one can be restored in Cloudflare within 7 days after it was deleted. If nobody deleted it, check again in a few minutes.",
+  ],
   CLOUDFLARE_LOOK_NEEDED: [
     409,
     "Connect Cloudflare again first, so that Wazoo can look for the old database once more. Then start empty within 15 minutes.",
