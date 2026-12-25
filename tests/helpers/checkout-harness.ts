@@ -108,9 +108,9 @@ async function fakeFetch(
     }
     return json({
       namespace: "ns",
-      dailyRows: 50000,
+      dailyRows: 75000,
       defaultDailyRows: null,
-      effectiveDailyRows: 50000,
+      effectiveDailyRows: 75000,
       rowsWrittenToday: 0,
       day: "2026-10-28",
     });

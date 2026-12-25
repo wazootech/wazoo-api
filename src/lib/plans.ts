@@ -22,8 +22,8 @@ export const DEFAULT_PLAN: PlanName = "free";
  * deployment with PLAN_FREE_DAILY_ROW_WRITES and PLAN_PRO_DAILY_ROW_WRITES.
  */
 const DEFAULT_DAILY_ROW_WRITES: Record<PlanName, number> = {
-  free: 50_000,
-  pro: 1_000_000,
+  free: 75_000,
+  pro: 1_500_000,
 };
 
 const ENV_OVERRIDE: Record<PlanName, keyof Bindings> = {

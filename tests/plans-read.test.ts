@@ -24,8 +24,8 @@ describe("plans and the per-namespace write budget", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({
         plan: "free",
-        dailyRowWrites: 50_000,
-        rowsWrittenToday: 12_500,
+        dailyRowWrites: 75_000,
+        rowsWrittenToday: 18_750,
         usagePercent: 25,
         day: "2026-10-27",
         billing: { checkoutAvailable: false, portalAvailable: false },
@@ -40,11 +40,11 @@ describe("plans and the per-namespace write budget", () => {
       });
       expect(await res.json()).toMatchObject({
         plan: "free",
-        dailyRowWrites: 50_000,
-        rowsWrittenToday: 12_500,
+        dailyRowWrites: 75_000,
+        rowsWrittenToday: 18_750,
         usagePercent: 25,
       });
-      expect(state.storedOverride).toBe(50_000);
+      expect(state.storedOverride).toBe(75_000);
       expect(budgetPuts()).toHaveLength(1);
     });
 
@@ -55,8 +55,8 @@ describe("plans and the per-namespace write budget", () => {
       });
       expect(
         ((await res.json()) as { dailyRowWrites: number }).dailyRowWrites,
-      ).toBe(50_000);
-      expect(state.storedOverride).toBe(50_000);
+      ).toBe(75_000);
+      expect(state.storedOverride).toBe(75_000);
     });
 
     it("does not write when the budget already matches the plan", async () => {
@@ -75,7 +75,7 @@ describe("plans and the per-namespace write budget", () => {
       // Honest about what applies right now: the deployment default.
       expect(await res.json()).toMatchObject({
         dailyRowWrites: DEPLOYMENT_DEFAULT,
-        rowsWrittenToday: 12_500,
+        rowsWrittenToday: 18_750,
       });
     });
 

@@ -38,7 +38,7 @@ describe("checkout, portal and subscription webhooks", () => {
       });
       expect(budgetPuts().at(-1)).toMatchObject({
         path: `/admin/namespaces/${h.userUid}/write-budget`,
-        body: { dailyRows: 1_000_000 },
+        body: { dailyRows: 1_500_000 },
       });
     });
 
@@ -86,7 +86,7 @@ describe("checkout, portal and subscription webhooks", () => {
         stripe_customer_id: "cus_p",
         stripe_subscription_id: null,
       });
-      expect(budgetPuts().at(-1)?.body).toEqual({ dailyRows: 50_000 });
+      expect(budgetPuts().at(-1)?.body).toEqual({ dailyRows: 75_000 });
     });
 
     it("returns the user to free when the subscription is deleted", async () => {
