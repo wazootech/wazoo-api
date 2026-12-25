@@ -6,7 +6,7 @@ The canonical source for every runtime secret is the
 [Infisical](https://infisical.com) project `wazoo-n-jx-j`. That project's
 topology — its environments, folder layout, live inventory, the Cloudflare
 Worker syncs, and the rule for where a new secret goes — is recorded in the
-private ops home, `wazootech/memory` (`wiki/Infisical_(vault).md`); this file
+private ops home, `wazootech/ops` (`wiki/Infisical_(vault).md`); this file
 records only how wazoo-api consumes it.
 
 - There is no `dev` environment in the vault. Local development brings its own
