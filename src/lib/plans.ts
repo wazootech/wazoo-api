@@ -16,10 +16,11 @@ export type PlanName = (typeof PLAN_NAMES)[number];
 export const DEFAULT_PLAN: PlanName = "free";
 
 /**
- * Daily rows written per plan. A stored quad costs about 9 rows, and about 94
- * per asserted quad with inference on, so free is roughly 5,500 stored quads a
- * day. These are placeholders pending the owner's numbers; override per
- * deployment with PLAN_FREE_DAILY_ROW_WRITES and PLAN_PRO_DAILY_ROW_WRITES.
+ * Daily rows written per plan. A stored quad costs about 13 rows, or about 18 if
+ * its object is text, and long text costs more. With inference on, an asserted
+ * quad costs about 13 more, and so does each quad inferred from it. These are
+ * placeholders pending the owner's numbers; override per deployment with
+ * PLAN_FREE_DAILY_ROW_WRITES and PLAN_PRO_DAILY_ROW_WRITES.
  */
 const DEFAULT_DAILY_ROW_WRITES: Record<PlanName, number> = {
   free: 75_000,
