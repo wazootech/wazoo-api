@@ -333,7 +333,7 @@ export type UserPlan = {
      */
     plan: 'free' | 'pro';
     /**
-     * Database rows the user's worlds may write per UTC day, shared across all of them. A stored quad costs about 9 rows, and about 94 per asserted quad with inference on. Null if the data plane could not be reached.
+     * Database rows the user's worlds may write per UTC day, shared across all of them. A stored quad costs about 13 rows, or about 18 if its object is text, and long text costs more. With inference on, an asserted quad costs about 13 more, and so does each quad inferred from it. Null if the data plane could not be reached.
      */
     dailyRowWrites: number | null;
     /**

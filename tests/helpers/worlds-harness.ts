@@ -51,9 +51,9 @@ export function budgetAppliedResponse() {
   return new Response(
     JSON.stringify({
       namespace: "ns",
-      dailyRows: 50000,
+      dailyRows: 75000,
       defaultDailyRows: null,
-      effectiveDailyRows: 50000,
+      effectiveDailyRows: 75000,
       rowsWrittenToday: 0,
       day: "2026-10-27",
     }),
@@ -82,7 +82,7 @@ function worldsApiMockHandler(input: RequestInfo | URL, init?: RequestInit) {
     );
   }
   if (url.endsWith("/storage-limit")) {
-    return Response.json({ totalBytes: 60_000_000 });
+    return Response.json({ totalBytes: 75_000_000 });
   }
   if (url.includes("/write-budget") && method === "PUT") {
     return budgetAppliedResponse();
