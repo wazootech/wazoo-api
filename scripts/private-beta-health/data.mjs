@@ -21,12 +21,12 @@ export async function importQuads() {
       data: JSON.stringify([
         {
           subject: `urn:wazoo:health:${runId}:alpha`,
-          predicate: "http://schema.org/name",
+          predicate: "https://schema.org/name",
           object: `Alpha ${runId}`,
         },
         {
           subject: `urn:wazoo:health:${runId}:alpha`,
-          predicate: "http://schema.org/knows",
+          predicate: "https://schema.org/knows",
           object: `urn:wazoo:health:${runId}:beta`,
         },
       ]),
@@ -73,7 +73,7 @@ export async function sparqlSelect() {
   const response = await worldsRequest(`/worlds/${state.worldId}/sparql`, {
     method: "POST",
     body: {
-      query: `SELECT ?name WHERE { <urn:wazoo:health:${runId}:alpha> <http://schema.org/name> ?name } LIMIT 5`,
+      query: `SELECT ?name WHERE { <urn:wazoo:health:${runId}:alpha> <https://schema.org/name> ?name } LIMIT 5`,
     },
   });
   assert(
@@ -89,7 +89,7 @@ export async function sparqlAsk() {
   const response = await worldsRequest(`/worlds/${state.worldId}/sparql`, {
     method: "POST",
     body: {
-      query: `ASK WHERE { <urn:wazoo:health:${runId}:alpha> <http://schema.org/knows> <urn:wazoo:health:${runId}:beta> }`,
+      query: `ASK WHERE { <urn:wazoo:health:${runId}:alpha> <https://schema.org/knows> <urn:wazoo:health:${runId}:beta> }`,
     },
   });
   assert(response.body.boolean === true, "SPARQL ASK was not true");
