@@ -3,6 +3,7 @@ import type { AppEnv } from "../env";
 
 /** worldsApiBase returns the worlds-api base URL without a trailing slash. */
 export function worldsApiBase(env: AppEnv["Bindings"]): string {
+  if (!env.WORLDS_API_URL?.trim()) throw new Error("World service unavailable");
   return env.WORLDS_API_URL.replace(/\/+$/, "");
 }
 

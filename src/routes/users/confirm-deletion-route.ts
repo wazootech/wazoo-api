@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { ErrorResponseSchema } from "../../lib/schemas";
 
 export const confirmDeletionRoute = createRoute({
   method: "delete",
@@ -41,6 +42,11 @@ export const confirmDeletionRoute = createRoute({
           }),
         },
       },
+    },
+    409: {
+      description:
+        "A Cloudflare setup is still running (CLOUDFLARE_SETUP_RUNNING). It ends within 2 minutes.",
+      content: { "application/json": { schema: ErrorResponseSchema } },
     },
   },
 });

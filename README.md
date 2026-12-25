@@ -80,6 +80,9 @@ Worlds API cannot confirm it, the platform returns 502 and keeps the World
 suspended. Repeat the suspension request to retry. Reactivation does not
 restore revoked keys.
 
+A World that was suspended with an admin token can only be reactivated with one.
+Its owner can delete it, but not restore it.
+
 Namespace-wide keys and keys for other Worlds are unaffected. Enforcing
 suspension for every data-plane request is tracked in [#22](https://github.com/wazootech/wazoo-api/issues/22).
 
@@ -128,6 +131,43 @@ Optional Stripe variables:
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRICE_ID`
 
+## How many worlds an account can have
+
+Accounts created since `WORLD_LIMIT_SINCE` can have `NEW_ACCOUNT_MAX_WORLDS`
+worlds, and earlier ones 10. Both are set in `wrangler.toml`. A missing or
+invalid value uses the default in
+[`src/lib/world-limit.ts`](src/lib/world-limit.ts), which is also where the limit
+of an account is decided. An account over its limit keeps its worlds.
+
+These limits are about worlds on our storage. All of the worlds of an account
+together, wherever they are stored, are limited to 10. `storageLocation` in a
+world says where it is; it is absent when worlds-api did not say, and that counts as ours.
+While an account is connected to its own Cloudflare, new worlds go there, so only
+the 10 matter for them.
+
+A deleted world does not count, but restoring it does. Admin tokens, which
+`health:beta` uses, can go past the limit; `POST /v1/worlds` audits it.
+
+A deleted world can only be restored, not patched. Restoring goes through
+`POST /v1/worlds/{worldId}/undelete`, which counts it.
+
+The worlds of a new account can store 75 MB together, twice what one world can.
+A deleted world counts for 30 days, until `worlds-api` erases it. `POST
+/v1/worlds` sets this limit in `worlds-api` before it creates a world, and
+creates none if that fails. A limit that was chosen for the account stays, also
+when it was cleared with `null`. Admin tokens skip this, so health checks keep
+the default. Worlds in a user's own Cloudflare account do not count.
+
+## Credential access and account deletion
+
+Reading embedding provider credentials requires `users.write`. The list and
+detail endpoints expose a fingerprint and the last four characters of the key.
+
+Account deletion cancels Stripe billing first to avoid charging a deleted user.
+If the Worlds API then fails, new world creation stays blocked. The plan can
+still show Pro until Stripe delivers its webhook. Retry deletion. A missing
+Stripe subscription counts as canceled.
+
 ## Health checks
 
 - Local: `pnpm run health:local`
@@ -157,7 +197,9 @@ The control plane uses Cloudflare D1. Apply `schema.sql` through the approved D1
 
 Platform tokens use the `wzp_` prefix. Global admin tokens must be manually seeded with `kind = 'ADMIN'`, `user_uid = NULL`, and a scope containing `admin`.
 
-Supported scopes include `users.read`, `users.write`, `worlds.read`, `worlds.write`, `worlds.delete` (MCP delete tools, never a default), `usage.read`, `billing.read`, and `admin`.
+Supported scopes include `users.read`, `users.write`, `worlds.read`, `worlds.write`, `worlds.delete` (MCP delete tools, never a default), `usage.read`, `billing.read`, `cloudflare.write` (connect or disconnect the
+user's own Cloudflare account; console sessions have it, API tokens only when
+asked for), and `admin`.
 
 ## Deployment
 
@@ -229,9 +271,8 @@ Secrets live in the Infisical `preview` environment, folder
 `/wazoo-api-preview`: `WORLDS_API_ADMIN_KEY` (preview-only, shared with
 `worlds-api-preview`) and `WAZOO_PLATFORM_ADMIN_TOKEN` (its SHA-256 hash is
 seeded in the preview database). Sign-in also needs WorkOS staging keys
-(`WORKOS_API_KEY`, `WORKOS_CLIENT_ID`), and `RESEND_API_KEY` and
-`GOOGLE_SERVICE_ACCOUNT_KEY` if the email flow is exercised; add those to the
-folder, never prod's values. The Infisical sync of the same name puts the
+(`WORKOS_API_KEY`, `WORKOS_CLIENT_ID`), and `RESEND_API_KEY` if the email flow
+is exercised; add those to the folder, never prod's values. The Infisical sync of the same name puts the
 folder on the Worker (the main deployment). A Preview reads the Preview base
 config instead, so after changing a value, copy it there too without printing
 it:

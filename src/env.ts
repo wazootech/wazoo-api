@@ -3,8 +3,7 @@ export type Bindings = {
   /**
    * Deployment label: "prod", "preview" (PR previews, wrangler.preview.toml),
    * or "dev" / "test" locally. An unset or unknown value
-   * is treated as deployed and trusts no preview origin (see lib/cors-origin.ts
-   * and lib/email.ts).
+   * is treated as deployed and trusts no preview origin (see lib/cors-origin.ts).
    */
   WAZOO_ENV?: string;
   API_BASE_URL?: string;
@@ -17,11 +16,22 @@ export type Bindings = {
   CONSOLE_URL?: string;
   RESEND_API_KEY?: string;
   OTP_FROM_ADDRESS?: string;
+  /** Gets the database size alert. Unset turns the alert off. */
+  ALERT_EMAIL?: string;
   WORKOS_API_KEY?: string;
   WORKOS_CLIENT_ID?: string;
   WAZOO_PLATFORM_ADMIN_TOKEN?: string;
-  GOOGLE_SERVICE_ACCOUNT_KEY?: string;
-  BETA_ALLOWLIST_SHEET_ID?: string;
+  /** Worlds an account created since `WORLD_LIMIT_SINCE` can have (see lib/world-limit.ts). */
+  NEW_ACCOUNT_MAX_WORLDS?: string;
+  /** An ISO 8601 time. Accounts created before it can have 10 worlds. */
+  WORLD_LIMIT_SINCE?: string;
+  /** "true" lets users connect their own Cloudflare account. */
+  CLOUDFLARE_CONNECT_ENABLED?: string;
+  /** Who can connect before that: SHA-256 hashes of user IDs, in hex, with commas between. */
+  CLOUDFLARE_CONNECT_USERS?: string;
+  /** Our OAuth client at Cloudflare. */
+  CLOUDFLARE_OAUTH_CLIENT_ID?: string;
+  CLOUDFLARE_OAUTH_CLIENT_SECRET?: string;
   /** Daily D1 rows a user on each plan may write (see lib/plans.ts). */
   PLAN_FREE_DAILY_ROW_WRITES?: string;
   PLAN_PRO_DAILY_ROW_WRITES?: string;
@@ -48,11 +58,16 @@ export function bindingsFromProcessEnv(): Bindings {
     "CONSOLE_URL",
     "RESEND_API_KEY",
     "OTP_FROM_ADDRESS",
+    "ALERT_EMAIL",
     "WORKOS_API_KEY",
     "WORKOS_CLIENT_ID",
     "WAZOO_PLATFORM_ADMIN_TOKEN",
-    "GOOGLE_SERVICE_ACCOUNT_KEY",
-    "BETA_ALLOWLIST_SHEET_ID",
+    "NEW_ACCOUNT_MAX_WORLDS",
+    "WORLD_LIMIT_SINCE",
+    "CLOUDFLARE_CONNECT_ENABLED",
+    "CLOUDFLARE_CONNECT_USERS",
+    "CLOUDFLARE_OAUTH_CLIENT_ID",
+    "CLOUDFLARE_OAUTH_CLIENT_SECRET",
     "PLAN_FREE_DAILY_ROW_WRITES",
     "PLAN_PRO_DAILY_ROW_WRITES",
   ];

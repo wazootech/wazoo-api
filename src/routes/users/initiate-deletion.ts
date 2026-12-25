@@ -4,6 +4,9 @@ import type { AppEnv } from "../../env";
 import { createToken, sha256Hex } from "../../lib/crypto";
 import { db, id } from "@/lib/db";
 import { requireScope, respond } from "@/lib/http";
+import { CloudflareConnectionSchema } from "../cloudflare/schemas";
+import { ErrorResponseSchema } from "../../lib/schemas";
+import { connectionOrError } from "./cloudflare";
 import { DELETION_TOKEN_TTL_MS, requireUserToken } from "./shared";
 
 const initiateDeletionRoute = createRoute({
@@ -29,6 +32,12 @@ const initiateDeletionRoute = createRoute({
             // a hash. Mirrors the email-confirmation pattern.
             confirmationToken: z.string(),
             message: z.string(),
+            cloudflareConnection: CloudflareConnectionSchema.nullable().openapi(
+              {
+                description:
+                  "The user's Cloudflare connection, or null. Deleting the account deletes Wazoo's key for it, but not its `resources`: tell the user before they confirm.",
+              },
+            ),
           }),
         },
       },
@@ -43,6 +52,11 @@ const initiateDeletionRoute = createRoute({
         },
       },
     },
+    502: {
+      description:
+        "The worlds data API didn't answer about the Cloudflare connection (WORLDS_UNAVAILABLE). Try again.",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -52,8 +66,11 @@ export function registerInitiateDeletion(app: OpenAPIHono<AppEnv>) {
     const { userUid } = requireUserToken(c);
 
     const database = db(c.env);
+    // 'deleting' too: a deletion that failed partway can be started again.
     const existing = await database
-      .prepare("SELECT uid FROM users WHERE uid = ? AND state = 'active'")
+      .prepare(
+        "SELECT uid FROM users WHERE uid = ? AND state IN ('active', 'deleting')",
+      )
       .bind(userUid)
       .first<{ uid: string }>();
     if (!existing) {
@@ -63,6 +80,9 @@ export function registerInitiateDeletion(app: OpenAPIHono<AppEnv>) {
         404,
       );
     }
+
+    const cloudflare = await connectionOrError(c, userUid);
+    if ("failed" in cloudflare) return cloudflare.failed;
 
     // Invalidate any prior pending request for this user (one active token).
     await database
@@ -88,6 +108,7 @@ export function registerInitiateDeletion(app: OpenAPIHono<AppEnv>) {
       {
         deletion: { uid: requestUid, expiresAt },
         confirmationToken: token,
+        cloudflareConnection: cloudflare.connection,
         message:
           "Account deletion requested. Confirm within 15 minutes to permanently delete the account and its data.",
       },

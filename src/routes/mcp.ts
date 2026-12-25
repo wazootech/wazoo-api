@@ -15,6 +15,7 @@ import {
 import { requireScope } from "../lib/http";
 import * as z from "zod/v4";
 import { searchInput } from "./mcp-search";
+import { SPARQL_QUERY_DESCRIPTION, sparqlQueryInput } from "./mcp-sparql";
 
 import { registerWriteTools } from "./mcp-write";
 import { toolResult, toolError } from "../lib/mcp-result";
@@ -42,11 +43,8 @@ function buildServer(c: Context<AppEnv>, deps: McpDeps): McpServer {
   server.registerTool(
     "wazoo_sparql_query",
     {
-      description: "Execute a SPARQL query against a world's RDF graph",
-      inputSchema: z.strictObject({
-        worldId: z.string().describe("World ID to query"),
-        query: z.string().describe("SPARQL query string"),
-      }),
+      description: SPARQL_QUERY_DESCRIPTION,
+      inputSchema: sparqlQueryInput,
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
     async ({ worldId, query }) => {

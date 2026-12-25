@@ -4,7 +4,7 @@ import { worldsApiToolError } from "../lib/mcp-result";
 import type { Context } from "hono";
 import * as z from "zod/v4";
 import type { AppEnv } from "../env";
-import { quotaStatus } from "../lib/quota";
+import { quotaStatus, worldLimitMessage } from "../lib/quota";
 import { isAdmin } from "../lib/http";
 import { applyDrop, saveDescription } from "./mcp-lifecycle";
 import { previewWorld, requireChangeScope } from "./mcp-preview";
@@ -30,11 +30,9 @@ async function owned(c: Ctx, deps: WriteDeps, id: string) {
 /** prepare previews the change with no data-plane write authority. */
 export async function prepare(c: Ctx, deps: WriteDeps, input: Change) {
   if (input.kind === "create") {
-    if (
-      !isAdmin(c) &&
-      (await quotaStatus(c, deps.userUid)).state === "THROTTLED"
-    )
-      throw new Error("User has reached the alpha World limit");
+    const quota = await quotaStatus(c, deps.userUid);
+    if (!isAdmin(c) && quota.state === "THROTTLED")
+      throw new Error(worldLimitMessage(quota));
     const added = shapes(input);
     if (JSON.stringify(input).length > 48000)
       throw new Error("Schema too large");

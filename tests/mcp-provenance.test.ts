@@ -118,6 +118,7 @@ it("rejects a different owner before minting a key", async () => {
   const login = await post("/v1/auth/workos", ADMIN_TOKEN, {
     email: "other@example.com",
     ageConfirmed: true,
+    country: "US",
   });
   expect(login.status).toBe(201);
   const { token } = (await login.json()) as { token: string };

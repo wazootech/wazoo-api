@@ -1,57 +1,94 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
-import { all, db, first } from "./db";
+import { all, db } from "./db";
 import { respond } from "./http";
-
-export const privateBetaQuota = {
-  name: "PRIVATE_BETA_DEFAULT",
-  maxWorlds: 10,
-  maxPendingApplications: 200,
-};
+import { MAX_WORLDS, maxWorldsOf } from "./world-limit";
+import {
+  nextStorageLocation,
+  worldCounts,
+  type StorageLocation,
+} from "./storage-location";
 
 export type QuotaStatus = {
   state: "OK" | "WARN" | "THROTTLED" | "SUSPENDED";
   reason?: string;
   usagePercent?: number;
+  /** How many worlds the account can have. */
+  limitQuantity?: number;
 };
 
-export async function activeWorldCount(
+/**
+ * worldUse is how many worlds an account has against how many it can have. The
+ * limit of the account is about the worlds on our storage, and MAX_WORLDS about
+ * all of them. For one more world on our storage, it returns the one that is
+ * closer to being reached. For one stored elsewhere, only MAX_WORLDS matters.
+ */
+async function worldUse(
   c: Context<AppEnv>,
   userUid: string,
-): Promise<number> {
-  const row = await first<{ count: number }>(
-    db(c.env)
-      .prepare(
-        "SELECT COUNT(*) AS count FROM worlds WHERE user_uid = ? AND state != 'deleted'",
-      )
-      .bind(userUid),
-  );
-  return row?.count ?? 0;
+  location?: StorageLocation,
+) {
+  const next = location ?? (await nextStorageLocation(c.env, userUid));
+  const { total, ours } = await worldCounts(db(c.env), userUid);
+  const use = (quantity: number, limitQuantity: number) => ({
+    quantity,
+    limitQuantity,
+    usagePercent: usagePercentOf(quantity, limitQuantity),
+  });
+  const all = use(total, MAX_WORLDS);
+  if (next === "CLOUDFLARE") return all;
+  const stored = use(ours, await maxWorldsOf(c, userUid));
+  return stored.usagePercent > all.usagePercent ? stored : all;
 }
 
+/**
+ * quotaStatus says how close an account is to the number of worlds it can have.
+ * It is about a world stored in `location`, by default where the next one goes.
+ */
 export async function quotaStatus(
   c: Context<AppEnv>,
   userUid: string,
-): Promise<QuotaStatus> {
-  const count = await activeWorldCount(c, userUid);
-  if (count >= privateBetaQuota.maxWorlds) {
+  location?: StorageLocation,
+): Promise<QuotaStatus & { limitQuantity: number }> {
+  const { quantity, limitQuantity, ...use } = await worldUse(
+    c,
+    userUid,
+    location,
+  );
+  const usagePercent = Math.min(100, use.usagePercent);
+  if (quantity >= limitQuantity) {
     return {
       state: "THROTTLED",
       reason: "MAX_WORLDS_EXCEEDED",
-      usagePercent: 100,
+      usagePercent,
+      limitQuantity,
     };
   }
-  if (count >= Math.floor(privateBetaQuota.maxWorlds * 0.8)) {
+  if (usagePercent >= 80) {
     return {
       state: "WARN",
       reason: "MAX_WORLDS_80_PERCENT",
-      usagePercent: Math.floor((count / privateBetaQuota.maxWorlds) * 100),
+      usagePercent,
+      limitQuantity,
     };
   }
-  return {
-    state: "OK",
-    usagePercent: Math.floor((count / privateBetaQuota.maxWorlds) * 100),
-  };
+  return { state: "OK", usagePercent, limitQuantity };
+}
+
+/** worldLimitMessage says how many worlds an account can have, and what makes room. */
+export function worldLimitMessage({ limitQuantity }: QuotaStatus): string {
+  return limitQuantity === 1
+    ? "Your account can have 1 World. Delete it to make room for another."
+    : `Your account can have ${limitQuantity} Worlds. Delete one to make room for another.`;
+}
+
+/** worldLimitError refuses one more world, saying what makes room for it. */
+export function worldLimitError(c: Context<AppEnv>, quota: QuotaStatus) {
+  return quotaError(c, worldLimitMessage(quota), {
+    ...quota,
+    state: "THROTTLED",
+    reason: "MAX_WORLDS_EXCEEDED",
+  });
 }
 
 export function quotaError(
@@ -110,8 +147,9 @@ export async function worldUsageQuota(
 }
 
 /**
- * Plan-cap quota summary for billing: the user's active world count against
- * the alpha cap plus per-world metric limits.
+ * Quota summary for billing: the account's active worlds against the number it
+ * can have, plus the limits of this world. The state leaves out an account limit
+ * of one world, because everyone who uses it would be at 100% all the time.
  */
 export async function worldBillingQuota(
   c: Context<AppEnv>,
@@ -119,15 +157,10 @@ export async function worldBillingQuota(
   worldId: string,
   totals: Array<{ metric: string; quantity: number }>,
 ): Promise<QuotaSummary> {
-  const active = await activeWorldCount(c, userUid);
+  const use = await worldUse(c, userUid);
   const perWorld = await worldUsageQuota(c, worldId, totals);
-  return summarizeLimits([
-    {
-      metric: "MAX_WORLDS",
-      quantity: active,
-      limitQuantity: privateBetaQuota.maxWorlds,
-      usagePercent: usagePercentOf(active, privateBetaQuota.maxWorlds),
-    },
-    ...perWorld.limits,
-  ]);
+  const limits = [{ metric: "MAX_WORLDS", ...use }, ...perWorld.limits];
+  return use.limitQuantity === 1
+    ? { ...perWorld, limits }
+    : summarizeLimits(limits);
 }

@@ -12,9 +12,19 @@ describe("checkout, portal and subscription webhooks", () => {
   const { api, rows, run, userRow, webhook, budgetPuts } = h;
 
   describe("webhook", () => {
+    it("does not grant Pro for an unpaid checkout", async () => {
+      const res = await webhook("checkout.session.completed", {
+        mode: "subscription",
+        payment_status: "unpaid",
+        client_reference_id: h.userUid,
+      });
+      expect(await res.json()).toMatchObject({ handled: false });
+      expect(userRow().plan).toBe("free");
+    });
     it("moves the user to Pro and applies the Pro budget when checkout completes", async () => {
       const res = await webhook("checkout.session.completed", {
         mode: "subscription",
+        payment_status: "paid",
         client_reference_id: h.userUid,
         customer: "cus_new",
         subscription: "sub_new",
@@ -28,13 +38,14 @@ describe("checkout, portal and subscription webhooks", () => {
       });
       expect(budgetPuts().at(-1)).toMatchObject({
         path: `/admin/namespaces/${h.userUid}/write-budget`,
-        body: { dailyRows: 1_000_000 },
+        body: { dailyRows: 1_500_000 },
       });
     });
 
     it("ignores a redelivered event", async () => {
       const object = {
         mode: "subscription",
+        payment_status: "paid",
         client_reference_id: h.userUid,
         customer: "cus_d",
         subscription: "sub_d",
@@ -75,7 +86,7 @@ describe("checkout, portal and subscription webhooks", () => {
         stripe_customer_id: "cus_p",
         stripe_subscription_id: null,
       });
-      expect(budgetPuts().at(-1)?.body).toEqual({ dailyRows: 50_000 });
+      expect(budgetPuts().at(-1)?.body).toEqual({ dailyRows: 75_000 });
     });
 
     it("returns the user to free when the subscription is deleted", async () => {
@@ -145,6 +156,7 @@ describe("checkout, portal and subscription webhooks", () => {
       state.worldsBudgetStatus = 500;
       const object = {
         mode: "subscription",
+        payment_status: "paid",
         client_reference_id: h.userUid,
         customer: "cus_f",
         subscription: "sub_f",

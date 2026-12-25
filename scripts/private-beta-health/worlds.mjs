@@ -12,7 +12,7 @@ import {
 
 export async function ensureUser() {
   const response = await apiRequest(
-    `/v1/users/me?email=${encodeURIComponent(email)}`,
+    `/v1/users/me?email=${encodeURIComponent(email)}&ageConfirmed=true&country=US`,
     { allowStatus: [200, 201] },
   );
   state.userUid = response.body.user.uid;

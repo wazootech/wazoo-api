@@ -13,9 +13,12 @@
  * API tokens on the user's behalf. This is bounded — user-bound tokens are
  * confined to their own user by `requireUserAccess`, so a session token can
  * only manage tokens for its own user, not other users.
+ *
+ * `cloudflare.write` connects and disconnects the user's own Cloudflare
+ * account. API tokens don't get it unless the creator asks for it.
  */
 export const SESSION_DEFAULT_SCOPES =
-  "users.read users.write worlds.read worlds.write usage.read billing.read";
+  "users.read users.write worlds.read worlds.write usage.read billing.read cloudflare.write";
 
 /**
  * Default scope set applied to newly created API tokens when the caller

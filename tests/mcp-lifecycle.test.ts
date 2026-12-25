@@ -1,9 +1,8 @@
 import { expect, it } from "vitest";
-import { privateBetaQuota } from "../src/lib/quota";
 import { useMcpTools } from "./helpers/mcp-tools";
 import { requestFromCall, state } from "./helpers/worlds-harness";
 
-const { h, prepare, confirm, call } = useMcpTools();
+const { h, prepare, confirm } = useMcpTools();
 
 it("returns the created world and a warning if its description fails", async () => {
   await h.env.DB.prepare(
@@ -24,23 +23,6 @@ it("returns the created world and a warning if its description fails", async () 
       "SELECT payload FROM mcp_changes WHERE applied_at IS NOT NULL",
     ).first(),
   ).toEqual({ payload: "{}" });
-});
-
-it("refuses a create preview at quota without issuing a token", async () => {
-  const limit = privateBetaQuota.maxWorlds;
-  privateBetaQuota.maxWorlds = 0;
-  try {
-    const result = await call("wazoo_create_world", { name: "Research" });
-    expect(result.result.isError).toBe(true);
-    expect(result.result.content[0].text).toMatch(/limit/);
-    expect(
-      await h.env.DB.prepare(
-        "SELECT token_hash FROM mcp_changes WHERE used_at IS NULL",
-      ).first(),
-    ).toBeNull();
-  } finally {
-    privateBetaQuota.maxWorlds = limit;
-  }
 });
 
 it.each([404, 200, 503])(

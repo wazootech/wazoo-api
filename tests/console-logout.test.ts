@@ -17,7 +17,11 @@ it("revokes only the presenting console session", async () => {
         authorization: `Bearer ${ADMIN_TOKEN}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ email: TEST_EMAIL, ageConfirmed: true }),
+      body: JSON.stringify({
+        email: TEST_EMAIL,
+        ageConfirmed: true,
+        country: "US",
+      }),
     },
     h.env,
   );

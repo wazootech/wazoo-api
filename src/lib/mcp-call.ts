@@ -4,7 +4,7 @@ import type { McpDeps } from "./mcp-worlds";
 import type { WorldRow } from "../routes/worlds/shared";
 import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
 import { worldsApiToolError } from "./mcp-result";
-import { worldsAdminClient } from "./worlds-client";
+import { worldsAdminClient, worldsApiBase } from "./worlds-client";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 type Scope = "data:read" | "data:write";
 
@@ -63,7 +63,7 @@ export async function callWorld(
   const key = await scopedWorldCredential(deps, worldId, scope);
   try {
     const res = await fetch(
-      `${deps.env.WORLDS_API_URL.replace(/\/+$/, "")}/worlds/${worldId}/${route}`,
+      `${worldsApiBase(deps.env)}/worlds/${encodeURIComponent(worldId)}/${route}`,
       {
         method: "POST",
         headers: {

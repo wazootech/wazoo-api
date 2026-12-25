@@ -1,8 +1,9 @@
+import { worldId as worldIdSchema } from "../lib/schemas";
 import * as z from "zod/v4";
 
 /** provenanceInput follows the Worlds API provenance request and adds the target world. */
 export const provenanceInput = z.strictObject({
-  worldId: z.string().min(1).describe("World ID"),
+  worldId: worldIdSchema.describe("World ID"),
   subject: z
     .string()
     .min(1)

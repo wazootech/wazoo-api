@@ -12,7 +12,7 @@ import {
   worldResource,
   type WorldRow,
 } from "./shared";
-import { writeWorldState } from "./state-writes";
+import { changeState } from "./change-state";
 import { updateRoute } from "./update-route";
 
 export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
@@ -22,6 +22,18 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
     const user = await currentUser(c, query.email, query.email);
     const existing = await worldForUser(c, user.uid, c.req.param("worldId"));
     if (!existing) return notFound(c);
+    const deleted = () =>
+      respond(
+        c,
+        {
+          error: {
+            code: "FAILED_PRECONDITION",
+            message: "World is deleted. Restore it first.",
+          },
+        },
+        400,
+      );
+    if (existing.state === "deleted") return deleted();
 
     const body = c.req.valid("json");
     const updateMask = body.updateMask
@@ -58,35 +70,35 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
       );
     }
 
-    // worlds-api enforces the state, so record it here only once it confirms.
     if (nextState) {
-      const message = await writeWorldState(
-        c.env,
-        existing.world_id,
-        nextState === "SUSPENDED" ? "SUSPENDED" : "ACTIVE",
+      const change = await changeState(
+        c,
+        existing,
+        nextState === "ACTIVE" ? "ACTIVE" : "SUSPENDED",
       );
-      if (message !== null) {
+      if (change === "deleted") return deleted();
+      if (change !== "changed") {
         return respond(
           c,
-          { error: { code: "WORLD_UPDATE_FAILED", message } },
+          { error: { code: "WORLD_UPDATE_FAILED", message: change.failure } },
           502,
         );
       }
     }
 
-    await db(c.env)
+    const { changes } = await db(c.env)
       .prepare(
-        "UPDATE worlds SET display_name = COALESCE(?, display_name), region = COALESCE(?, region), state = COALESCE(?, state), update_time = ? WHERE user_uid = ? AND world_id = ?",
+        "UPDATE worlds SET display_name = COALESCE(?, display_name), region = COALESCE(?, region), update_time = ? WHERE user_uid = ? AND world_id = ? AND state != 'deleted'",
       )
       .bind(
         updateMask.includes("displayName") ? (patch.displayName ?? null) : null,
         updateMask.includes("region") ? (patch.region ?? null) : null,
-        nextState?.toLowerCase() ?? null,
         now(),
         user.uid,
         existing.world_id,
       )
       .run();
+    if (changes === 0) return deleted();
 
     // Block new grants before listing keys. Repeating SUSPENDED retries a partial sweep.
     if (nextState === "SUSPENDED") {

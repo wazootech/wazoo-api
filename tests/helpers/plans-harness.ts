@@ -35,8 +35,8 @@ export const state = {
   calls: [] as WorldsCall[],
   budgetPutStatus: 200,
   /** The override worlds-api holds for the test user, or null when none is set. */
-  storedOverride: 50_000 as number | null,
-  usage: { rowsWrittenToday: 12_500 },
+  storedOverride: 75_000 as number | null,
+  usage: { rowsWrittenToday: 18_750 },
   usageStatus: 200,
   worldCounter: 0,
 };
@@ -154,6 +154,7 @@ export function usePlansHarness() {
       WORLDS_API_ADMIN_KEY: "test",
       WAZOO_PLATFORM_ADMIN_TOKEN: ADMIN_TOKEN,
       WAZOO_ENV: "test",
+      WORLD_LIMIT_SINCE: "2100-01-01T00:00:00Z",
     };
     vi.stubGlobal("fetch", vi.fn(worldsApi));
 
@@ -164,6 +165,7 @@ export function usePlansHarness() {
         email: "plans-user@example.com",
         displayName: "Plans User",
         ageConfirmed: true,
+        country: "US",
       }),
     });
     expect(session.status).toBe(201);
@@ -190,8 +192,8 @@ export function usePlansHarness() {
     state.calls = [];
     state.budgetPutStatus = 200;
     state.usageStatus = 200;
-    state.storedOverride = 50_000;
-    state.usage = { rowsWrittenToday: 12_500 };
+    state.storedOverride = 75_000;
+    state.usage = { rowsWrittenToday: 18_750 };
   });
 
   return {

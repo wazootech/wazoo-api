@@ -16,7 +16,7 @@ TypeScript client for the Wazoo Platform API at `api.wazoo.dev`.
 This package lives in the Wazoo API repository, under `clients/typescript`, and
 is generated from that repository's OpenAPI document (`openapi/openapi.json`).
 Use it for management-plane operations: users, Worlds, platform tokens, World
-data-plane tokens, usage, limits, and beta billing.
+data-plane tokens, usage, limits, and billing.
 
 For data-plane graph operations against `data.wazoo.dev`, use the Worlds
 SDK/custom data-plane client instead.
