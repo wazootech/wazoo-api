@@ -82,7 +82,7 @@ function worldsApiMockHandler(input: RequestInfo | URL, init?: RequestInit) {
     );
   }
   if (url.endsWith("/storage-limit")) {
-    return Response.json({ totalBytes: 60_000_000 });
+    return Response.json({ totalBytes: 75_000_000 });
   }
   if (url.includes("/write-budget") && method === "PUT") {
     return budgetAppliedResponse();
