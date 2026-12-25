@@ -1,6 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
-import type { AppEnv } from "./env";
+import type { AppEnv, Bindings } from "./env";
 import { registerAuthRoutes } from "./routes/auth";
 import { registerBillingRoutes, stripeWebhook } from "./routes/billing";
 import { registerHealthRoutes } from "./routes/health";
@@ -13,8 +13,15 @@ import { registerMcpRoute } from "./routes/mcp";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerPlanRoutes } from "./routes/plans";
 import { registerCheckoutRoutes } from "./routes/checkout";
+import { finishGivenUp } from "./lib/cloudflare/given-up";
+import { fillStorageIds } from "./lib/cloudflare/storage-ids";
+import { registerCloudflareRoutes } from "./routes/cloudflare";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
+import { runHourlyJobs } from "./lib/hourly-jobs";
+import { cleanUpPrivateData } from "./lib/privacy-cleanup";
+import { repeatSuspensions } from "./lib/repeat-suspensions";
+import { alertOnDatabaseSize } from "./lib/size-alert";
 
 const app = new OpenAPIHono<AppEnv>();
 
@@ -69,6 +76,7 @@ registerBillingRoutes(app);
 registerAdminRoutes(app);
 registerPlanRoutes(app);
 registerCheckoutRoutes(app);
+registerCloudflareRoutes(app);
 
 app.use("/mcp", requireAuth);
 registerMcpRoute(app);
@@ -94,4 +102,14 @@ export const openApiDocOptions = {
 
 app.doc("/openapi.json", openApiDocOptions);
 
-export default app;
+/** The Worker: the API, and the hourly jobs. */
+export default Object.assign(app, {
+  scheduled: (_event: unknown, env: Bindings) =>
+    runHourlyJobs(env, [
+      alertOnDatabaseSize,
+      repeatSuspensions,
+      cleanUpPrivateData,
+      finishGivenUp,
+      fillStorageIds,
+    ]),
+});

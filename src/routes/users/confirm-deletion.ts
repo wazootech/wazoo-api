@@ -6,6 +6,7 @@ import { requireScope, respond } from "@/lib/http";
 import { stripeDelete } from "@/lib/stripe";
 import { deleteNamespaceWorlds } from "@wazootech/worlds-client";
 import { worldsAdminClient } from "@/lib/worlds-client";
+import { setupRunning } from "./cloudflare";
 import { requireUserToken } from "./shared";
 
 import { confirmDeletionRoute } from "./confirm-deletion-route";
@@ -54,6 +55,10 @@ export function registerConfirmDeletion(app: OpenAPIHono<AppEnv>) {
       );
     }
 
+    // A running setup could still give us a key after the account is gone.
+    const running = await setupRunning(c, userUid);
+    if (running) return running;
+
     // Stop billing before anything is destroyed: a Pro user must never be
     // charged for an account that no longer exists. A failed cancel blocks the
     // deletion so the user can retry. The Stripe customer is kept on purpose
@@ -86,6 +91,17 @@ export function registerConfirmDeletion(app: OpenAPIHono<AppEnv>) {
       }
     }
 
+    // Block provisioning before deleting the namespace. A failed delete can be retried.
+    await database
+      .prepare("UPDATE users SET state = 'deleting' WHERE uid = ?")
+      .bind(userUid)
+      .run();
+
+    // No new setup can start now. This finds one that started since the check above.
+    const started = await setupRunning(c, userUid);
+    if (started) return started;
+
+    // Also deletes the keys of the user's Cloudflare connection.
     // Mark every world for this user (namespace) deleted in worlds-api so the
     // purge sweep destroys the underlying databases after the grace period.
     const worldsRes = await deleteNamespaceWorlds({

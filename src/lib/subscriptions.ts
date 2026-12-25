@@ -57,6 +57,12 @@ export async function applyStripeEvent(
     if (object.mode !== "subscription") {
       return { handled: false, reason: "not a subscription checkout" };
     }
+    if (
+      object.payment_status !== "paid" &&
+      object.payment_status !== "no_payment_required"
+    ) {
+      return { handled: false, reason: "checkout payment not confirmed" };
+    }
     const uid =
       typeof object.client_reference_id === "string"
         ? object.client_reference_id

@@ -1,3 +1,6 @@
+import { Buffer } from "node:buffer";
+import { timingSafeEqual } from "node:crypto";
+import { sha256Hex } from "./crypto";
 import type { Context, Next } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -39,7 +42,14 @@ export async function requireAuth(c: Context<AppEnv>, next: Next) {
   }
 
   const envAdminToken = c.env.WAZOO_PLATFORM_ADMIN_TOKEN;
-  if (envAdminToken && token === envAdminToken) {
+  const hash = await sha256Hex(token);
+  if (
+    envAdminToken &&
+    timingSafeEqual(
+      Buffer.from(hash),
+      Buffer.from(await sha256Hex(envAdminToken)),
+    )
+  ) {
     c.set("auth", {
       tokenId: "env_admin",
       userUid: null,
@@ -50,8 +60,6 @@ export async function requireAuth(c: Context<AppEnv>, next: Next) {
     return await next();
   }
 
-  const { sha256Hex } = await import("./crypto");
-  const hash = await sha256Hex(token);
   const database = db(c.env);
   const row = await database
     .prepare(

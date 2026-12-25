@@ -61,6 +61,7 @@ const EXCLUDED: Record<string, string> = {
   "GET /ready": "public readiness probe, no tenant data",
   "GET /openapi.json": "public API document",
   "POST /v1/stripe/webhook": "Stripe-signed; tests/checkout-webhook.test.ts",
+  "GET /v1/auth/countries": "public list of sign-up countries",
   "POST /v1/auth/login": "unauthenticated OTP start, no tenant addressed",
   "POST /v1/auth/verify": "unauthenticated OTP check, no tenant addressed",
   "POST /v1/auth/workos-session": "redirects to POST /v1/auth/workos",
@@ -90,6 +91,28 @@ const OWNER_EXPECTED: Record<string, OwnerExpectation> = {
   },
 };
 
+const CLOUDFLARE = "/v1/users/me/cloudflare";
+for (const route of [
+  `GET ${CLOUDFLARE}`,
+  `POST ${CLOUDFLARE}/sign-in`,
+  `POST ${CLOUDFLARE}/finish`,
+]) {
+  OWNER_EXPECTED[route] = {
+    status: 503,
+    why: "the Cloudflare sign-in is not configured in tests",
+  };
+}
+
+OWNER_EXPECTED[`POST ${CLOUDFLARE}/start-empty`] = {
+  status: 409,
+  why: "the owner has no lost database",
+};
+
+OWNER_EXPECTED[`POST ${CLOUDFLARE}/recheck`] = {
+  status: 409,
+  why: "the owner has no connection",
+};
+
 /** A body each route's schema accepts; $EMAIL is the email the caller names. */
 const BODIES: Record<string, unknown> = {
   "POST /v1/worlds": { displayName: "Probe" },
@@ -103,6 +126,9 @@ const BODIES: Record<string, unknown> = {
   "PUT /v1/users/me/embedding-providers/:provider": {
     apiKey: "probe".repeat(4),
   },
+  [`POST ${CLOUDFLARE}/sign-in`]: {},
+  [`POST ${CLOUDFLARE}/finish`]: { state: "s", code: "c" },
+  [`POST ${CLOUDFLARE}/start-empty`]: { lostWorlds: 0 },
   "DELETE /v1/users/me": { confirmationToken: VICTIM_DELETION_TOKEN },
   "POST /v1/worlds/:worldId/usage": { metric: "rows", quantity: 1 },
   "PUT /v1/admin/users/:userUid/plan": { plan: "pro" },

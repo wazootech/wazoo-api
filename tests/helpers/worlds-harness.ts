@@ -21,6 +21,7 @@ function makeBindings(dbPath: string): TestBindings {
     WORLDS_API_ADMIN_KEY: "test",
     WAZOO_PLATFORM_ADMIN_TOKEN: ADMIN_TOKEN,
     WAZOO_ENV: "test",
+    WORLD_LIMIT_SINCE: "2100-01-01T00:00:00Z",
   };
 }
 
@@ -50,9 +51,9 @@ export function budgetAppliedResponse() {
   return new Response(
     JSON.stringify({
       namespace: "ns",
-      dailyRows: 50000,
+      dailyRows: 75000,
       defaultDailyRows: null,
-      effectiveDailyRows: 50000,
+      effectiveDailyRows: 75000,
       rowsWrittenToday: 0,
       day: "2026-10-27",
     }),
@@ -72,11 +73,16 @@ function worldsApiMockHandler(input: RequestInfo | URL, init?: RequestInit) {
   if (!url.startsWith(WORLDS_BASE)) {
     throw new Error(`unexpected fetch to ${url}`);
   }
+  if (url.endsWith("/api-keys/key-1") && method === "DELETE")
+    return new Response(null, { status: 204 });
   if (url.endsWith("/api-keys") && method === "POST") {
     return new Response(
       JSON.stringify({ uid: "key-1", token: "wzw_test-key" }),
       { status: 201, headers: { "content-type": "application/json" } },
     );
+  }
+  if (url.endsWith("/storage-limit")) {
+    return Response.json({ totalBytes: 75_000_000 });
   }
   if (url.includes("/write-budget") && method === "PUT") {
     return budgetAppliedResponse();
@@ -151,6 +157,7 @@ export function useWorldsHarness() {
           email: TEST_EMAIL,
           displayName: "Worlds User",
           ageConfirmed: true,
+          country: "US",
         }),
       },
       env,

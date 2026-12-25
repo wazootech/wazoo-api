@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT,
   state TEXT NOT NULL DEFAULT 'active',
   age_confirmed_at TEXT,
+  country TEXT,
+  country_given_at TEXT,
   plan TEXT NOT NULL DEFAULT 'free',
   stripe_customer_id TEXT,
   stripe_subscription_id TEXT,
@@ -34,6 +36,13 @@ CREATE TABLE IF NOT EXISTS worlds (
   delete_time TEXT,
   expire_time TEXT,
   purge_status TEXT NOT NULL DEFAULT 'none',
+  -- 'WAZOO' or 'CLOUDFLARE'; NULL when worlds-api did not say: stored with us.
+  storage_location TEXT,
+  -- worlds-api's ID of the database that has the world. NULL when unknown, and
+  -- never changed once known. Users don't see it.
+  storage_id TEXT,
+  -- 1 when an admin suspended the world. Its owner can't end that.
+  suspended_by_platform INTEGER NOT NULL DEFAULT 0,
   create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   update_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
@@ -75,11 +84,6 @@ CREATE TABLE IF NOT EXISTS world_limits (
   PRIMARY KEY (world_id, metric)
 );
 
-CREATE TABLE IF NOT EXISTS beta_allowlist (
-  email TEXT PRIMARY KEY,
-  create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-
 CREATE TABLE IF NOT EXISTS admin_audit_events (
   uid TEXT PRIMARY KEY,
   actor_token_uid TEXT,
@@ -112,4 +116,77 @@ CREATE TABLE IF NOT EXISTS rate_limit_entries (
   key TEXT PRIMARY KEY,
   count INTEGER NOT NULL DEFAULT 1,
   reset_at_ms INTEGER NOT NULL
+);
+
+-- One row per started Cloudflare sign-in. It has no Cloudflare token or code.
+-- code_verifier is useless without the code and our client secret.
+CREATE TABLE IF NOT EXISTS cloudflare_sign_ins (
+  state_hash TEXT PRIMARY KEY,
+  user_uid TEXT NOT NULL REFERENCES users(uid) ON DELETE CASCADE,
+  token_uid TEXT NOT NULL,
+  code_verifier TEXT NOT NULL,
+  account_id TEXT,
+  replace_key INTEGER NOT NULL DEFAULT 0,
+  expire_time TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_cloudflare_sign_ins_user ON cloudflare_sign_ins(user_uid);
+
+-- One row per use of a user's Cloudflare access that we don't know to have ended.
+-- It has no part of the access. Deleted when the access ended, or after 30 days.
+CREATE TABLE IF NOT EXISTS cloudflare_open_access (
+  uid TEXT PRIMARY KEY,
+  user_uid TEXT NOT NULL REFERENCES users(uid) ON DELETE CASCADE,
+  start_time TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_cloudflare_open_access_user ON cloudflare_open_access(user_uid);
+
+-- One row per user who connected, also after disconnecting.
+CREATE TABLE IF NOT EXISTS cloudflare_connections (
+  user_uid TEXT PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,
+  -- The Cloudflare account that is used now, or was used last.
+  account_id TEXT NOT NULL,
+  account_name TEXT NOT NULL,
+  -- Why the last setup or update failed.
+  problem TEXT,
+  -- The running setup. After setup_expire_time it counts as interrupted.
+  setup_id TEXT,
+  setup_expire_time TEXT,
+  connect_time TEXT,
+  disconnect_time TEXT,
+  create_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  -- A JSON list of the copies that the last sign-in found instead of the database.
+  database_copies TEXT NOT NULL DEFAULT '[]'
+);
+
+-- What we created in each Cloudflare account that a user connected. A row stays
+-- when they change accounts, so that we know our own database when they return.
+CREATE TABLE IF NOT EXISTS cloudflare_resources (
+  user_uid TEXT NOT NULL REFERENCES users(uid) ON DELETE CASCADE,
+  account_id TEXT NOT NULL,
+  account_name TEXT NOT NULL,
+  -- The connection's ID in worlds-api, which keeps the keys.
+  connection_id TEXT NOT NULL,
+  -- The name of the index, and how each database's name starts.
+  resource_name TEXT NOT NULL,
+  database_id TEXT,
+  -- Not used any more.
+  database_request_time TEXT,
+  has_index INTEGER NOT NULL DEFAULT 0,
+  -- A JSON list. A replaced key gets a new Worker before the old one goes.
+  worker_names TEXT NOT NULL DEFAULT '[]',
+  -- Where the newest Worker answers.
+  address TEXT,
+  -- Random, and saved before we ask for the database.
+  database_name TEXT,
+  -- The database that had the worlds, as JSON. Null once the connection works.
+  lost_database TEXT,
+  -- A JSON list of databases that never had a world.
+  unused_databases TEXT NOT NULL DEFAULT '[]',
+  -- When a sign-in last looked for the databases. Null from its start until then.
+  database_look_time TEXT,
+  -- The database that the Worker surely uses. Null while we are not sure.
+  worker_database_id TEXT,
+  PRIMARY KEY (user_uid, account_id)
 );

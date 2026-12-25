@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   CreateWorldBodySchema,
+  DatabaseUnavailableSchema,
   ErrorResponseSchema,
   WorldSingleSchema,
 } from "../../lib/schemas";
@@ -42,6 +43,15 @@ export const createRouteDef = createRoute({
       description: "World provisioning failed",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
+    503: {
+      description:
+        "The database for the World is lost or can't be reached (code WORLD_DATABASE_UNAVAILABLE). Nothing was created.",
+      content: {
+        "application/json": {
+          schema: DatabaseUnavailableSchema,
+        },
+      },
+    },
 
     429: {
       description: "Quota exceeded",
@@ -53,6 +63,9 @@ export const createRouteDef = createRoute({
               state: z.string(),
               reason: z.string().optional(),
               usagePercent: z.number().optional(),
+              limitQuantity: z.number().optional().openapi({
+                description: "How many Worlds the account can have.",
+              }),
             }),
           }),
         },

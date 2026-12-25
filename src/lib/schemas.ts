@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { StorageLocationSchema } from "./storage-location";
 import {
   WORLD_TOKEN_MAX_TTL_SECONDS,
   WORLD_TOKEN_SCOPES,
@@ -29,6 +30,17 @@ export const ErrorResponseSchema = z
   })
   .openapi("ErrorResponse");
 
+/** DatabaseUnavailableSchema is an error that says whether to try again. */
+export const DatabaseUnavailableSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    retryable: z.boolean().optional().openapi({
+      description: "Whether the same request can work later.",
+    }),
+  }),
+});
+
 export const UserSchema = z
   .object({
     uid: z.string(),
@@ -47,6 +59,7 @@ export const WorldSchema = z
     state: z.enum(["ACTIVE", "SUSPENDED", "DELETED"]),
     restorable: z.boolean(),
     backend: z.enum(["worlds-api"]),
+    storageLocation: StorageLocationSchema.optional(),
     createTime: z.string().datetime().optional(),
     updateTime: z.string().datetime().optional(),
     deleteTime: z.string().datetime().optional(),
@@ -358,7 +371,7 @@ export const LoginResponseSchema = z
   .object({ ok: z.literal(true) })
   .openapi("LoginResponse", {
     description:
-      "Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint is not an oracle for allowlist membership.",
+      "Always `{ ok: true }` for accepted, rate-limited, unconfigured, or empty requests, so the endpoint does not reveal which emails have an account.",
   });
 
 export const VerifyRequestSchema = z
@@ -368,6 +381,11 @@ export const VerifyRequestSchema = z
     ageConfirmed: z.boolean().optional().openapi({
       description:
         "Required `true` when the email does not yet have an account (13+ age gate).",
+    }),
+    country: z.string().optional().openapi({
+      description:
+        "Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.",
+      example: "US",
     }),
   })
   .openapi("VerifyRequest");
@@ -388,8 +406,19 @@ export const WorkosSessionRequestSchema = z
       description:
         "Required `true` when the email does not yet have an account (13+ age gate).",
     }),
+    country: z.string().optional().openapi({
+      description:
+        "Required when the email does not yet have an account: an ISO 3166-1 alpha-2 code from `GET /v1/auth/countries`.",
+      example: "US",
+    }),
   })
   .openapi("WorkosSessionRequest");
+
+export const SignupCountriesSchema = z
+  .object({ countries: z.array(z.string()) })
+  .openapi("SignupCountries", {
+    description: "ISO 3166-1 alpha-2 codes a new account can be opened from.",
+  });
 
 export const WorkosSessionResponseSchema = z
   .object({
