@@ -86,6 +86,53 @@ describe("the account export has the daily counts (worlds-api#17)", () => {
     ]);
   });
 
+  it("has every account field that is kept, and null where there is none", async () => {
+    h.answer(async () => Response.json(usageReply([])));
+    const exported = async () => {
+      const res = await h.get(PATH);
+      expect(res.status).toBe(200);
+      const { user } = (await res.json()) as { user: Record<string, unknown> };
+      const schema = ExportSchema.shape.user.strict();
+      return schema.parse(user);
+    };
+
+    const free = await exported();
+    expect(free).toMatchObject({
+      country: "US",
+      ageConfirmedAt: expect.stringMatching(/^\d{4}-/),
+      plan: "free",
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+    });
+
+    const billing = (
+      plan: string,
+      customer: string,
+      sub: string,
+      uid: string,
+    ) =>
+      h.run(
+        "UPDATE users SET plan = ?, stripe_customer_id = NULLIF(?, ''), stripe_subscription_id = NULLIF(?, '') WHERE uid = ?",
+        plan,
+        customer,
+        sub,
+        uid,
+      );
+    billing("pro", "cus_theirs", "sub_theirs", "other");
+    billing("pro", "cus_mine", "sub_mine", free.uid);
+    try {
+      expect(await exported()).toEqual({
+        ...free,
+        plan: "pro",
+        stripeCustomerId: "cus_mine",
+        stripeSubscriptionId: "sub_mine",
+      });
+    } finally {
+      billing("free", "", "", "other");
+      billing("free", "", "", free.uid);
+    }
+  });
+
   it("refuses an admin token without asking", async () => {
     const res = await h.get(PATH, h.adminToken);
     expect(res.status).toBe(401);

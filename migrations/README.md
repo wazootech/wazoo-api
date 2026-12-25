@@ -74,3 +74,70 @@ The Pro plan follows the user's subscription.
 database first, then prod), after `2026-10-27-user-plan.sql`. SQLite has no `ADD COLUMN IF NOT
 EXISTS`: a "duplicate column name" error means that statement is already
 applied, so run the remaining statements one by one.
+
+## 2026-12-22-user-country.sql
+
+Adds `users.country` (ISO 3166-1 alpha-2) and `users.country_given_at`, set when
+an account is created.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod). Until it runs, new accounts fail with a 500; existing users
+can still sign in. A "duplicate column name" error means that statement is
+already applied. Existing users keep `NULL` and are never asked.
+
+## 2026-12-23-cloudflare-connections.sql
+
+Adds `cloudflare_sign_ins`, `cloudflare_connections` and `cloudflare_resources`,
+for users who connect their own Cloudflare account.
+
+**Run this before setting `CLOUDFLARE_CONNECT_ENABLED` to `true`** (the preview
+database first, then prod). Without the tables, connecting answers 503 and
+everything else works, so the code can be deployed before or after:
+
+```sh
+pnpm exec wrangler d1 execute wazoo-api-preview --remote --file migrations/2026-12-23-cloudflare-connections.sql
+pnpm exec wrangler d1 execute wazoo-api --remote --file migrations/2026-12-23-cloudflare-connections.sql
+```
+
+It only adds tables, so running it again changes nothing, and older code ignores
+them. To roll back, roll back the code and leave the tables: they hold the names
+of what we created in users' Cloudflare accounts.
+
+## 2026-12-23-world-storage-location.sql
+
+Adds `worlds.storage_location`, where a world's data is stored (`WAZOO` or `CLOUDFLARE`),
+as worlds-api says when it creates the world. Also adds `worlds.storage_id`, its ID
+of the database that has the world, which users don't see.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod). Until it runs, creating and restoring worlds fails with a 500.
+A "duplicate column name" error means that statement is already applied. Existing
+worlds keep `NULL` and count as stored with us.
+
+## 2026-12-23-platform-suspension.sql
+
+Adds `worlds.suspended_by_platform`, which is 1 when an admin suspended a world.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod). Until it runs, changing and restoring worlds fails with a 500.
+A "duplicate column name" error means it is already applied.
+
+## 2026-12-23-cloudflare-open-access.sql
+
+Adds `cloudflare_open_access`, a note of each use of a user's Cloudflare access
+that we don't know to have ended. The connection's status reads it.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod). Until it runs, finishing a Cloudflare sign-in fails with a
+500 before the sign-in is used up, and everything else works. Running it again changes nothing.
+
+## 2026-12-23-cloudflare-database-names.sql
+
+Adds five columns to `cloudflare_resources`: the name of the database, the one
+that was lost, unused ones, when Wazoo last looked for them, and the one that the
+Worker uses. Adds one to `cloudflare_connections`: copies that a sign-in found.
+
+**Run this before deploying the code that ships with it** (the preview database
+first, then prod), and before anybody connects. Until it runs, connecting fails
+with a 500 and everything else works. A "duplicate column name" error means that
+this column is already there: run the statements after it.

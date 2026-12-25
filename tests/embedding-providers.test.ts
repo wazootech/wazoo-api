@@ -40,7 +40,12 @@ async function mintSession(env: Bindings, email: string) {
     {
       method: "POST",
       headers: headers(ADMIN_TOKEN),
-      body: JSON.stringify({ email, displayName: "T", ageConfirmed: true }),
+      body: JSON.stringify({
+        email,
+        displayName: "T",
+        ageConfirmed: true,
+        country: "US",
+      }),
     },
     env,
   );

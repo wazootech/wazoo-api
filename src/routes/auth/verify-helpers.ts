@@ -1,8 +1,9 @@
 import type { Context } from "hono";
 import { WorkOS } from "@workos-inc/node";
 import type { AppEnv } from "../../env";
-import { db, id } from "../../lib/db";
+import { db } from "../../lib/db";
 import { respond } from "../../lib/http";
+import { createAccount, type NewAccount } from "./new-account";
 
 /** Redeems the magic-auth code; returns an error Response, or null on success. */
 export async function redeemCode(
@@ -57,43 +58,14 @@ export async function redeemCode(
   return null;
 }
 
-/** Returns the user uid, or an error Response (age gate) for a new account. */
+/** Returns the user uid, or an error Response when a new account is refused. */
 export async function findOrCreateUser(
   c: Context<AppEnv>,
-  email: string,
-  ageConfirmed: boolean,
+  account: NewAccount,
 ): Promise<string | Response> {
-  const database = db(c.env);
-  const existing = await database
+  const existing = await db(c.env)
     .prepare("SELECT uid FROM users WHERE email = ?")
-    .bind(email)
+    .bind(account.email)
     .first<{ uid: string }>();
-
-  let userUid: string;
-  if (existing) {
-    userUid = existing.uid;
-  } else {
-    if (!ageConfirmed) {
-      return respond(
-        c,
-        {
-          error: {
-            code: "AGE_GATE_REQUIRED",
-            message:
-              "You must confirm that you are at least 13 years old to create a Wazoo account.",
-          },
-        },
-        400,
-      );
-    }
-    userUid = id();
-    await database
-      .prepare(
-        "INSERT INTO users (uid, email, age_confirmed_at) VALUES (?, ?, ?)",
-      )
-      .bind(userUid, email, new Date().toISOString())
-      .run();
-  }
-
-  return userUid;
+  return existing?.uid ?? createAccount(c, account);
 }

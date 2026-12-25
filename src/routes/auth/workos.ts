@@ -1,9 +1,12 @@
+import { adminAuditStatement } from "../../lib/audit";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { createToken, sha256Hex } from "../../lib/crypto";
-import { db, id } from "../../lib/db";
+import { db, id, type BatchStatement } from "../../lib/db";
+import { readEmail } from "../../lib/email-address";
 import { requireAuth, requireScope, respond } from "../../lib/http";
 import { SESSION_DEFAULT_SCOPES } from "../../lib/scopes";
+import { createAccount } from "./new-account";
 
 /** registerWorkos registers the admin session endpoint. */
 export function registerWorkos(app: OpenAPIHono<AppEnv>) {
@@ -12,14 +15,11 @@ export function registerWorkos(app: OpenAPIHono<AppEnv>) {
     requireScope(c, "admin");
 
     const body = await c.req.json().catch(() => ({}));
-    const email =
-      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const email = readEmail(body.email);
     const displayName =
       typeof body.displayName === "string" && body.displayName.trim()
         ? body.displayName.trim()
         : null;
-    const ageConfirmed =
-      typeof body.ageConfirmed === "boolean" ? body.ageConfirmed : false;
 
     if (!email) {
       return respond(
@@ -40,56 +40,51 @@ export function registerWorkos(app: OpenAPIHono<AppEnv>) {
       .bind(email)
       .first<{ uid: string }>();
 
-    let userUid: string;
-    if (existing) {
-      userUid = existing.uid;
-      if (displayName) {
-        await database
-          .prepare("UPDATE users SET display_name = ? WHERE uid = ?")
-          .bind(displayName, userUid)
-          .run();
-      }
-    } else {
-      if (!ageConfirmed) {
-        return respond(
-          c,
-          {
-            error: {
-              code: "AGE_GATE_REQUIRED",
-              message:
-                "You must confirm that you are at least 13 years old to create a Wazoo account.",
-            },
-          },
-          400,
-        );
-      }
-      userUid = id();
-      await database
-        .prepare(
-          "INSERT INTO users (uid, email, display_name, age_confirmed_at) VALUES (?, ?, ?, ?)",
-        )
-        .bind(userUid, email, displayName, new Date().toISOString())
-        .run();
-    }
-
     const token = createToken("wzp");
-    const tokenId = id();
+    const tokenHash = await sha256Hex(token);
     const expiresAt = new Date(
       Date.now() + 30 * 24 * 60 * 60 * 1000,
     ).toISOString();
-    await database
-      .prepare(
-        "INSERT INTO platform_api_tokens (uid, user_uid, name, token_hash, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
-      )
-      .bind(
-        tokenId,
-        userUid,
-        `console-session-${Date.now()}`,
-        await sha256Hex(token),
-        SESSION_DEFAULT_SCOPES,
-        expiresAt,
-      )
-      .run();
+    const session = (userUid: string): BatchStatement[] => [
+      {
+        sql: "INSERT INTO platform_api_tokens (uid, user_uid, name, token_hash, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+        args: [
+          id(),
+          userUid,
+          `console-session-${Date.now()}`,
+          tokenHash,
+          SESSION_DEFAULT_SCOPES,
+          expiresAt,
+        ],
+      },
+      adminAuditStatement(c, {
+        action: "auth.workosSession",
+        targetResourceName: `users/${userUid}`,
+      }),
+    ];
+
+    if (existing) {
+      const rename: BatchStatement = {
+        sql: "UPDATE users SET display_name = ? WHERE uid = ?",
+        args: [displayName, existing.uid],
+      };
+      await database.batch([
+        ...(displayName ? [rename] : []),
+        ...session(existing.uid),
+      ]);
+    } else {
+      const created = await createAccount(
+        c,
+        {
+          email,
+          displayName,
+          ageConfirmed: body.ageConfirmed,
+          country: body.country,
+        },
+        session,
+      );
+      if (created instanceof Response) return created;
+    }
 
     return respond(c, { token, expiresAt }, 201);
   });

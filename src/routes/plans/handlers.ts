@@ -1,8 +1,8 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../../env";
-import { recordAdminAudit } from "../../lib/audit";
-import { db, first } from "../../lib/db";
+import { adminAuditStatement } from "../../lib/audit";
+import { db, first, id } from "../../lib/db";
 import { requireScope, resolveUser, respond } from "../../lib/http";
 import {
   planDailyRowWrites,
@@ -55,13 +55,29 @@ export function registerPlanRoutes(app: OpenAPIHono<AppEnv>) {
     );
     if (!user) throw new HTTPException(404, { message: "User not found" });
 
-    const sync = await setUserPlan(c.env, user.uid, plan);
-    await recordAdminAudit(c, {
-      action: "users.setPlan",
-      targetResourceName: `users/${user.uid}`,
-      outcome: sync.ok ? "SUCCESS" : "FAILED",
-      errorCode: sync.ok ? null : "BUDGET_SYNC_FAILED",
-    });
+    const auditId = id();
+    // Persist a conservative outcome until the remote budget sync completes.
+    const audit = adminAuditStatement(
+      c,
+      {
+        action: "users.setPlan",
+        targetResourceName: `users/${user.uid}`,
+        outcome: "FAILED",
+        errorCode: "BUDGET_SYNC_UNCONFIRMED",
+      },
+      auditId,
+    );
+    const sync = await setUserPlan(c.env, user.uid, plan, audit);
+    await db(c.env)
+      .prepare(
+        "UPDATE admin_audit_events SET outcome = ?, error_code = ? WHERE uid = ?",
+      )
+      .bind(
+        sync.ok ? "SUCCESS" : "FAILED",
+        sync.ok ? null : "BUDGET_SYNC_FAILED",
+        auditId,
+      )
+      .run();
     if (!sync.ok) {
       return respond(
         c,

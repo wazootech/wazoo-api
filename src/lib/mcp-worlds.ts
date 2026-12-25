@@ -1,7 +1,17 @@
+import { confirmActiveGrant } from "./world-key-revocation";
 import type { AppEnv } from "../env";
 import { db, first } from "./db";
-import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
-import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
+import {
+  createApiKey,
+  deleteApiKey,
+  type ProvenanceRequest,
+  type SearchRequest,
+} from "@wazootech/worlds-client";
+import {
+  worldsApiBase,
+  worldsAdminClient,
+  worldsApiErrorDetail,
+} from "./worlds-client";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
 
@@ -62,6 +72,7 @@ async function scopedWorldCredential(
   if (res.error || !res.data?.token) {
     throw worldsApiToolError(res, "Failed to mint a world-scoped credential");
   }
+  await confirmActiveGrant(deps.env, deps.userUid, worldId, res.data.uid);
   return { token: res.data.token, uid: res.data.uid };
 }
 
@@ -79,13 +90,15 @@ function revoke(deps: McpDeps, keyUid: string) {
 async function callWorld(
   deps: McpDeps,
   worldId: string,
-  route: "search" | "sparql",
+  route: "search" | "sparql" | "provenance",
   body: unknown,
 ): Promise<unknown> {
+  const world = await ownedWorld(deps.env, deps.userUid, worldId);
+  if (world?.state !== "active") throw new Error("World not found");
   const key = await scopedWorldCredential(deps, worldId);
   try {
     const res = await fetch(
-      `${deps.env.WORLDS_API_URL.replace(/\/+$/, "")}/worlds/${worldId}/${route}`,
+      `${worldsApiBase(deps.env)}/worlds/${encodeURIComponent(worldId)}/${route}`,
       {
         method: "POST",
         headers: {
@@ -117,14 +130,18 @@ function worldsApiToolError(res: WorldsApiFailure, fallback: string): Error {
   return new Error(`${fallback}: ${detail.code} ${detail.message}`);
 }
 
+/** SearchArgs selects the owned world for a Worlds API search. */
+type SearchArgs = SearchRequest & { worldId: string };
+
+/** runSearchWorlds searches an active world owned by the caller. */
 export async function runSearchWorlds(
   deps: McpDeps,
-  args: { worldId: string; query: string; limit?: number },
+  args: SearchArgs,
 ): Promise<unknown> {
-  const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (!world) throw new Error("World not found");
-  return callWorld(deps, world.world_id, "search", {
+  return callWorld(deps, args.worldId, "search", {
     query: args.query,
+    filter: args.filter,
+    minScore: args.minScore,
     limit: args.limit ?? 10,
   });
 }
@@ -133,9 +150,15 @@ export async function runSparqlQuery(
   deps: McpDeps,
   args: { worldId: string; query: string },
 ): Promise<unknown> {
-  const world = await ownedWorld(deps.env, deps.userUid, args.worldId);
-  if (!world) throw new Error("World not found");
-  return callWorld(deps, world.world_id, "sparql", { query: args.query });
+  return callWorld(deps, args.worldId, "sparql", { query: args.query });
+}
+
+/** runProvenance reads recorded events for a subject in an owned world. */
+export async function runProvenance(
+  deps: McpDeps,
+  { worldId, ...body }: ProvenanceRequest & { worldId: string },
+) {
+  return callWorld(deps, worldId, "provenance", body);
 }
 
 export async function runListWorlds(deps: McpDeps): Promise<unknown> {

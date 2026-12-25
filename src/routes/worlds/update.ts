@@ -1,17 +1,10 @@
-import { createRoute } from "@hono/zod-openapi";
+import { revokeWorldKeys } from "../../lib/world-key-revocation";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { z } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { requireScope, respond } from "../../lib/http";
 import { updateWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
-import {
-  UpdateWorldBodySchema,
-  WorldSingleSchema,
-  worldIdParam,
-  emailQuery,
-} from "../../lib/schemas";
 import {
   currentUser,
   notFound,
@@ -19,40 +12,8 @@ import {
   worldResource,
   type WorldRow,
 } from "./shared";
-
-const updateRoute = createRoute({
-  method: "patch",
-  path: "/v1/worlds/{worldId}",
-  tags: ["Worlds"],
-  operationId: "updateWorld",
-  summary: "Update world",
-  "x-mint": { metadata: { title: "Update world" } },
-  security: [{ bearerPlatformToken: [] }],
-  request: {
-    params: worldIdParam,
-    query: emailQuery,
-    body: {
-      required: true,
-      content: { "application/json": { schema: UpdateWorldBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: "Updated World",
-      content: { "application/json": { schema: WorldSingleSchema } },
-    },
-    400: {
-      description: "Bad request",
-      content: {
-        "application/json": {
-          schema: z.object({
-            error: z.object({ code: z.string(), message: z.string() }),
-          }),
-        },
-      },
-    },
-  },
-});
+import { changeState } from "./change-state";
+import { updateRoute } from "./update-route";
 
 export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
   app.openapi(updateRoute, async (c) => {
@@ -61,6 +22,18 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
     const user = await currentUser(c, query.email, query.email);
     const existing = await worldForUser(c, user.uid, c.req.param("worldId"));
     if (!existing) return notFound(c);
+    const deleted = () =>
+      respond(
+        c,
+        {
+          error: {
+            code: "FAILED_PRECONDITION",
+            message: "World is deleted. Restore it first.",
+          },
+        },
+        400,
+      );
+    if (existing.state === "deleted") return deleted();
 
     const body = c.req.valid("json");
     const updateMask = body.updateMask
@@ -97,19 +70,40 @@ export function registerUpdateWorld(app: OpenAPIHono<AppEnv>) {
       );
     }
 
-    await db(c.env)
+    if (nextState) {
+      const change = await changeState(
+        c,
+        existing,
+        nextState === "ACTIVE" ? "ACTIVE" : "SUSPENDED",
+      );
+      if (change === "deleted") return deleted();
+      if (change !== "changed") {
+        return respond(
+          c,
+          { error: { code: "WORLD_UPDATE_FAILED", message: change.failure } },
+          502,
+        );
+      }
+    }
+
+    const { changes } = await db(c.env)
       .prepare(
-        "UPDATE worlds SET display_name = COALESCE(?, display_name), region = COALESCE(?, region), state = COALESCE(?, state), update_time = ? WHERE user_uid = ? AND world_id = ?",
+        "UPDATE worlds SET display_name = COALESCE(?, display_name), region = COALESCE(?, region), update_time = ? WHERE user_uid = ? AND world_id = ? AND state != 'deleted'",
       )
       .bind(
         updateMask.includes("displayName") ? (patch.displayName ?? null) : null,
         updateMask.includes("region") ? (patch.region ?? null) : null,
-        nextState?.toLowerCase() ?? null,
         now(),
         user.uid,
         existing.world_id,
       )
       .run();
+    if (changes === 0) return deleted();
+
+    // Block new grants before listing keys. Repeating SUSPENDED retries a partial sweep.
+    if (nextState === "SUSPENDED") {
+      await revokeWorldKeys(c.env, user.uid, existing.world_id);
+    }
 
     if (updateMask.includes("displayName") && patch.displayName) {
       if (existing.world_id) {

@@ -2,10 +2,25 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db } from "@/lib/db";
 import { requireScope, respond } from "@/lib/http";
+import { readConnection } from "@/lib/cloudflare/store";
+import { storageLocationOf } from "@/lib/storage-location";
 import { readUserDailyCounts, usageUnavailable } from "@/lib/world-usage";
-import { requireUserToken, userResource, type UserRow } from "./shared";
+import { connectionOrError } from "./cloudflare";
+import { requireUserToken, userResource, type ExportedUserRow } from "./shared";
 
 import { exportRoute } from "./export-route";
+
+/** What we stored about each Cloudflare account that the connection doesn't show. */
+async function storedResources(env: AppEnv["Bindings"], userUid: string) {
+  const stored = await readConnection(env, userUid);
+  if (!stored) return [];
+  const { resources, earlier } = stored;
+  return [...earlier, ...(resources ? [resources] : [])].map((row) => ({
+    accountId: row.account_id,
+    databaseId: row.database_id,
+    workerAddress: row.address,
+  }));
+}
 
 export function registerExportUser(app: OpenAPIHono<AppEnv>) {
   app.openapi(exportRoute, async (c) => {
@@ -14,11 +29,9 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
     const database = db(c.env);
 
     const user = await database
-      .prepare(
-        "SELECT uid, email, display_name, create_time FROM users WHERE uid = ?",
-      )
+      .prepare("SELECT * FROM users WHERE uid = ?")
       .bind(userUid)
-      .first<UserRow>();
+      .first<ExportedUserRow>();
     if (!user) {
       return respond(
         c,
@@ -29,13 +42,14 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
 
     const worlds = await database
       .prepare(
-        "SELECT world_id, display_name, state, create_time, delete_time FROM worlds WHERE user_uid = ?",
+        "SELECT world_id, display_name, state, storage_location, create_time, delete_time FROM worlds WHERE user_uid = ?",
       )
       .bind(userUid)
       .all<{
         world_id: string;
         display_name: string;
         state: string;
+        storage_location: string | null;
         create_time: string;
         delete_time: string | null;
       }>();
@@ -68,12 +82,27 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
     const dailyCounts = await readUserDailyCounts(c.env, userUid);
     if (!dailyCounts) return usageUnavailable(c);
 
+    const cloudflare = await connectionOrError(c, userUid);
+    if ("failed" in cloudflare) return cloudflare.failed;
+
     return respond(c, {
-      user: userResource(user),
+      user: {
+        ...userResource(user),
+        country: user.country ?? null,
+        countryGivenAt: user.country_given_at ?? null,
+        ageConfirmedAt: user.age_confirmed_at,
+        plan: user.plan,
+        stripeCustomerId: user.stripe_customer_id,
+        stripeSubscriptionId: user.stripe_subscription_id,
+      },
+      cloudflareConnection: cloudflare.connection,
+      cloudflareResources: await storedResources(c.env, userUid),
       worlds: (worlds.results ?? []).map((w) => ({
         id: w.world_id,
         displayName: w.display_name,
         state: w.state,
+        // One without a recorded place is with us.
+        storageLocation: storageLocationOf(w.storage_location) ?? "WAZOO",
         createTime: w.create_time,
         deleteTime: w.delete_time,
       })),

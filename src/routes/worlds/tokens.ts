@@ -1,3 +1,4 @@
+import { confirmActiveGrant } from "../../lib/world-key-revocation";
 import { type OpenAPIHono, z } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../../env";
@@ -70,6 +71,7 @@ export function registerWorldTokenRoutes(app: OpenAPIHono<AppEnv>) {
       throw new HTTPException(502, { message: worldsApiError(res) });
     }
     const token = res.data;
+    await confirmActiveGrant(c.env, user.uid, existing.world_id, token.uid);
     const expiresAt = z.iso
       .datetime()
       .safeParse("expiresAt" in token ? token.expiresAt : undefined);

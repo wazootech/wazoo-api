@@ -56,8 +56,8 @@ export function registerCancelWorldSubscription(app: OpenAPIHono<AppEnv>) {
       },
     }),
     async (c) => {
-      // Billing is a beta stub module; session tokens carry billing.read.
-      requireScope(c, "billing.read");
+      // The scope that starts a subscription (checkout) also ends one.
+      requireScope(c, "users.write");
       const query = c.req.valid("query");
       const user = await resolveUser(c, query.email ?? undefined);
       const world = await resolveWorldBilling(
@@ -86,7 +86,7 @@ export function registerCancelWorldSubscription(app: OpenAPIHono<AppEnv>) {
       // no interstitial upsells, matching the FTC click-to-cancel expectation.
       if (c.env.STRIPE_SECRET_KEY) {
         const res = await fetch(
-          `https://api.stripe.com/v1/subscriptions/${world.stripe_subscription_id}`,
+          `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(world.stripe_subscription_id)}`,
           {
             method: "DELETE",
             headers: {

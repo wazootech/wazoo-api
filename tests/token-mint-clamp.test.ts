@@ -68,6 +68,7 @@ describe("token minting is clamped to the presenting token (memory#67)", () => {
             email: EMAIL,
             displayName: "Clamp User",
             ageConfirmed: true,
+            country: "US",
           }),
         },
         env,

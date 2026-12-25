@@ -9,8 +9,8 @@ describe("plans and the per-namespace write budget", () => {
 
   describe("planDailyRowWrites", () => {
     it("uses the defaults, and a valid env override", () => {
-      expect(planDailyRowWrites({} as Bindings, "free")).toBe(50_000);
-      expect(planDailyRowWrites({} as Bindings, "pro")).toBe(1_000_000);
+      expect(planDailyRowWrites({} as Bindings, "free")).toBe(75_000);
+      expect(planDailyRowWrites({} as Bindings, "pro")).toBe(1_500_000);
       expect(
         planDailyRowWrites(
           { PLAN_FREE_DAILY_ROW_WRITES: "7000" } as Bindings,
@@ -26,7 +26,7 @@ describe("plans and the per-namespace write budget", () => {
             { PLAN_PRO_DAILY_ROW_WRITES: bad } as Bindings,
             "pro",
           ),
-        ).toBe(1_000_000);
+        ).toBe(1_500_000);
       }
     });
   });
@@ -40,7 +40,7 @@ describe("plans and the per-namespace write budget", () => {
     expect(res.status).toBe(201);
     const put = state.calls.find((c) => c.method === "PUT");
     expect(put?.path).toBe(`/admin/namespaces/${h.userUid}/write-budget`);
-    expect(put?.body).toEqual({ dailyRows: 50_000 });
+    expect(put?.body).toEqual({ dailyRows: 75_000 });
   });
 
   it("still creates the world when the budget cannot be applied", async () => {
@@ -62,7 +62,7 @@ describe("plans and the per-namespace write budget", () => {
       expect(await res.json()).toEqual({
         userUid: h.userUid,
         plan: "pro",
-        dailyRowWrites: 1_000_000,
+        dailyRowWrites: 1_500_000,
       });
       expect(
         rows<{ plan: string }>(
@@ -71,7 +71,7 @@ describe("plans and the per-namespace write budget", () => {
         )[0]!.plan,
       ).toBe("pro");
       expect(state.calls.find((c) => c.method === "PUT")?.body).toEqual({
-        dailyRows: 1_000_000,
+        dailyRows: 1_500_000,
       });
       const audit = rows<{ action: string; outcome: string }>(
         "SELECT action, outcome FROM admin_audit_events WHERE action = 'users.setPlan' ORDER BY create_time DESC",
@@ -88,7 +88,7 @@ describe("plans and the per-namespace write budget", () => {
         body: JSON.stringify({ displayName: "Pro world" }),
       });
       expect(state.calls.find((c) => c.method === "PUT")?.body).toEqual({
-        dailyRows: 1_000_000,
+        dailyRows: 1_500_000,
       });
     });
 

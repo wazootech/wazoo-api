@@ -27,6 +27,12 @@ const port = Number(process.env.PORT) || 8080;
 const env = bindingsFromProcessEnv();
 console.log(`wazoo-api listening on :${port}`);
 serve({
-  fetch: (req) => app.fetch(req, env),
+  fetch: (req, { incoming }) => {
+    req.headers.set(
+      "cf-connecting-ip",
+      incoming.socket.remoteAddress ?? "unknown",
+    );
+    return app.fetch(req, env);
+  },
   port,
 });

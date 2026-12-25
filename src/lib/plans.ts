@@ -3,7 +3,7 @@ import {
   setNamespaceWriteBudget,
 } from "@wazootech/worlds-client";
 import type { Bindings } from "../env";
-import { db, first } from "./db";
+import { db, first, type BatchStatement } from "./db";
 import { worldsAdminClient, worldsApiErrorDetail } from "./worlds-client";
 
 /**
@@ -16,14 +16,15 @@ export type PlanName = (typeof PLAN_NAMES)[number];
 export const DEFAULT_PLAN: PlanName = "free";
 
 /**
- * Daily rows written per plan. A stored quad costs about 9 rows, and about 94
- * per asserted quad with inference on, so free is roughly 5,500 stored quads a
- * day. These are placeholders pending the owner's numbers; override per
- * deployment with PLAN_FREE_DAILY_ROW_WRITES and PLAN_PRO_DAILY_ROW_WRITES.
+ * Daily rows written per plan. A stored quad costs about 13 rows, or about 18 if
+ * its object is text, and long text costs more. With inference on, an asserted
+ * quad costs about 13 more, and so does each quad inferred from it. These are
+ * placeholders pending the owner's numbers; override per deployment with
+ * PLAN_FREE_DAILY_ROW_WRITES and PLAN_PRO_DAILY_ROW_WRITES.
  */
 const DEFAULT_DAILY_ROW_WRITES: Record<PlanName, number> = {
-  free: 50_000,
-  pro: 1_000_000,
+  free: 75_000,
+  pro: 1_500_000,
 };
 
 const ENV_OVERRIDE: Record<PlanName, keyof Bindings> = {
@@ -105,11 +106,13 @@ export async function setUserPlan(
   env: Bindings,
   userUid: string,
   plan: PlanName,
+  audit?: BatchStatement,
 ): Promise<BudgetSync> {
-  await db(env)
-    .prepare("UPDATE users SET plan = ? WHERE uid = ?")
-    .bind(plan, userUid)
-    .run();
+  const update = {
+    sql: "UPDATE users SET plan = ? WHERE uid = ?",
+    args: [plan, userUid],
+  };
+  await db(env).batch(audit ? [update, audit] : [update]);
   return syncPlanBudget(env, userUid, plan);
 }
 
