@@ -205,11 +205,11 @@ describe("an update while the old Worker still answers", () => {
     },
   );
 
-  it("asks a last time when the wait is over, not a pause earlier", async () => {
+  it("asks a last time when the wait is over, not a pause earlier or later", async () => {
     await s.connect();
     s.worlds.latestVersion = "0.2.0";
     s.worlds.oldAnswers = 1_000;
-    Object.assign(ACTIVATION, { waitMs: 500, retryMs: 400, maxRetryMs: 400 });
+    Object.assign(ACTIVATION, { waitMs: 500, retryMs: 400, maxRetryMs: 2_000 });
     const times: number[] = [];
     const handle = s.worlds.handle.bind(s.worlds);
     s.worlds.handle = (req, url) => {
@@ -219,6 +219,7 @@ describe("an update while the old Worker still answers", () => {
     await s.connect();
     expect(times).toHaveLength(3);
     expect(times[2]! - times[0]!).toBeGreaterThanOrEqual(480);
+    expect(times[2]! - times[0]!).toBeLessThan(950);
   });
 
   it("does not wait when nothing changed", async () => {
