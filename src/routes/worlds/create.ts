@@ -6,7 +6,8 @@ import { recordAdminAudit } from "../../lib/audit";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { limitAccountStorage } from "../../lib/account-storage";
-import { quotaStatus, worldLimitError } from "../../lib/quota";
+import { quotaStatus } from "../../lib/quota";
+import { worldLimitError } from "../../lib/world-limit-error";
 import { isNewAccount, maxWorldsOf } from "../../lib/world-limit";
 import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
@@ -36,7 +37,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       throw new HTTPException(409, { message: "Account deletion in progress" });
     const quota = await quotaStatus(c, user.uid);
     if (!isAdmin(c) && quota.state === "THROTTLED") {
-      return worldLimitError(c, quota);
+      return worldLimitError(c, quota, user.uid);
     }
 
     // Without this limit, someone could fill and delete worlds without end. So
@@ -139,6 +140,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       return worldLimitError(
         c,
         await quotaStatus(c, user.uid, storageLocation ?? "WAZOO"),
+        user.uid,
       );
     }
 

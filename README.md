@@ -97,7 +97,8 @@ These limits are about worlds on our storage. All of the worlds of an account
 together, wherever they are stored, are limited to 10. `storageLocation` in a
 world says where it is; it is absent when worlds-api did not say, and that counts as ours.
 While an account is connected to its own Cloudflare, new worlds go there, so only
-the 10 matter for them.
+the 10 matter for them. When our limit refuses a new world, the error also
+mentions connecting Cloudflare, if that is turned on for the user.
 
 A deleted world does not count, but restoring it does. Admin tokens, which
 `health:beta` uses, can go past the limit; `POST /v1/worlds` audits it.
