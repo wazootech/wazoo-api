@@ -30,9 +30,12 @@ export function status(
     return { state: "DISCONNECTED", problem: null };
   }
   // A setup that ends removes its time, so one that is still there was cut off.
-  // Not when its new Worker was the only thing left to wait for.
+  // Not when its new Worker was the only thing left to wait for. But a disconnect
+  // that was cut off can also leave that notice.
+  const isWaiting =
+    row.problem === UPDATING && upstream?.state !== "disconnected";
   const problem =
-    row.setup_expire_time && !isUnfinished(row) && row.problem !== UPDATING
+    row.setup_expire_time && !isUnfinished(row) && !isWaiting
       ? "CLOUDFLARE_SETUP_INTERRUPTED"
       : row.problem;
   const check = upstream?.check;

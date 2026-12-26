@@ -153,6 +153,21 @@ describe("an update while the old Worker still answers", () => {
     expect((await recheck()).problem).toBeNull();
   });
 
+  it("does not call an account updating when its disconnect was cut off", async () => {
+    await s.connect();
+    s.worlds.latestVersion = "0.2.0";
+    s.worlds.oldAnswers = 1_000;
+    await s.connect();
+    s.worlds.loseAnswer = true;
+    expect((await h.call("DELETE", CLOUDFLARE)).status).toBe(502);
+    expect(s.worlds.connections[0]!.state).toBe("disconnected");
+    expect((await s.status()).state).toBe("SETTING_UP");
+    h.run("UPDATE cloudflare_connections SET setup_expire_time = '2026-01-01'");
+    expect((await s.status()).problem!.code).toBe(
+      "CLOUDFLARE_SETUP_INTERRUPTED",
+    );
+  });
+
   it("does not keep an earlier notice when the next setup is cut off", async () => {
     await s.connect();
     s.worlds.latestVersion = "0.2.0";
