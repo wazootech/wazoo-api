@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { all, db } from "../../lib/db";
+import { syncDeletedWorlds } from "../../lib/deleted-worlds";
 import { requireScope, respond } from "../../lib/http";
 import {
   WorldListSchema,
@@ -12,7 +13,7 @@ import {
 import {
   currentUser,
   notFound,
-  worldForUser,
+  syncedWorldForUser,
   worldResource,
   type WorldRow,
 } from "./shared";
@@ -66,6 +67,7 @@ export function registerListWorlds(app: OpenAPIHono<AppEnv>) {
     requireScope(c, "worlds.read");
     const query = c.req.valid("query");
     const user = await currentUser(c, query.email, query.email);
+    await syncDeletedWorlds(c.env, user.uid);
     const rows = await all<WorldRow>(
       db(c.env)
         .prepare(
@@ -82,7 +84,7 @@ export function registerGetWorld(app: OpenAPIHono<AppEnv>) {
     requireScope(c, "worlds.read");
     const query = c.req.valid("query");
     const user = await currentUser(c, query.email, query.email);
-    const world = await worldForUser(c, user.uid, c.req.param("worldId"));
+    const world = await syncedWorldForUser(c, user.uid, c.req.param("worldId"));
     if (!world) return notFound(c);
     return respond(c, { world: worldResource(world) });
   });

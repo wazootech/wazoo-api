@@ -1,13 +1,15 @@
 import { getWorld, undeleteWorld } from "@wazootech/worlds-client";
 import type { Bindings } from "../../env";
 import type { Database } from "../../lib/db";
+import { RESTORING } from "../../lib/deleted-worlds";
 import { roomForWorld, storageLocationOf } from "../../lib/storage-location";
 import { worldsAdminClient } from "../../lib/worlds-client";
 import { restoreRefusal, type RestoreRefusal } from "./restore-refusal";
 import type { WorldRow } from "./shared";
 
 /**
- * claimRestore marks a deleted world active if the account has room for it. The
+ * claimRestore marks a deleted world active if the account has room for it, and
+ * RESTORING until endRestore, so that nobody records its old deletion again. The
  * count is part of the update, so parallel restores and creates can't pass the
  * limit together. Resolves false at the limit, or if the platform suspended the
  * world. Omit maxWorlds for an admin, who may restore it in both cases.
@@ -28,12 +30,43 @@ export async function claimRestore(
         );
   const { changes } = await database
     .prepare(
-      "UPDATE worlds SET state = 'active', suspended_by_platform = 0, delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'deleted'" +
+      "UPDATE worlds SET state = 'active', suspended_by_platform = 0, purge_status = ?, delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'deleted'" +
         (room ? ` AND suspended_by_platform = 0 AND ${room.sql}` : ""),
     )
-    .bind(at, world.user_uid, world.world_id, ...(room?.args ?? []))
+    .bind(RESTORING, at, world.user_uid, world.world_id, ...(room?.args ?? []))
     .run();
   return changes > 0;
+}
+
+/**
+ * holdRestore is claimRestore for a world that is deleted only in worlds-api. It
+ * is active here and has a place, so restoring it takes no other one.
+ */
+export async function holdRestore(
+  database: Database,
+  world: WorldRow,
+  at: string,
+): Promise<void> {
+  await database
+    .prepare(
+      "UPDATE worlds SET purge_status = ?, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'active'",
+    )
+    .bind(RESTORING, at, world.user_uid, world.world_id)
+    .run();
+}
+
+/** endRestore lets the state of a world follow worlds-api again. */
+export async function endRestore(
+  database: Database,
+  world: WorldRow,
+  claimedAt: string,
+): Promise<void> {
+  await database
+    .prepare(
+      "UPDATE worlds SET purge_status = 'none' WHERE user_uid = ? AND world_id = ? AND update_time = ? AND purge_status = ?",
+    )
+    .bind(world.user_uid, world.world_id, claimedAt, RESTORING)
+    .run();
 }
 
 /** releaseRestore puts a world back as it was when worlds-api did not restore it. */
@@ -44,7 +77,7 @@ export async function releaseRestore(
 ): Promise<void> {
   await database
     .prepare(
-      "UPDATE worlds SET state = 'deleted', suspended_by_platform = ?, delete_time = ?, expire_time = ?, update_time = ? WHERE user_uid = ? AND world_id = ? AND update_time = ?",
+      "UPDATE worlds SET state = 'deleted', suspended_by_platform = ?, purge_status = 'pending', delete_time = ?, expire_time = ?, update_time = ? WHERE user_uid = ? AND world_id = ? AND update_time = ?",
     )
     .bind(
       world.suspended_by_platform ?? 0,

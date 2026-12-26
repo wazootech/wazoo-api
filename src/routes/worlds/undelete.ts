@@ -9,12 +9,19 @@ import {
 import { quotaStatus, worldLimitError } from "../../lib/quota";
 import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
-import { claimRestore, releaseRestore, restoreInWorldsApi } from "./restore";
+import {
+  claimRestore,
+  endRestore,
+  holdRestore,
+  releaseRestore,
+  restoreInWorldsApi,
+} from "./restore";
 import { respondRefusal } from "./restore-refusal";
 import { undeleteRoute } from "./undelete-route";
 import {
   currentUser,
   notFound,
+  syncedWorldForUser,
   worldForUser,
   worldResource,
   type WorldRow,
@@ -26,7 +33,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
     const query = c.req.valid("query");
     const user = await currentUser(c, query.email, query.email);
     const worldId = c.req.param("worldId");
-    const existing = await worldForUser(c, user.uid, worldId);
+    const existing = await syncedWorldForUser(c, user.uid, worldId);
     if (!existing) return notFound(c);
     const notDeleted = () =>
       respond(
@@ -39,15 +46,20 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         },
         400,
       );
+    const database = db(c.env);
+    const claimedAt = now();
     const restore = async () => {
       const result = await restoreInWorldsApi(c.env, existing.world_id);
+      if (typeof result === "string" || existing.state === "active") {
+        await endRestore(database, existing, claimedAt);
+      }
       await holdPlatformSuspension(c, existing);
       return result;
     };
     if (existing.state !== "deleted") {
-      // It may be deleted in worlds-api only, with its own key. Here it is
-      // active and has a place, so restoring it takes no other one.
+      // It may be deleted in worlds-api only, if that did not answer just now.
       if (existing.state !== "active") return notDeleted();
+      await holdRestore(database, existing, claimedAt);
       const result = await restore();
       if (result === "active") return notDeleted();
       return result === "restored"
@@ -70,13 +82,11 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
       );
     }
     requireNoPlatformSuspension(c, existing);
-    const database = db(c.env);
     const quota = await quotaStatus(
       c,
       user.uid,
       storageLocationOf(existing.storage_location) ?? "WAZOO",
     );
-    const claimedAt = now();
     const claimed = await claimRestore(
       database,
       existing,

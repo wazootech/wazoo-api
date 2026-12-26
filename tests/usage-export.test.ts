@@ -81,7 +81,8 @@ describe("the account export has the daily counts (worlds-api#17)", () => {
     const res = await h.get(PATH);
     const { user, usageEvents } = ExportSchema.parse(await res.json());
     expect(usageEvents).toEqual([recorded]);
-    expect(h.upstream().map(({ method, url }) => `${method} ${url}`)).toEqual([
+    const calls = h.upstream().filter(({ url }) => url.includes("/usage"));
+    expect(calls.map(({ method, url }) => `${method} ${url}`)).toEqual([
       `GET http://localhost:9999/admin/namespaces/${user.uid}/usage?from=2025-11-01&to=2026-12-05`,
     ]);
   });

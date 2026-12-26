@@ -105,6 +105,12 @@ A deleted world does not count, but restoring it does. Admin tokens, which
 A deleted world can only be restored, not patched. Restoring goes through
 `POST /v1/worlds/{worldId}/undelete`, which counts it.
 
+A world token can delete its world in `worlds-api` directly. So before we list or
+count worlds, or show, delete or restore one, we ask `worlds-api` which of them
+are deleted and take over its dates
+([`src/lib/deleted-worlds.ts`](src/lib/deleted-worlds.ts)). If it does not
+answer, nothing changes: a world stays listed and keeps its place.
+
 The worlds of a new account can store 75 MB together, twice what one world can.
 A deleted world counts for 30 days, until `worlds-api` erases it. `POST
 /v1/worlds` sets this limit in `worlds-api` before it creates a world, and

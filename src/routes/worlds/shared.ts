@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../../env";
 import { db, first, type UserRef } from "../../lib/db";
+import { syncDeletedWorlds } from "../../lib/deleted-worlds";
 import { resolveUser, respond } from "../../lib/http";
 import { storageLocationOf } from "../../lib/storage-location";
 
@@ -16,6 +17,7 @@ export interface WorldRow extends Record<string, unknown> {
   update_time?: string;
   delete_time?: string | null;
   expire_time?: string | null;
+  purge_status?: string;
 }
 
 export function worldResource(row: WorldRow) {
@@ -55,6 +57,16 @@ export async function worldForUser(
       .prepare("SELECT * FROM worlds WHERE user_uid = ? AND world_id = ?")
       .bind(userUid, worldId),
   );
+}
+
+/** syncedWorldForUser is worldForUser, after checking whether the world was deleted with its own token. */
+export async function syncedWorldForUser(
+  c: Context<AppEnv>,
+  userUid: string,
+  worldId: string,
+) {
+  await syncDeletedWorlds(c.env, userUid, { worldId });
+  return worldForUser(c, userUid, worldId);
 }
 
 export function notFound(c: Context<AppEnv>) {
