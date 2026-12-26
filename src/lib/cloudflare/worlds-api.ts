@@ -23,6 +23,10 @@ export type Confirmed = {
 export const isGone = (error: unknown): boolean =>
   error instanceof ConnectError && error.code === "CLOUDFLARE_SIGN_IN_NEEDED";
 
+/** isUnavailable says whether worlds-api itself failed, or allowed no more requests. */
+export const isUnavailable = (error: unknown): boolean =>
+  error instanceof ConnectError && error.code === "WORLDS_UNAVAILABLE";
+
 /** worldsConnections calls worlds-api about one user's connections. */
 export function worldsConnections(
   env: Bindings,

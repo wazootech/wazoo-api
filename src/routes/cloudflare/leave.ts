@@ -14,8 +14,8 @@ export function registerLeaveRoutes(app: OpenAPIHono<AppEnv>) {
   app.openapi(recheckRoute, async (c) => {
     const { userUid } = requireUser(c, "write");
     return attempt(c, async () => {
-      await recheck(c.env, userUid);
-      return connectionView(c.env, userUid);
+      const changed = await recheck(c.env, userUid);
+      return connectionView(c.env, userUid, changed);
     });
   });
 

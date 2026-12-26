@@ -1,6 +1,11 @@
 import type { CloudflareConnection } from "../../routes/cloudflare/schemas";
 import type { ConnectErrorCode } from "./errors";
-import { isSettingUp, isUnfinished, type StoredConnection } from "./store";
+import {
+  UPDATING,
+  isSettingUp,
+  isUnfinished,
+  type StoredConnection,
+} from "./store";
 import { connectorProblem, type UpstreamConnection } from "./worlds-types";
 
 const LOST = "CLOUDFLARE_DATABASE_LOST";
@@ -25,8 +30,9 @@ export function status(
     return { state: "DISCONNECTED", problem: null };
   }
   // A setup that ends removes its time, so one that is still there was cut off.
+  // Not when its new Worker was the only thing left to wait for.
   const problem =
-    row.setup_expire_time && !isUnfinished(row)
+    row.setup_expire_time && !isUnfinished(row) && row.problem !== UPDATING
       ? "CLOUDFLARE_SETUP_INTERRUPTED"
       : row.problem;
   const check = upstream?.check;

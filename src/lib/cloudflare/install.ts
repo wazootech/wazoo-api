@@ -7,6 +7,7 @@ import { ensureDatabase } from "./databases";
 import { ensureIndex, type Place } from "./resources";
 import type { RunningSetup } from "./running-setup";
 import {
+  UPDATING,
   isUnfinished,
   type ConnectionRow,
   type ResourcesRow,
@@ -88,6 +89,8 @@ export async function install(
   await setup.save({
     account_id: account.id,
     account_name: account.name,
+    // From here on, a setup that is cut off may have changed the Worker.
+    ...(row.problem === UPDATING && { problem: null }),
     ...(row.account_id !== account.id && {
       connect_time: null,
       disconnect_time: null,
@@ -139,7 +142,7 @@ export async function install(
   // A key that was just replaced is still in use, until the new Worker answers.
   // Only this access can delete its Worker.
   try {
-    const wait = ACTIVATION.keyWaitMs;
+    const wait = { waitMs: ACTIVATION.keyWaitMs };
     const { connection } = await activate(worlds, setup, target, wait);
     await setup.save(markConnected(stored, account.id));
     const named = connection.oldWorkers ?? [];

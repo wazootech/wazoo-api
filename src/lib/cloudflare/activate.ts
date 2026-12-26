@@ -1,7 +1,7 @@
 import type { Chosen } from "./databases";
 import { ConnectError } from "./errors";
 import type { RunningSetup } from "./running-setup";
-import type { WorldsConnections } from "./worlds-api";
+import { isUnavailable, type WorldsConnections } from "./worlds-api";
 import type { Prepared, UpstreamConnection, Uploaded } from "./worlds-types";
 
 /**
@@ -25,10 +25,6 @@ const WHILE_STARTING = new Set([
 export const isStarting = (error: unknown): boolean =>
   error instanceof ConnectError && WHILE_STARTING.has(error.code);
 
-/** isUnavailable says whether worlds-api itself failed, or allowed no more requests. */
-const isUnavailable = (error: unknown): boolean =>
-  error instanceof ConnectError && error.code === "WORLDS_UNAVAILABLE";
-
 /** isUploaded says whether the Worker that answered is the one we uploaded. */
 const isUploaded = (
   { version, vectors }: UpstreamConnection,
@@ -45,6 +41,9 @@ export type Target = {
   uploaded: Uploaded;
 };
 
+/** Wait is how long to wait, and what to do once if the old Worker answers. */
+export type Wait = { waitMs: number; onOld?: () => Promise<void> };
+
 /** Activated is the connection in use, and whether its old Worker still answers. */
 export type Activated = { connection: UpstreamConnection; isOld: boolean };
 
@@ -57,19 +56,20 @@ export async function activate(
   worlds: WorldsConnections,
   setup: RunningSetup,
   { connectionId, address, deletedWorkers, database, uploaded }: Target,
-  waitMs: number,
+  { waitMs, onOld }: Wait,
 ): Promise<Activated> {
   const end = Date.now() + waitMs;
   let old: Activated | undefined;
+  let isFinal = false;
   for (let pause = ACTIVATION.retryMs; ; pause *= 1.5) {
-    pause = Math.min(pause, ACTIVATION.maxRetryMs);
-    const isLast = () => Date.now() + pause > end;
+    const isLast = () => isFinal || Date.now() >= end;
     await setup.requireCurrent();
     try {
       const done = { deletedWorkers };
       const answer = await worlds.activate(connectionId, address, done);
       const isOld = !isUploaded(answer.connection, uploaded);
       if (!isOld || isLast()) return { ...answer, isOld };
+      if (!old) await onOld?.();
       old = { ...answer, isOld };
     } catch (cause) {
       // The old Worker works, so only the wait for the new one failed.
@@ -85,7 +85,11 @@ export async function activate(
         : cause;
       if (!isStarting(error) || isLast()) throw error;
     }
-    await new Promise((done) => setTimeout(done, pause));
+    pause = Math.min(pause, ACTIVATION.maxRetryMs);
+    const left = end - Date.now();
+    // The last request starts when the time is over, and not a pause earlier.
+    isFinal = left <= pause;
+    await new Promise((done) => setTimeout(done, Math.min(pause, left)));
   }
 }
 

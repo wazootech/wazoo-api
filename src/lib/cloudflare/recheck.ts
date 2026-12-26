@@ -40,19 +40,27 @@ const isStillOld = (
 ): boolean =>
   version !== latestVersion || vectors !== (resources?.has_index === 1);
 
-/** recheck uses the newest Worker again, without a sign-in at Cloudflare. */
-export async function recheck(env: Bindings, userUid: string): Promise<void> {
+/**
+ * recheck uses the newest Worker again, without a sign-in at Cloudflare. It
+ * returns the connection.
+ */
+export async function recheck(
+  env: Bindings,
+  userUid: string,
+): Promise<UpstreamConnection> {
   const stored = await readConnection(env, userUid);
   const { connection_id: id, address } = stored?.resources ?? {};
   if (!stored || !id || !address || stored.row.disconnect_time) {
     throw new ConnectError("CLOUDFLARE_SIGN_IN_NEEDED");
   }
+  let result: UpstreamConnection | undefined;
   await alone(env, userUid, stored, async (worlds, setup) => {
     const { connection } = await worlds
       .activate(id, address)
       .catch(async (error: unknown) => {
         throw await whySilent(error, worlds, id);
       });
+    result = connection;
     const { removedWorldIds = [] } = connection;
     const connected = markConnected(stored, stored.row.account_id);
     if (stored.row.problem === UPDATING && isStillOld(stored, connection)) {
@@ -65,4 +73,5 @@ export async function recheck(env: Bindings, userUid: string): Promise<void> {
     const rest = await removeGivenUp(env, userUid, running);
     return { ...connected, ...rest };
   });
+  return result!;
 }

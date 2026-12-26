@@ -125,6 +125,102 @@ describe("an update while the old Worker still answers", () => {
     );
   });
 
+  it("keeps the notice when the setup is cut off during the wait", async () => {
+    await s.connect();
+    s.worlds.latestVersion = "0.2.0";
+    s.worlds.oldAnswers = 1_000;
+    const handle = s.worlds.handle.bind(s.worlds);
+    const during: unknown[] = [];
+    s.worlds.handle = async (req, url) => {
+      if (url.pathname.endsWith("/activate")) {
+        const [row] = h.rows("SELECT * FROM cloudflare_connections");
+        during.push((row as { problem: string | null }).problem);
+        // Cut off after the first answer: nothing can be saved any more.
+        if (during.length === 2) cutOff();
+      }
+      return handle(req, url);
+    };
+    const cutOff = () =>
+      h.run(
+        "UPDATE cloudflare_connections SET setup_expire_time = '2026-01-01'",
+      );
+    await s.connect();
+    expect(during).toEqual([null, UPDATING]);
+    const waiting = { state: "CONNECTED", problem: { code: UPDATING } };
+    expect(await s.status()).toMatchObject(waiting);
+    expect(await recheck()).toMatchObject(waiting);
+    s.worlds.oldAnswers = 0;
+    expect((await recheck()).problem).toBeNull();
+  });
+
+  it("does not keep an earlier notice when the next setup is cut off", async () => {
+    await s.connect();
+    s.worlds.latestVersion = "0.2.0";
+    s.worlds.oldAnswers = 1_000;
+    await s.connect();
+    const handle = s.worlds.handle.bind(s.worlds);
+    s.worlds.handle = (req, url) => {
+      if (url.pathname.endsWith("/activate")) {
+        h.run(
+          "UPDATE cloudflare_connections SET setup_expire_time = '2026-01-01'",
+        );
+        s.worlds.unreachable = 1;
+      }
+      return handle(req, url);
+    };
+    await s.connect();
+    expect((await s.status()).problem!.code).toBe(
+      "CLOUDFLARE_SETUP_INTERRUPTED",
+    );
+  });
+
+  it.each([429, 503])(
+    "answers with what it saved when the check after it gets %i",
+    async (status) => {
+      await s.connect();
+      s.worlds.connections[0]!.worlds.push("w_1", "w_2");
+      s.worlds.latestVersion = "0.2.0";
+      s.worlds.oldAnswers = 1_000;
+      const handle = s.worlds.handle.bind(s.worlds);
+      s.worlds.handle = async (req, url) =>
+        req.method === "GET"
+          ? Response.json({ error: { code: "RATE_LIMITED" } }, { status })
+          : handle(req, url);
+      const saved = {
+        state: "CONNECTED",
+        problem: { code: UPDATING },
+        worldCount: 2,
+        searchByMeaning: true,
+        updateAvailable: true,
+        databaseBytes: null,
+      };
+      const res = await s.connect();
+      expect(res).toMatchObject({ status: 200, body: { connection: saved } });
+      expect(await recheck()).toMatchObject(saved);
+      s.worlds.oldAnswers = 0;
+      const done = { problem: null, worldCount: 2, updateAvailable: false };
+      expect(await recheck()).toMatchObject(done);
+      // Without a change before it, there is nothing to answer with.
+      expect((await h.call("GET", CLOUDFLARE)).status).toBe(502);
+    },
+  );
+
+  it("asks a last time when the wait is over, not a pause earlier", async () => {
+    await s.connect();
+    s.worlds.latestVersion = "0.2.0";
+    s.worlds.oldAnswers = 1_000;
+    Object.assign(ACTIVATION, { waitMs: 500, retryMs: 400, maxRetryMs: 400 });
+    const times: number[] = [];
+    const handle = s.worlds.handle.bind(s.worlds);
+    s.worlds.handle = (req, url) => {
+      if (url.pathname.endsWith("/activate")) times.push(Date.now());
+      return handle(req, url);
+    };
+    await s.connect();
+    expect(times).toHaveLength(3);
+    expect(times[2]! - times[0]!).toBeGreaterThanOrEqual(480);
+  });
+
   it("does not wait when nothing changed", async () => {
     await s.connect();
     const count = countActivations();

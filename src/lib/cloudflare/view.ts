@@ -12,7 +12,7 @@ import {
   type ResourcesRow,
   type StoredConnection,
 } from "./store";
-import { isGone, worldsConnections } from "./worlds-api";
+import { isGone, isUnavailable, worldsConnections } from "./worlds-api";
 import type { UpstreamConnection } from "./worlds-types";
 
 const NOT_CONNECTED: CloudflareConnection = {
@@ -33,11 +33,15 @@ const NOT_CONNECTED: CloudflareConnection = {
   accessUnconfirmedTime: null,
 };
 
-/** readUpstream asks worlds-api, and through it the Worker when that is in use. */
+/**
+ * readUpstream asks worlds-api, and through it the Worker when that is in use. Right
+ * after a change that worked, `changed` is the answer when worlds-api has none.
+ */
 async function readUpstream(
   env: Bindings,
   userUid: string,
   stored: StoredConnection,
+  changed?: UpstreamConnection,
 ): Promise<UpstreamConnection | undefined> {
   const { row, resources } = stored;
   if (!resources) return undefined;
@@ -48,6 +52,7 @@ async function readUpstream(
       return (await worlds.get(id)).connection;
     } catch (error) {
       if (isGone(error)) return undefined;
+      if (changed && isUnavailable(error)) return changed;
       throw error;
     }
   }
@@ -80,16 +85,20 @@ function created(
   };
 }
 
-/** connectionView returns the user's connection as they see it. */
+/**
+ * connectionView returns the user's connection as they see it. Pass what a change
+ * just returned as `changed`, so that a failed check doesn't hide that it worked.
+ */
 export async function connectionView(
   env: Bindings,
   userUid: string,
+  changed?: UpstreamConnection,
 ): Promise<CloudflareConnection> {
   const stored = await readConnection(env, userUid);
   const unconfirmed = await accessUnconfirmedTime(env, userUid);
   if (!stored) return { ...NOT_CONNECTED, accessUnconfirmedTime: unconfirmed };
   const { row } = stored;
-  const upstream = await readUpstream(env, userUid, stored);
+  const upstream = await readUpstream(env, userUid, stored, changed);
   const { state, problem } = status(stored, upstream);
   const check = upstream?.check;
   const { version, latestVersion } = upstream ?? {};

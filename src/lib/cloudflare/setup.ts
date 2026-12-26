@@ -13,6 +13,7 @@ import { takeSignIn, type Caller } from "./sign-ins";
 import { isSettingUp, isUnfinished, readConnection, UPDATING } from "./store";
 import type { AccessReport } from "./tokens";
 import { worldsConnections, type Pending } from "./worlds-api";
+import type { UpstreamConnection } from "./worlds-types";
 
 /** These say that the wrong account was chosen, not that the connection has a problem. */
 const WRONG_ACCOUNT = new Set<ConnectErrorCode>([
@@ -33,11 +34,17 @@ function toConnectError(error: unknown): ConnectError {
   return new ConnectError("CLOUDFLARE_SETUP_FAILED");
 }
 
+/** Finished is the connection after a setup, without a check of the database. */
+export type Finished = {
+  connection: UpstreamConnection;
+  /** Whether it uses a database again that the user restored. */
+  databaseRestored: boolean;
+};
+
 /**
  * finishSignIn does the whole setup or update after the user comes back from
  * Cloudflare. Their access ends before we wait for the Worker to answer, so a
- * dropped request can't leave it open. It returns whether it uses a database
- * again that the user restored.
+ * dropped request can't leave it open.
  */
 export async function finishSignIn(
   env: Bindings,
@@ -45,7 +52,7 @@ export async function finishSignIn(
   caller: Caller,
   back: { state: string; code: string },
   report: AccessReport,
-): Promise<boolean> {
+): Promise<Finished> {
   const { userUid } = caller;
   // First, so that a failure here doesn't use up the sign-in.
   const endNote = await noteAccess(env, userUid, report);
@@ -83,7 +90,14 @@ export async function finishSignIn(
       },
     ).finally(endNote);
     const worlds = worldsConnections(env, userUid, pending);
-    const wait = ACTIVATION.waitMs;
+    // Says how it went if this is cut off during the wait.
+    const onOld = async () => {
+      const found = await readConnection(env, userUid);
+      if (!found) return;
+      const works = markConnected(found, found.row.account_id);
+      await setup!.save({ ...works, problem: works.problem ?? UPDATING });
+    };
+    const wait = { waitMs: ACTIVATION.waitMs, onOld };
     const { connection, isOld } = await activate(worlds, setup!, target, wait);
     const stored = await readConnection(env, userUid);
     if (!stored) throw new ConnectError("CLOUDFLARE_SETUP_INTERRUPTED");
@@ -97,7 +111,7 @@ export async function finishSignIn(
     const result = { ...connected, ...rest };
     if (isOld) result.problem ??= UPDATING;
     await setup!.end(result);
-    return target.database.restored;
+    return { connection, databaseRestored: target.database.restored };
   } catch (cause) {
     const error = toConnectError(cause);
     // The hourly check still needs an unfinished one.
