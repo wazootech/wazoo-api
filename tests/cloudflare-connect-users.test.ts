@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../src/lib/crypto";
 import { CLOUDFLARE } from "./helpers/cloudflare-harness";
@@ -51,5 +52,48 @@ describe("connecting Cloudflare for listed users only", () => {
   it("is on for everyone without a list", async () => {
     h.env.CLOUDFLARE_CONNECT_USERS = someone;
     expect((await s.connect()).status).toBe(200);
+  });
+
+  it("keeps connections when it is turned off again, but starts and finishes none", async () => {
+    const off = {
+      status: 503,
+      body: { error: { code: "CLOUDFLARE_NOT_AVAILABLE" } },
+    };
+    const signIn = () => h.call("POST", `${CLOUDFLARE}/sign-in`, {});
+    h.env.CLOUDFLARE_CONNECT_USERS = someone;
+    expect((await s.connect()).status).toBe(200);
+    const back = h.signIn.approve(await h.start());
+    const { issued } = h.signIn;
+    const before = issued.length;
+
+    h.env.CLOUDFLARE_CONNECT_ENABLED = "false";
+    expect(await signIn()).toMatchObject(off);
+    expect(await h.call("POST", `${CLOUDFLARE}/finish`, back)).toMatchObject(
+      off,
+    );
+    expect(issued).toHaveLength(before);
+    expect(await s.status()).toMatchObject({ state: "CONNECTED" });
+    const recheck = await h.call("POST", `${CLOUDFLARE}/recheck`);
+    expect(recheck.body.connection.state).toBe("CONNECTED");
+
+    const { body } = await h.call("DELETE", CLOUDFLARE);
+    expect(body.connection.state).toBe("DISCONNECTED");
+    expect(await signIn()).toMatchObject(off);
+    expect(await s.status()).toMatchObject({ state: "DISCONNECTED" });
+  });
+
+  it("does what wrangler.toml says for a user who isn't listed", async () => {
+    const toml = readFileSync("wrangler.toml", "utf8");
+    const read = (name: string) =>
+      new RegExp(`^${name} = (.*)$`, "m").exec(toml)?.[1];
+    // Without the quotes, it would be a boolean, and off.
+    const value = read("CLOUDFLARE_CONNECT_ENABLED");
+    expect(['"true"', '"false"']).toContain(value);
+    h.env.CLOUDFLARE_CONNECT_ENABLED = value?.replaceAll('"', "");
+    h.env.CLOUDFLARE_CONNECT_USERS = read(
+      "CLOUDFLARE_CONNECT_USERS",
+    )?.replaceAll('"', "");
+    const { status } = await h.call("GET", CLOUDFLARE);
+    expect(status).toBe(value === '"true"' ? 200 : 503);
   });
 });
