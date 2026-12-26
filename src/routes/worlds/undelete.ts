@@ -6,7 +6,8 @@ import {
   holdPlatformSuspension,
   requireNoPlatformSuspension,
 } from "../../lib/platform-suspension";
-import { quotaStatus, worldLimitError } from "../../lib/quota";
+import { quotaStatus } from "../../lib/quota";
+import { worldLimitError } from "../../lib/world-limit-error";
 import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
 import { claimRestore, releaseRestore, restoreInWorldsApi } from "./restore";
