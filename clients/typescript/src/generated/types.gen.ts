@@ -1151,6 +1151,10 @@ export type DeleteWorldErrors = {
             message: string;
         };
     };
+    /**
+     * Another request is restoring or changing the World (code WORLD_BUSY). Try again in a few minutes.
+     */
+    409: ErrorResponse;
 };
 
 export type DeleteWorldError = DeleteWorldErrors[keyof DeleteWorldErrors];
@@ -1278,7 +1282,7 @@ export type UndeleteWorldErrors = {
         };
     };
     /**
-     * The World can't be restored as things are now (code WORLD_RESTORE_BLOCKED). The message says why.
+     * The World can't be restored as things are now (code WORLD_RESTORE_BLOCKED), or another request is restoring or changing it (code WORLD_BUSY). The message says why.
      */
     409: ErrorResponse;
     /**

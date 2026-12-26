@@ -1,6 +1,7 @@
 import { confirmActiveGrant } from "./world-key-revocation";
 import type { AppEnv } from "../env";
 import { db, first } from "./db";
+import { syncDeletedWorlds } from "./deleted-worlds";
 import {
   createApiKey,
   deleteApiKey,
@@ -164,6 +165,7 @@ export async function runProvenance(
 export async function runListWorlds(deps: McpDeps): Promise<unknown> {
   // Control-plane list, scoped to the caller (memory#159): the data-plane
   // GET /worlds with a broad key would list every user's worlds.
+  await syncDeletedWorlds(deps.env, deps.userUid);
   const rows = await db(deps.env)
     .prepare(
       "SELECT * FROM worlds WHERE user_uid = ? AND state != 'deleted' ORDER BY create_time DESC",

@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db } from "@/lib/db";
+import { syncDeletedWorlds } from "@/lib/deleted-worlds";
 import { requireScope, respond } from "@/lib/http";
 import { readConnection } from "@/lib/cloudflare/store";
 import { storageLocationOf } from "@/lib/storage-location";
@@ -40,6 +41,7 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
       );
     }
 
+    await syncDeletedWorlds(c.env, userUid, "all");
     const worlds = await database
       .prepare(
         "SELECT world_id, display_name, state, storage_location, create_time, delete_time FROM worlds WHERE user_uid = ?",

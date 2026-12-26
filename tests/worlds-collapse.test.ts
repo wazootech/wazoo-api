@@ -67,21 +67,16 @@ describe("world ownership collapse (wazoo-api#20)", () => {
   });
 
   it("fails closed when worlds-api returns the legacy uid field", async () => {
-    h.worldsApiMock
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ uid: "key-1", token: "wzw_test-key" }), {
-          status: 201,
-        }),
-      )
-      .mockResolvedValueOnce(budgetAppliedResponse())
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            uid: "w_00000000000000000000000002",
-          }),
-          { status: 201, headers: { "content-type": "application/json" } },
-        ),
-      );
+    const answer = h.worldsApiMock.getMockImplementation() as typeof fetch;
+    h.worldsApiMock.mockImplementation((input, init) => {
+      const { method, url } = requestFromCall(input, init);
+      return method === "POST" && url.endsWith("/worlds")
+        ? Response.json(
+            { uid: "w_00000000000000000000000002" },
+            { status: 201 },
+          )
+        : answer(input, init);
+    });
 
     const res = await api(
       "/v1/worlds",

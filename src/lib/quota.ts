@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { all, db } from "./db";
+import { syncDeletedWorlds } from "./deleted-worlds";
 import { respond } from "./http";
 import { MAX_WORLDS, maxWorldsOf } from "./world-limit";
 import {
@@ -29,6 +30,7 @@ async function worldUse(
   location?: StorageLocation,
 ) {
   const next = location ?? (await nextStorageLocation(c.env, userUid));
+  await syncDeletedWorlds(c.env, userUid);
   const { total, ours } = await worldCounts(db(c.env), userUid);
   const use = (quantity: number, limitQuantity: number) => ({
     quantity,
