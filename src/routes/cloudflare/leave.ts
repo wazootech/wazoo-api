@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
-import { disconnect, recheck, startEmpty } from "../../lib/cloudflare/leave";
+import { disconnect, startEmpty } from "../../lib/cloudflare/leave";
+import { recheck } from "../../lib/cloudflare/recheck";
 import { connectionView } from "../../lib/cloudflare/view";
 import { disconnectRoute, recheckRoute, startEmptyRoute } from "./routes";
 import { attempt, audit, requireUser } from "./shared";
