@@ -40,36 +40,51 @@ export async function claimRestore(
 
 /**
  * holdRestore is claimRestore for a world that is deleted only in worlds-api. It
- * is active here and has a place, so restoring it takes no other one.
+ * is active here and has a place, so restoring it takes no other one. Resolves
+ * false if the world changed since it was read: it may be recorded as deleted by
+ * now, and have no place.
  */
 export async function holdRestore(
   database: Database,
   world: WorldRow,
   at: string,
-): Promise<void> {
-  await database
+): Promise<boolean> {
+  const { changes } = await database
     .prepare(
-      "UPDATE worlds SET purge_status = ?, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'active'",
+      "UPDATE worlds SET purge_status = ?, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'active' AND update_time = ? AND purge_status = ?",
     )
-    .bind(RESTORING, at, world.user_uid, world.world_id)
+    .bind(
+      RESTORING,
+      at,
+      world.user_uid,
+      world.world_id,
+      world.update_time ?? "",
+      world.purge_status ?? "",
+    )
     .run();
+  return changes > 0;
 }
 
-/** endRestore lets the state of a world follow worlds-api again. */
+/**
+ * endRestore lets the state of a world follow worlds-api again. Only one restore
+ * of a world runs at a time, so the mark is ours, also if the world was renamed.
+ */
 export async function endRestore(
   database: Database,
   world: WorldRow,
-  claimedAt: string,
 ): Promise<void> {
   await database
     .prepare(
-      "UPDATE worlds SET purge_status = 'none' WHERE user_uid = ? AND world_id = ? AND update_time = ? AND purge_status = ?",
+      "UPDATE worlds SET purge_status = 'none' WHERE user_uid = ? AND world_id = ? AND purge_status = ?",
     )
-    .bind(world.user_uid, world.world_id, claimedAt, RESTORING)
+    .bind(world.user_uid, world.world_id, RESTORING)
     .run();
 }
 
-/** releaseRestore puts a world back as it was when worlds-api did not restore it. */
+/**
+ * releaseRestore puts a world back as it was when worlds-api did not restore it,
+ * unless someone suspended it meanwhile.
+ */
 export async function releaseRestore(
   database: Database,
   world: WorldRow,
@@ -77,16 +92,17 @@ export async function releaseRestore(
 ): Promise<void> {
   await database
     .prepare(
-      "UPDATE worlds SET state = 'deleted', suspended_by_platform = ?, purge_status = 'pending', delete_time = ?, expire_time = ?, update_time = ? WHERE user_uid = ? AND world_id = ? AND update_time = ?",
+      "UPDATE worlds SET state = 'deleted', suspended_by_platform = ?, purge_status = ?, delete_time = ?, expire_time = ?, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'active' AND purge_status = ?",
     )
     .bind(
       world.suspended_by_platform ?? 0,
+      world.purge_status ?? "pending",
       world.delete_time ?? null,
       world.expire_time ?? null,
       world.update_time ?? claimedAt,
       world.user_uid,
       world.world_id,
-      claimedAt,
+      RESTORING,
     )
     .run();
 }

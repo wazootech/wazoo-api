@@ -6,6 +6,7 @@ import {
   holdPlatformSuspension,
   requireNoPlatformSuspension,
 } from "../../lib/platform-suspension";
+import { isRestoring } from "../../lib/deleted-worlds";
 import { quotaStatus, worldLimitError } from "../../lib/quota";
 import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
@@ -22,6 +23,7 @@ import {
   currentUser,
   notFound,
   syncedWorldForUser,
+  worldBusy,
   worldForUser,
   worldResource,
   type WorldRow,
@@ -33,8 +35,19 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
     const query = c.req.valid("query");
     const user = await currentUser(c, query.email, query.email);
     const worldId = c.req.param("worldId");
-    const existing = await syncedWorldForUser(c, user.uid, worldId);
+    const database = db(c.env);
+    const claimedAt = now();
+    let existing = await syncedWorldForUser(c, user.uid, worldId);
+    if (existing?.state === "active") {
+      // It may be deleted in worlds-api only, if that did not answer just now.
+      if (isRestoring(existing)) throw worldBusy();
+      if (!(await holdRestore(database, existing, claimedAt))) {
+        existing = await worldForUser(c, user.uid, worldId);
+        if (existing?.state === "active") throw worldBusy();
+      }
+    }
     if (!existing) return notFound(c);
+    const world = existing;
     const notDeleted = () =>
       respond(
         c,
@@ -46,20 +59,16 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
         },
         400,
       );
-    const database = db(c.env);
-    const claimedAt = now();
     const restore = async () => {
-      const result = await restoreInWorldsApi(c.env, existing.world_id);
-      if (typeof result === "string" || existing.state === "active") {
-        await endRestore(database, existing, claimedAt);
+      const result = await restoreInWorldsApi(c.env, world.world_id);
+      if (typeof result === "string" || world.state === "active") {
+        await endRestore(database, world);
       }
-      await holdPlatformSuspension(c, existing);
+      await holdPlatformSuspension(c, world);
       return result;
     };
     if (existing.state !== "deleted") {
-      // It may be deleted in worlds-api only, if that did not answer just now.
       if (existing.state !== "active") return notDeleted();
-      await holdRestore(database, existing, claimedAt);
       const result = await restore();
       if (result === "active") return notDeleted();
       return result === "restored"
@@ -103,6 +112,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
     const result = await restore();
     if (typeof result === "object") {
       await releaseRestore(database, existing, claimedAt);
+      await endRestore(database, existing);
       return respondRefusal(c, result);
     }
 

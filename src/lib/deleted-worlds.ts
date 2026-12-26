@@ -16,6 +16,12 @@ const RESTORE_MS = 5 * 60 * 1000;
  */
 export const RESTORING = "restoring";
 
+/**
+ * ERASE_NAME is the purge_status of a deleted world whose dates we recorded. The
+ * hourly job erases its name after its restore time, however early that was.
+ */
+export const ERASE_NAME = "erase_name";
+
 /** WorldVersion is what a change of a world here compares, so that it can't undo another one. */
 interface WorldVersion extends Record<string, unknown> {
   update_time?: string;
@@ -77,10 +83,11 @@ export async function recordDeletion(
   if (isRestoring(world)) return;
   await db(env)
     .prepare(
-      `UPDATE worlds SET state = 'deleted', purge_status = 'pending', delete_time = ?, expire_time = ?, update_time = ?
+      `UPDATE worlds SET state = 'deleted', purge_status = ?, delete_time = ?, expire_time = ?, update_time = ?
        WHERE user_uid = ? AND world_id = ? AND update_time = ? AND purge_status = ?`,
     )
     .bind(
+      ERASE_NAME,
       deleteTime,
       expireTime,
       now(),

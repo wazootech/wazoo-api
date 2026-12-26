@@ -2,15 +2,21 @@ import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
-import { recordDeletion } from "../../lib/deleted-worlds";
+import { isRestoring, recordDeletion } from "../../lib/deleted-worlds";
 import { requireScope, respond } from "../../lib/http";
 import { deleteWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
-import { WorldSingleSchema, worldIdParam, emailQuery } from "../../lib/schemas";
+import {
+  ErrorResponseSchema,
+  WorldSingleSchema,
+  worldIdParam,
+  emailQuery,
+} from "../../lib/schemas";
 import {
   currentUser,
   notFound,
   syncedWorldForUser,
+  worldBusy,
   worldForUser,
   worldResource,
   type WorldRow,
@@ -33,6 +39,11 @@ const deleteRoute = createRoute({
       description: "Deleted World",
       content: { "application/json": { schema: WorldSingleSchema } },
     },
+    409: {
+      description:
+        "Another request is restoring or changing the World (code WORLD_BUSY). Try again in a few minutes.",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     404: {
       description: "Not found",
       content: {
@@ -54,6 +65,8 @@ export function registerDeleteWorld(app: OpenAPIHono<AppEnv>) {
     const worldId = c.req.param("worldId");
     const existing = await worldForUser(c, user.uid, worldId);
     if (!existing) return notFound(c);
+    // Else the restore could end after the delete.
+    if (isRestoring(existing)) throw worldBusy();
 
     if (existing.world_id) {
       const res = await deleteWorld({
@@ -88,6 +101,8 @@ export function registerDeleteWorld(app: OpenAPIHono<AppEnv>) {
         .prepare("SELECT * FROM worlds WHERE user_uid = ? AND world_id = ?")
         .bind(user.uid, existing.world_id),
     );
+    // A restore or another change came between. A new try finds out which.
+    if (row && row.state !== "deleted") throw worldBusy();
     return respond(c, { world: row ? worldResource(row) : null });
   });
 }

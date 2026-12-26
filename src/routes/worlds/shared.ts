@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../../env";
 import { db, first, type UserRef } from "../../lib/db";
 import { syncDeletedWorlds } from "../../lib/deleted-worlds";
@@ -68,6 +69,14 @@ export async function syncedWorldForUser(
   await syncDeletedWorlds(c.env, userUid, { worldId });
   return worldForUser(c, userUid, worldId);
 }
+
+/** worldBusy refuses a request because another one restores or changes the world. */
+export const worldBusy = () =>
+  new HTTPException(409, {
+    message:
+      "Another request is restoring or changing this World. Try again in a few minutes.",
+    cause: "WORLD_BUSY",
+  });
 
 export function notFound(c: Context<AppEnv>) {
   return respond(
