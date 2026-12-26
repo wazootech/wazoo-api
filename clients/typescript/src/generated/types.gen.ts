@@ -790,6 +790,13 @@ export type ExportUserMeResponses = {
             databaseId: string | null;
             workerAddress: string | null;
         }>;
+        /**
+         * Copies of the Wazoo database that Wazoo stored after a sign-in at Cloudflare found them while the original was gone or empty. Empty when none are stored.
+         */
+        cloudflareDatabaseCopies: Array<{
+            id: string;
+            name: string;
+        }>;
         worlds: Array<{
             id: string;
             displayName: string;
