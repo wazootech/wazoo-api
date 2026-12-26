@@ -110,6 +110,10 @@ export class FakeWorldsConnections {
       if (this.loseAnswer) return new Response("", { status: 522 });
       return reply({ connection: this.show(connection) });
     }
+    // Like the real one, it doesn't check an account that is disconnected.
+    if (connection.state === "disconnected") {
+      return reply({ connection: this.show(connection) });
+    }
     const code = this.checkCode ?? this.problem(connection);
     const check = code
       ? { ok: false, code, objects: this.objects }

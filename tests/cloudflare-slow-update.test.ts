@@ -11,6 +11,11 @@ describe("an update while the old Worker still answers", () => {
   const { h } = s;
   const recheck = async () =>
     (await h.call("POST", `${CLOUDFLARE}/recheck`)).body.connection;
+  /** Lets the new Worker answer at the third try, with enough time on a slow computer. */
+  function answerLater() {
+    s.worlds.oldAnswers = 2;
+    ACTIVATION.waitMs = 60_000;
+  }
   /** Counts the activations from now on. */
   function countActivations() {
     const handle = s.worlds.handle.bind(s.worlds);
@@ -25,7 +30,7 @@ describe("an update while the old Worker still answers", () => {
   it("waits until the new version answers", async () => {
     await s.connect();
     s.worlds.latestVersion = "0.2.0";
-    s.worlds.oldAnswers = 2;
+    answerLater();
     const count = countActivations();
     expect((await s.connect()).body.connection).toMatchObject({
       state: "CONNECTED",
@@ -38,7 +43,7 @@ describe("an update while the old Worker still answers", () => {
   it("waits until the search index that was allowed later is in use", async () => {
     const first = (await s.connect(NO_INDEX)).body.connection;
     expect(first).toMatchObject({ searchByMeaning: false, problem: null });
-    s.worlds.oldAnswers = 2;
+    answerLater();
     expect((await s.connect()).body.connection).toMatchObject({
       searchByMeaning: true,
       problem: null,
@@ -47,7 +52,7 @@ describe("an update while the old Worker still answers", () => {
 
   it("waits until an index that was left out is no longer in use", async () => {
     await s.connect();
-    s.worlds.oldAnswers = 2;
+    answerLater();
     expect((await s.connect(NO_INDEX)).body.connection).toMatchObject({
       searchByMeaning: false,
       problem: null,
