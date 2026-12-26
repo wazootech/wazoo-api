@@ -1967,6 +1967,25 @@
                       },
                       "description": "The database and the Worker's address that Wazoo stored for each Cloudflare account that was ever connected."
                     },
+                    "cloudflareDatabaseCopies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "description": "Copies of the Wazoo database that Wazoo stored after a sign-in at Cloudflare found them while the original was gone or empty. Empty when none are stored."
+                    },
                     "worlds": {
                       "type": "array",
                       "items": {
@@ -2061,6 +2080,7 @@
                     "user",
                     "cloudflareConnection",
                     "cloudflareResources",
+                    "cloudflareDatabaseCopies",
                     "worlds",
                     "apiTokens",
                     "usageEvents"
