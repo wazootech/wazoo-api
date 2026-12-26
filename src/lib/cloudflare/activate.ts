@@ -1,11 +1,19 @@
 import type { Chosen } from "./databases";
 import { ConnectError } from "./errors";
 import type { RunningSetup } from "./running-setup";
-import type { WorldsConnections } from "./worlds-api";
-import type { Prepared, UpstreamConnection } from "./worlds-types";
+import { isUnavailable, type WorldsConnections } from "./worlds-api";
+import type { Prepared, UpstreamConnection, Uploaded } from "./worlds-types";
 
-/** ACTIVATION is how long we wait for a new Worker to answer. */
-export const ACTIVATION = { waitMs: 60_000, keyWaitMs: 8_000, retryMs: 3_000 };
+/**
+ * ACTIVATION is how long we wait for a new Worker to answer. Each pause is longer
+ * than the one before, because all users share one rate limit in worlds-api.
+ */
+export const ACTIVATION = {
+  waitMs: 60_000,
+  keyWaitMs: 8_000,
+  retryMs: 3_000,
+  maxRetryMs: 12_000,
+};
 
 /** Right after an upload, the address can be dead or still run the old version. */
 const WHILE_STARTING = new Set([
@@ -17,6 +25,12 @@ const WHILE_STARTING = new Set([
 export const isStarting = (error: unknown): boolean =>
   error instanceof ConnectError && WHILE_STARTING.has(error.code);
 
+/** isUploaded says whether the Worker that answered is the one we uploaded. */
+const isUploaded = (
+  { version, vectors }: UpstreamConnection,
+  uploaded: Uploaded,
+): boolean => version === uploaded.version && vectors === uploaded.vectors;
+
 /** Target is the Worker to use. */
 export type Target = {
   connectionId: string;
@@ -24,22 +38,42 @@ export type Target = {
   /** Old Workers that Cloudflare confirmed as deleted, or no longer has. */
   deletedWorkers?: string[];
   database: Chosen;
+  uploaded: Uploaded;
 };
 
-/** activate lets worlds-api check the Worker and start using it. */
+/** Wait is how long to wait, and what to do once if the old Worker answers. */
+export type Wait = { waitMs: number; onOld?: () => Promise<void> };
+
+/** Activated is the connection in use, and whether its old Worker still answers. */
+export type Activated = { connection: UpstreamConnection; isOld: boolean };
+
+/**
+ * activate lets worlds-api check the Worker and start using it. After an update,
+ * the version from before can still answer. It works, but worlds-api would keep its
+ * version and search setting, so we ask again until the uploaded one answers.
+ */
 export async function activate(
   worlds: WorldsConnections,
   setup: RunningSetup,
-  { connectionId, address, deletedWorkers, database }: Target,
-  waitMs: number,
-): Promise<UpstreamConnection> {
+  { connectionId, address, deletedWorkers, database, uploaded }: Target,
+  { waitMs, onOld }: Wait,
+): Promise<Activated> {
   const end = Date.now() + waitMs;
-  for (;;) {
+  let old: Activated | undefined;
+  let isFinal = false;
+  for (let pause = ACTIVATION.retryMs; ; pause *= 1.5) {
+    const isLast = () => isFinal || Date.now() >= end;
     await setup.requireCurrent();
     try {
-      return (await worlds.activate(connectionId, address, { deletedWorkers }))
-        .connection;
+      const done = { deletedWorkers };
+      const answer = await worlds.activate(connectionId, address, done);
+      const isOld = !isUploaded(answer.connection, uploaded);
+      if (!isOld || isLast()) return { ...answer, isOld };
+      if (!old) await onOld?.();
+      old = { ...answer, isOld };
     } catch (cause) {
+      // The old Worker works, so only the wait for the new one failed.
+      if (old && isUnavailable(cause)) return old;
       // We just saw the worlds' database. So the version from before answered,
       // which still has the empty one.
       const early =
@@ -49,10 +83,13 @@ export async function activate(
       const error = early
         ? new ConnectError("CLOUDFLARE_WORKER_UNREACHABLE")
         : cause;
-      if (!isStarting(error) || Date.now() + ACTIVATION.retryMs > end)
-        throw error;
-      await new Promise((done) => setTimeout(done, ACTIVATION.retryMs));
+      if (!isStarting(error) || isLast()) throw error;
     }
+    pause = Math.min(pause, ACTIVATION.maxRetryMs);
+    const left = end - Date.now();
+    // The last request starts when the time is over, and not a pause earlier.
+    isFinal = left <= pause;
+    await new Promise((done) => setTimeout(done, Math.min(pause, left)));
   }
 }
 

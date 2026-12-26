@@ -7,6 +7,7 @@ import { ensureDatabase } from "./databases";
 import { ensureIndex, type Place } from "./resources";
 import type { RunningSetup } from "./running-setup";
 import {
+  UPDATING,
   isUnfinished,
   type ConnectionRow,
   type ResourcesRow,
@@ -88,6 +89,8 @@ export async function install(
   await setup.save({
     account_id: account.id,
     account_name: account.name,
+    // From here on, a setup that is cut off may have changed the Worker.
+    ...(row.problem === UPDATING && { problem: null }),
     ...(row.account_id !== account.id && {
       connect_time: null,
       disconnect_time: null,
@@ -132,16 +135,17 @@ export async function install(
     connectionId,
     address,
     database,
+    uploaded: { version: prepared.worker.version, vectors: mayCreateIndex },
     ...(deletedWorkers.length > 0 && { deletedWorkers }),
   };
   if (removed.left.length === 1) return target;
   // A key that was just replaced is still in use, until the new Worker answers.
   // Only this access can delete its Worker.
   try {
-    const wait = ACTIVATION.keyWaitMs;
-    const { oldWorkers } = await activate(worlds, setup, target, wait);
+    const wait = { waitMs: ACTIVATION.keyWaitMs };
+    const { connection } = await activate(worlds, setup, target, wait);
     await setup.save(markConnected(stored, account.id));
-    const named = oldWorkers ?? [];
+    const named = connection.oldWorkers ?? [];
     const { gone, left } = await removeOldWorkers(place, named, removed.left);
     await record({ worker_names: JSON.stringify(left) });
     // The caller activates once more, which tells worlds-api that they are gone.
