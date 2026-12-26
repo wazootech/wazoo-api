@@ -294,6 +294,7 @@ describe("worlds deleted in worlds-api (wazoo-api#279)", () => {
   it("still corrects the dates after a restore that failed", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     seed(1, first, first);
+    run(`UPDATE worlds SET update_time = '${at(0)}'`);
     beforeRestore = () => Promise.reject(new Error("offline"));
     expect((await restore(1)).status).toBe(502);
     const other = { deleteTime: at(-12), expireTime: at(18) };
