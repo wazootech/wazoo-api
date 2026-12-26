@@ -2,7 +2,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db } from "@/lib/db";
 import { requireScope, respond } from "@/lib/http";
-import { readConnection } from "@/lib/cloudflare/store";
+import { copiesIn, readConnection } from "@/lib/cloudflare/store";
 import { storageLocationOf } from "@/lib/storage-location";
 import { readUserDailyCounts, usageUnavailable } from "@/lib/world-usage";
 import { connectionOrError } from "./cloudflare";
@@ -10,16 +10,20 @@ import { requireUserToken, userResource, type ExportedUserRow } from "./shared";
 
 import { exportRoute } from "./export-route";
 
-/** What we stored about each Cloudflare account that the connection doesn't show. */
-async function storedResources(env: AppEnv["Bindings"], userUid: string) {
+/** What we stored about each Cloudflare account, and the copies of our database. */
+async function storedForCloudflare(env: AppEnv["Bindings"], userUid: string) {
   const stored = await readConnection(env, userUid);
-  if (!stored) return [];
-  const { resources, earlier } = stored;
-  return [...earlier, ...(resources ? [resources] : [])].map((row) => ({
-    accountId: row.account_id,
-    databaseId: row.database_id,
-    workerAddress: row.address,
-  }));
+  const { resources, earlier = [] } = stored ?? {};
+  const rows = [...earlier, ...(resources ? [resources] : [])];
+  return {
+    cloudflareResources: rows.map((row) => ({
+      accountId: row.account_id,
+      databaseId: row.database_id,
+      workerAddress: row.address,
+    })),
+    // The connection shows them only while they are its problem.
+    cloudflareDatabaseCopies: stored ? copiesIn(stored.row) : [],
+  };
 }
 
 export function registerExportUser(app: OpenAPIHono<AppEnv>) {
@@ -96,7 +100,7 @@ export function registerExportUser(app: OpenAPIHono<AppEnv>) {
         stripeSubscriptionId: user.stripe_subscription_id,
       },
       cloudflareConnection: cloudflare.connection,
-      cloudflareResources: await storedResources(c.env, userUid),
+      ...(await storedForCloudflare(c.env, userUid)),
       worlds: (worlds.results ?? []).map((w) => ({
         id: w.world_id,
         displayName: w.display_name,
