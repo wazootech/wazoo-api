@@ -60,6 +60,28 @@ describe("how a Cloudflare setup ends", () => {
     expect(s.cloudflare.databases).toHaveLength(1);
   });
 
+  it("shows a problem that a newer version saved, and lets a recheck end it", async () => {
+    await s.connect();
+    h.run("UPDATE cloudflare_connections SET problem = 'CLOUDFLARE_NEWER'");
+    expect(await h.call("GET", CLOUDFLARE)).toMatchObject({
+      status: 200,
+      body: {
+        connection: {
+          state: "CONNECTED",
+          problem: {
+            code: "CLOUDFLARE_NEWER",
+            message: expect.stringContaining("could not check"),
+          },
+        },
+      },
+    });
+    const { body } = await h.call("POST", `${CLOUDFLARE}/recheck`);
+    expect(body.connection).toMatchObject({
+      state: "CONNECTED",
+      problem: null,
+    });
+  });
+
   it("goes on after the user closes the tab", async () => {
     s.worlds.unreachable = 2;
     const back = h.signIn.approve(await h.start());
