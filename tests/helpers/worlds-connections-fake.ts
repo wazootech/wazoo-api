@@ -21,7 +21,9 @@ type Connection = {
   removed: string[];
   /** Workers of replaced keys, until their deletion is confirmed. */
   replaced: string[];
+  /** What the Worker said at the last activation. */
   version?: string;
+  vectors?: boolean;
 };
 
 const no = (status: number, code: string) =>
@@ -36,6 +38,8 @@ export class FakeWorldsConnections {
   latestVersion = "0.1.0";
   /** How many activations still find that the address is dead. */
   unreachable = 0;
+  /** How many activations the Worker from before the last upload still answers. */
+  oldAnswers = 0;
   down = false;
   /** What a check finds, when not what the fake Cloudflare has. */
   checkCode: string | null = null;
@@ -124,14 +128,13 @@ export class FakeWorldsConnections {
   }
 
   private show(c: Connection) {
-    const worker = this.worker(c);
     return {
       id: c.id,
       state: c.state,
       cloudflareAccountId: c.account,
       version: c.version,
       latestVersion: this.latestVersion,
-      vectors: worker?.metadata.bindings.some((b) => b.name === "VECTORS"),
+      vectors: c.vectors,
       storageId: c.storageId,
       worlds: c.worlds.length,
       removedWorldIds: c.removed,
@@ -226,7 +229,12 @@ export class FakeWorldsConnections {
     c.replaced.push(...c.keys.slice(0, -1).map((k) => k.workerName));
     c.replaced = c.replaced.filter((name) => !deleted.includes(name));
     c.keys = c.keys.slice(-1);
-    c.version = this.latestVersion;
+    if (c.version && this.oldAnswers > 0) this.oldAnswers--;
+    else {
+      const { bindings } = this.worker(c)!.metadata;
+      c.version = this.latestVersion;
+      c.vectors = bindings.some((b) => b.name === "VECTORS");
+    }
     return reply({ connection: this.show(c) });
   }
 

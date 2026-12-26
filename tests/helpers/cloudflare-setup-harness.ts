@@ -34,7 +34,12 @@ export function useSetupHarness() {
     ACCESS.maxMs = 18_000;
     s.cloudflare = new FakeCloudflareApi();
     s.worlds = new FakeWorldsConnections(s.cloudflare);
-    Object.assign(ACTIVATION, { waitMs: 60, keyWaitMs: 60, retryMs: 5 });
+    Object.assign(ACTIVATION, {
+      waitMs: 60,
+      keyWaitMs: 60,
+      retryMs: 5,
+      maxRetryMs: 5,
+    });
   });
   return s;
 }

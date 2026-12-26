@@ -10,7 +10,7 @@ import type { OAuthConfig } from "./oauth";
 import { noteAccess } from "./open-access";
 import { startSetup, type RunningSetup } from "./running-setup";
 import { takeSignIn, type Caller } from "./sign-ins";
-import { isSettingUp, isUnfinished, readConnection } from "./store";
+import { isSettingUp, isUnfinished, readConnection, UPDATING } from "./store";
 import type { AccessReport } from "./tokens";
 import { worldsConnections, type Pending } from "./worlds-api";
 
@@ -84,7 +84,7 @@ export async function finishSignIn(
     ).finally(endNote);
     const worlds = worldsConnections(env, userUid, pending);
     const wait = ACTIVATION.waitMs;
-    const connection = await activate(worlds, setup!, target, wait);
+    const { connection, isOld } = await activate(worlds, setup!, target, wait);
     const stored = await readConnection(env, userUid);
     if (!stored) throw new ConnectError("CLOUDFLARE_SETUP_INTERRUPTED");
     const connected = markConnected(stored, stored.row.account_id);
@@ -94,7 +94,9 @@ export async function finishSignIn(
       ? await removeGivenUp(env, userUid, { worlds, setup: setup!, stored })
       : {};
     if (!unfinished) await setup!.forgetLost();
-    await setup!.end({ ...connected, ...rest });
+    const result = { ...connected, ...rest };
+    if (isOld) result.problem ??= UPDATING;
+    await setup!.end(result);
     return target.database.restored;
   } catch (cause) {
     const error = toConnectError(cause);

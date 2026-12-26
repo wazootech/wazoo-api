@@ -132,6 +132,7 @@ export async function install(
     connectionId,
     address,
     database,
+    uploaded: { version: prepared.worker.version, vectors: mayCreateIndex },
     ...(deletedWorkers.length > 0 && { deletedWorkers }),
   };
   if (removed.left.length === 1) return target;
@@ -139,9 +140,9 @@ export async function install(
   // Only this access can delete its Worker.
   try {
     const wait = ACTIVATION.keyWaitMs;
-    const { oldWorkers } = await activate(worlds, setup, target, wait);
+    const { connection } = await activate(worlds, setup, target, wait);
     await setup.save(markConnected(stored, account.id));
-    const named = oldWorkers ?? [];
+    const named = connection.oldWorkers ?? [];
     const { gone, left } = await removeOldWorkers(place, named, removed.left);
     await record({ worker_names: JSON.stringify(left) });
     // The caller activates once more, which tells worlds-api that they are gone.

@@ -6,6 +6,7 @@ import { removeGivenUp } from "./given-up";
 import { markConnected } from "./install";
 import {
   UNFINISHED,
+  UPDATING,
   isUnfinished,
   lostIn,
   readConnection,
@@ -13,6 +14,7 @@ import {
 } from "./store";
 import { PLAN_LIMITS } from "./plan-limits";
 import { isGone, type WorldsConnections } from "./worlds-api";
+import type { UpstreamConnection } from "./worlds-types";
 
 /**
  * disconnect deletes our key, and nothing in the user's account. It returns
@@ -61,6 +63,17 @@ async function whySilent(
     : error;
 }
 
+/**
+ * isStillOld says whether the Worker from before an update still answers. We don't
+ * record what we uploaded, so it goes by the newest version and by the index. After
+ * a sign-in that left out an existing index, only the next sign-in ends the notice.
+ */
+const isStillOld = (
+  { resources }: StoredConnection,
+  { version, latestVersion, vectors }: UpstreamConnection,
+): boolean =>
+  version !== latestVersion || vectors !== (resources?.has_index === 1);
+
 /** recheck uses the newest Worker again, without a sign-in at Cloudflare. */
 export async function recheck(env: Bindings, userUid: string): Promise<void> {
   const stored = await readConnection(env, userUid);
@@ -76,6 +89,9 @@ export async function recheck(env: Bindings, userUid: string): Promise<void> {
       });
     const { removedWorldIds = [] } = connection;
     const connected = markConnected(stored, stored.row.account_id);
+    if (stored.row.problem === UPDATING && isStillOld(stored, connection)) {
+      connected.problem = UPDATING;
+    }
     if (!isUnfinished(stored.row) && removedWorldIds.length === 0) {
       return connected;
     }

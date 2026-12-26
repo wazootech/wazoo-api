@@ -110,6 +110,9 @@ export async function readConnection(
 /** UNFINISHED marks a "start empty" whose worlds may still be in our list. */
 export const UNFINISHED = "CLOUDFLARE_START_EMPTY_UNFINISHED";
 
+/** UPDATING marks an update whose old Worker still answered. The worlds work. */
+export const UPDATING = "CLOUDFLARE_WORKER_UPDATING";
+
 /** isUnfinished says whether worlds that the user gave up may still be listed. */
 export const isUnfinished = (row?: ConnectionRow): boolean =>
   row?.problem === UNFINISHED;
