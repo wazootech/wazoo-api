@@ -112,6 +112,31 @@ creates none if that fails. A limit that was chosen for the account stays, also
 when it was cleared with `null`. Admin tokens skip this, so health checks keep
 the default. Worlds in a user's own Cloudflare account do not count.
 
+## Who can connect a Cloudflare account
+
+`CLOUDFLARE_CONNECT_ENABLED` in `wrangler.toml` decides it. Only the text
+`"true"` lets everyone connect. With any other value, only the users listed in
+`CLOUDFLARE_CONNECT_USERS` can.
+
+To turn it off, set it to `"false"` and merge. The next deploy applies it. If
+that is too slow, first
+[roll back the Worker](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/)
+to the version before it was turned on. That also undoes every later deploy, and
+the next push to `main` replaces it, so change the file too.
+
+While it is off, people who are not listed:
+
+- **Connected:** keep using their worlds, and new worlds still go to their
+  Cloudflare account. They can check the connection again and disconnect.
+- **Need a Cloudflare sign-in** to repair, update or reconnect: get
+  `CLOUDFLARE_NOT_AVAILABLE` until it is on again. Worlds in a disconnected
+  account stay there, but can't be opened. So don't ask people to disconnect.
+- **In the middle of connecting:** can't finish. Wazoo gets no access.
+- **Never connected:** no longer see the Cloudflare card in the Console.
+
+It is not a way to stop using connected accounts: `worlds-api` doesn't read this
+setting.
+
 ## Credential access and account deletion
 
 Reading embedding provider credentials requires `users.write`. The list and
