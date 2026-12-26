@@ -7,9 +7,14 @@ import type { Database } from "./store";
 /** ConnectErrorCode is an error code of the Cloudflare endpoints. */
 export type ConnectErrorCode = keyof typeof ERRORS;
 
-/** connectErrorMessage is what the user reads. */
-export const connectErrorMessage = (code: ConnectErrorCode): string =>
-  ERRORS[code][1];
+/**
+ * connectErrorMessage is what the user reads. A saved code can be unknown here,
+ * after a newer version that saved it was reverted.
+ */
+export const connectErrorMessage = (code: ConnectErrorCode): string => {
+  const known: Partial<typeof ERRORS> = ERRORS;
+  return (known[code] ?? ERRORS.CLOUDFLARE_CHECK_FAILED)[1];
+};
 
 /** CloudflareAccount is an account that the user gave access to. */
 export type CloudflareAccount = { id: string; name: string };
