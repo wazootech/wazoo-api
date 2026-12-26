@@ -9,7 +9,7 @@ const terms = z.strictObject({
 });
 
 /** searchInput mirrors Worlds API search bounds and keeps MCP's default limit. */
-export const searchInput = z.object({
+export const searchInput = z.strictObject({
   worldId: worldIdSchema.describe("World ID to search"),
   query: z.string().min(1).describe("Search query"),
   limit: z
@@ -24,11 +24,13 @@ export const searchInput = z.object({
     .min(0)
     .max(1)
     .optional()
-    .describe("Minimum relevance score"),
+    .describe(
+      "Minimum score. The result's mode says how to read scores. In keyword mode they reflect rank only: the best match is always 1. In hybrid mode a match found by only one method scores at most 0.5. In semantic mode they measure similarity. Fallback mode ignores this.",
+    ),
   filter: z
     .strictObject({ include: terms.optional(), exclude: terms.optional() })
     .optional()
     .describe(
-      "Include or exclude exact subjects, predicates and graphs before ranking. Keep lists short (up to 1,000 values each).",
+      "Include or exclude exact subjects, predicates and graphs before ranking. Write IRIs bare, without angle brackets. Keep lists short (up to 1,000 values each).",
     ),
 });

@@ -21,6 +21,52 @@ Control-plane API for Wazoo. This repo owns the `api.wazoo.dev` Cloudflare Worke
 - Limits: `/v1/worlds/:worldId/limits`
 - Billing stubs: `/v1/worlds/:worldId/billing`, `/v1/worlds/:worldId/billing/openPortal`, `/v1/stripe/webhook`
 
+## MCP tools
+
+Use a user token with `worlds.read` at `/mcp`. Default platform tokens also
+include `worlds.write`, which adds the create, update and confirm tools. Give
+read-only clients only `worlds.read`.
+
+The two delete tools are opt-in. They also need `worlds.delete`, which no token
+has by default. To grant it, create a token that names it, using a token with
+`users.write` and `worlds.write`, such as a console session:
+
+```sh
+curl -X POST https://api.wazoo.dev/v1/auth/api-tokens \
+  -H "Authorization: Bearer $WAZOO_TOKEN" -H "Content-Type: application/json" \
+  -d '{"tokenName":"mcp-delete","scope":"worlds.read worlds.write worlds.delete"}'
+```
+
+A client with that token can preview and confirm a deletion on its own. The
+scope covers only the MCP tools: `worlds.write` still allows deletion over REST.
+
+1. Call a tool below to preview the change.
+1. Check the target, added facts, and removed facts. Fix any SHACL violations.
+1. Call `wazoo_confirm` with only the returned `token`.
+
+Each token works once for five minutes. Use the same platform credential.
+If the world changed, prepare again. If you lose a response, read the world
+before trying again. A failed confirmation also consumes the token.
+
+- `wazoo_create_world` takes a `name` and optional `description` and `schema`.
+  The description appears in `wazoo_list_worlds`. Supply up to 100 SHACL
+  triples in `schema`. Use integer objects for counts.
+- `wazoo_update_quad` adds a fact. Set `previousObject` to replace an exact
+  value. If the old fact is missing, nothing changes. It refuses a replacement
+  whose new value is already stored, since that would only delete a fact.
+- `wazoo_delete_quad` (opt-in) removes one exact fact.
+- `wazoo_delete_world` (opt-in) takes a `worldId`. You have 30 days to restore the world.
+
+Each triple takes a `subject`, `predicate`, and `object`. Use absolute IRIs
+for subjects and predicates. Use a string for a literal or
+`{"iri":"urn:ethan"}` for a reference. Quad tools also take a `worldId`
+and an optional graph IRI in `graph`.
+
+The Worlds API checks previews against stored shapes. Quad previews require
+disabled inference. Each targeted read must fit one export page. MCP records the operation and platform
+credential ID in `mcp_changes`. New MCP worlds enable fact provenance.
+Existing worlds keep their provenance setting.
+
 ## Hosted World tokens
 
 By default, `POST /v1/worlds/{worldId}/auth/tokens` issues a token with
@@ -151,7 +197,7 @@ The control plane uses Cloudflare D1. Apply `schema.sql` through the approved D1
 
 Platform tokens use the `wzp_` prefix. Global admin tokens must be manually seeded with `kind = 'ADMIN'`, `user_uid = NULL`, and a scope containing `admin`.
 
-Supported scopes include `users.read`, `users.write`, `worlds.read`, `worlds.write`, `usage.read`, `billing.read`, `cloudflare.write` (connect or disconnect the
+Supported scopes include `users.read`, `users.write`, `worlds.read`, `worlds.write`, `worlds.delete` (MCP delete tools, never a default), `usage.read`, `billing.read`, `cloudflare.write` (connect or disconnect the
 user's own Cloudflare account; console sessions have it, API tokens only when
 asked for), and `admin`.
 

@@ -17,45 +17,10 @@ import * as z from "zod/v4";
 import { searchInput } from "./mcp-search";
 import { SPARQL_QUERY_DESCRIPTION, sparqlQueryInput } from "./mcp-sparql";
 
-/**
- * Register the MCP endpoint at /mcp.
- *
- * Streamable-HTTP MCP server that proxies read-only data-plane operations
- * through the worlds-api. Auth reuses the existing bearer platform token
- * (requireAuth middleware in src/index.ts) and every world-scoped call is
- * bound to the caller's own worlds (memory#73 / #159):
- *
- * - The caller's worldId is resolved against the control-plane `worlds`
- *   table for the authenticated user before any data-plane call. Not-owned
- *   looks like not-found.
- * - Data-plane credentials are minted per call through the same namespace
- *   path as /v1/worlds/{id}/auth/tokens (namespace = user uid, worldId
- *   bound) and revoked after use. There is no process-wide WORLDS_TOKEN.
- * - wazoo_list_worlds is served from the control plane, never the data
- *   plane, so a broad credential can never list other users' worlds.
- *
- * Tool surface v0:
- * - wazoo_search_worlds: keyword search with optional semantic search
- * - wazoo_sparql_query: run a SPARQL query against a world
- * - wazoo_get_provenance: read the history of current facts
- * - wazoo_list_worlds: list all worlds for the authenticated user
- */
+import { registerWriteTools } from "./mcp-write";
+import { toolResult, toolError } from "../lib/mcp-result";
 
-function toolResult(data: unknown) {
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
-  };
-}
-
-function toolError(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
-  return {
-    isError: true,
-    content: [{ type: "text" as const, text: message }],
-  };
-}
-
-function buildServer(deps: McpDeps): McpServer {
+function buildServer(c: Context<AppEnv>, deps: McpDeps): McpServer {
   const server = new McpServer({ name: "wazoo", version: "0.1.0" });
 
   server.registerTool(
@@ -95,7 +60,7 @@ function buildServer(deps: McpDeps): McpServer {
     "wazoo_get_provenance",
     {
       description:
-        "Look up when a subject’s current facts were written or removed, by which API key and from what source. Facts without a recorded event omit the writer and time.",
+        "Look up when a subject’s current facts were written or removed, by which API key and from what source. Facts without a recorded event omit the writer and time. Deleted facts return nothing.",
       inputSchema: provenanceInput,
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
@@ -112,7 +77,7 @@ function buildServer(deps: McpDeps): McpServer {
     "wazoo_list_worlds",
     {
       description: "List all worlds accessible to the authenticated user",
-      inputSchema: z.object({}),
+      inputSchema: z.strictObject({}),
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
     async () => {
@@ -124,9 +89,45 @@ function buildServer(deps: McpDeps): McpServer {
     },
   );
 
+  if (c.get("auth").scope.split(/\s+/).includes("worlds.write")) {
+    registerWriteTools(server, c, deps);
+  }
   return server;
 }
 
+/**
+ * registerMcpRoute registers the Streamable HTTP MCP endpoint at /mcp.
+ *
+ * The server uses the caller's bearer platform token (requireAuth in
+ * src/index.ts). Every world-scoped call is bound to the caller's own
+ * worlds (memory#73 / #159).
+ *
+ * - Before contacting worlds-api for an existing world, resolve worldId
+ *   against the control-plane `worlds` table for the authenticated user.
+ *   An unowned world looks the same as a missing world.
+ * - Mint a credential per call through the same namespace path as
+ *   /v1/worlds/{id}/auth/tokens. Bind it to the user UID and world ID,
+ *   then revoke it after use. There is no process-wide WORLDS_TOKEN.
+ *   Creation uses a namespace credential until the new world has an ID
+ *   and its initial schema has been imported.
+ * - Serve wazoo_list_worlds from the control plane so a broad data-plane
+ *   credential cannot list another user's worlds.
+ *
+ * Read tools require worlds.read.
+ * - wazoo_search_worlds performs keyword search with optional semantic search.
+ * - wazoo_sparql_query runs a SPARQL query against a world.
+ * - wazoo_get_provenance reads the history of current facts.
+ * - wazoo_list_worlds lists the authenticated user's accessible worlds.
+ *
+ * Write tools also require worlds.write.
+ * - wazoo_create_world previews creation with an optional description and schema.
+ * - wazoo_update_quad previews adding or replacing a fact.
+ * - wazoo_confirm applies a preview using a single-use, five-minute token.
+ *
+ * Delete tools also require worlds.delete, which no token has by default.
+ * - wazoo_delete_quad previews removing an exact fact.
+ * - wazoo_delete_world previews soft deletion of a world.
+ */
 export function registerMcpRoute(app: OpenAPIHono<AppEnv>) {
   app.all("/mcp", (c: Context<AppEnv>) => {
     // requireAuth middleware normally populates this; keep the in-route check
@@ -144,7 +145,7 @@ export function registerMcpRoute(app: OpenAPIHono<AppEnv>) {
     }
     const userUid: string = auth.userUid;
     const handler = createMcpHandler(() =>
-      buildServer({
+      buildServer(c, {
         env: c.env,
         userUid,
         waitUntil: (promise: Promise<unknown>) =>

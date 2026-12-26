@@ -118,6 +118,24 @@ CREATE TABLE IF NOT EXISTS rate_limit_entries (
   reset_at_ms INTEGER NOT NULL
 );
 
+-- Apply before enabling MCP writes. Only the token digest is stored.
+CREATE TABLE IF NOT EXISTS mcp_changes (
+  token_hash TEXT PRIMARY KEY NOT NULL,
+  user_uid TEXT NOT NULL REFERENCES users(uid) ON DELETE CASCADE,
+  client_uid TEXT NOT NULL,
+  world_id TEXT,
+  payload TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER,
+  applied_at INTEGER,
+  source TEXT NOT NULL DEFAULT 'mcp'
+);
+CREATE INDEX IF NOT EXISTS mcp_expiry ON mcp_changes(expires_at) WHERE used_at IS NULL;
+CREATE TABLE IF NOT EXISTS mcp_world_descriptions (
+  world_id TEXT PRIMARY KEY NOT NULL REFERENCES worlds(world_id) ON DELETE CASCADE,
+  description TEXT NOT NULL
+);
+
 -- One row per started Cloudflare sign-in. It has no Cloudflare token or code.
 -- code_verifier is useless without the code and our client secret.
 CREATE TABLE IF NOT EXISTS cloudflare_sign_ins (

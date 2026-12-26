@@ -75,13 +75,16 @@ export async function quotaStatus(
   return { state: "OK", usagePercent, limitQuantity };
 }
 
+/** worldLimitMessage says how many worlds an account can have, and what makes room. */
+export function worldLimitMessage({ limitQuantity }: QuotaStatus): string {
+  return limitQuantity === 1
+    ? "Your account can have 1 World. Delete it to make room for another."
+    : `Your account can have ${limitQuantity} Worlds. Delete one to make room for another.`;
+}
+
 /** worldLimitError refuses one more world, saying what makes room for it. */
 export function worldLimitError(c: Context<AppEnv>, quota: QuotaStatus) {
-  const message =
-    quota.limitQuantity === 1
-      ? "Your account can have 1 World. Delete it to make room for another."
-      : `Your account can have ${quota.limitQuantity} Worlds. Delete one to make room for another.`;
-  return quotaError(c, message, {
+  return quotaError(c, worldLimitMessage(quota), {
     ...quota,
     state: "THROTTLED",
     reason: "MAX_WORLDS_EXCEEDED",

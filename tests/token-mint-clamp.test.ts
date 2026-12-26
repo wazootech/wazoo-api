@@ -101,6 +101,33 @@ describe("token minting is clamped to the presenting token (memory#67)", () => {
     expect(res.status).toBe(201);
   });
 
+  it("grants worlds.delete only when named, by a caller with worlds.write", async () => {
+    const scopeOf = (name: string) =>
+      env.DB.prepare("SELECT scope FROM platform_api_tokens WHERE name = ?")
+        .bind(name)
+        .first<{ scope: string }>();
+    const scope = "worlds.read worlds.write worlds.delete";
+    const writer = await mint({
+      tokenName: "d1",
+      scope: "users.write worlds.read worlds.write",
+    });
+    const named = await post(writer, { tokenName: "opted-in", scope });
+    expect(named.status).toBe(201);
+    expect((await scopeOf("opted-in"))?.scope).toBe(scope);
+    expect((await post(writer, { tokenName: "plain" })).status).toBe(201);
+    expect((await scopeOf("plain"))?.scope).toBe("worlds.read worlds.write");
+
+    const reader = await mint({
+      tokenName: "d2",
+      scope: "users.write worlds.read",
+    });
+    const denied = await post(reader, {
+      tokenName: "no",
+      scope: "worlds.read worlds.delete",
+    });
+    expect(denied.status).toBe(403);
+  });
+
   it("narrows omitted scope to what the caller holds", async () => {
     const t = await mint({ tokenName: "n3", scope: "users.write worlds.read" });
     const res = await post(t, { tokenName: "dflt" });

@@ -1,25 +1,19 @@
-import { confirmActiveGrant } from "./world-key-revocation";
+import { callWorld } from "./mcp-call";
+import { purgeExpired } from "./mcp-tokens";
 import type { AppEnv } from "../env";
-import { db, first } from "./db";
-import {
-  createApiKey,
-  deleteApiKey,
-  type ProvenanceRequest,
-  type SearchRequest,
+import { db } from "./db";
+import type {
+  ProvenanceRequest,
+  SearchRequest,
 } from "@wazootech/worlds-client";
-import {
-  worldsApiBase,
-  worldsAdminClient,
-  worldsApiErrorDetail,
-} from "./worlds-client";
-import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
 
 /**
  * World-scoped tool backends for the /mcp route (wazoo-api#159).
  *
- * Every world-scoped call resolves worldId against the control-plane
- * `worlds` table for the authenticated user before any data-plane call
+ * Every world-scoped call goes through callWorld, which resolves worldId
+ * against the control-plane `worlds` table for the authenticated user before
+ * any data-plane call
  * (same predicate as /v1/worlds/{worldId}; not-owned looks like
  * not-found). Data-plane credentials are minted per call through the
  * same namespace path as /v1/worlds/{id}/auth/tokens (namespace = user
@@ -32,102 +26,6 @@ export interface McpDeps {
   env: AppEnv["Bindings"];
   userUid: string;
   waitUntil: (promise: Promise<unknown>) => void;
-}
-
-async function ownedWorld(
-  env: AppEnv["Bindings"],
-  userUid: string,
-  worldId: string,
-): Promise<WorldRow | null> {
-  // Same predicate as /v1/worlds/{worldId} (worlds/shared.ts worldForUser):
-  // every worlds query carries user_uid; a valid worldId alone grants nothing.
-  return first<WorldRow>(
-    db(env)
-      .prepare("SELECT * FROM worlds WHERE user_uid = ? AND world_id = ?")
-      .bind(userUid, worldId),
-  );
-}
-
-/**
- * scopedWorldCredential mints a one-time, read-only data-plane key bound to the
- * caller's namespace and the (already ownership-checked) world. The tools only
- * read, and /mcp asks for no more than `worlds.read`, so the key must not be
- * able to write.
- */
-async function scopedWorldCredential(
-  deps: McpDeps,
-  worldId: string,
-): Promise<{ token: string; uid?: string }> {
-  const grant = {
-    namespace: deps.userUid,
-    worldId,
-    name: "mcp",
-    scopes: ["data:read" as const],
-    ttlSeconds: INTERNAL_WORLD_KEY_TTL_SECONDS,
-  };
-  const res = await createApiKey({
-    client: worldsAdminClient(deps.env),
-    body: grant,
-  });
-  if (res.error || !res.data?.token) {
-    throw worldsApiToolError(res, "Failed to mint a world-scoped credential");
-  }
-  await confirmActiveGrant(deps.env, deps.userUid, worldId, res.data.uid);
-  return { token: res.data.token, uid: res.data.uid };
-}
-
-function revoke(deps: McpDeps, keyUid: string) {
-  return deleteApiKey({
-    client: worldsAdminClient(deps.env),
-    path: { keyId: keyUid },
-  }).then(
-    () => undefined,
-    () => undefined,
-  );
-}
-
-/** Runs one data-plane call, then revokes its key whether or not it worked. */
-async function callWorld(
-  deps: McpDeps,
-  worldId: string,
-  route: "search" | "sparql" | "provenance",
-  body: unknown,
-): Promise<unknown> {
-  const world = await ownedWorld(deps.env, deps.userUid, worldId);
-  if (world?.state !== "active") throw new Error("World not found");
-  const key = await scopedWorldCredential(deps, worldId);
-  try {
-    const res = await fetch(
-      `${worldsApiBase(deps.env)}/worlds/${encodeURIComponent(worldId)}/${route}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${key.token}`,
-        },
-        body: JSON.stringify(body),
-      },
-    );
-    if (!res.ok) {
-      throw worldsApiToolError(
-        { error: await res.json().catch(() => null), response: res },
-        "Query failed",
-      );
-    }
-    return await res.json();
-  } finally {
-    if (key.uid) deps.waitUntil(revoke(deps, key.uid));
-  }
-}
-
-interface WorldsApiFailure {
-  error?: unknown;
-  response?: Response;
-}
-
-function worldsApiToolError(res: WorldsApiFailure, fallback: string): Error {
-  const detail = worldsApiErrorDetail(res);
-  return new Error(`${fallback}: ${detail.code} ${detail.message}`);
 }
 
 /** SearchArgs selects the owned world for a Worlds API search. */
@@ -158,17 +56,35 @@ export async function runProvenance(
   deps: McpDeps,
   { worldId, ...body }: ProvenanceRequest & { worldId: string },
 ) {
-  return callWorld(deps, worldId, "provenance", body);
+  try {
+    return await callWorld(deps, worldId, "provenance", body);
+  } catch (error) {
+    // The Worlds API suggests a PATCH that platform callers cannot send.
+    if (String(error).includes("PROVENANCE_NOT_ENABLED")) {
+      throw new Error(
+        "PROVENANCE_NOT_ENABLED: Provenance is off for this world. Turn on Recording on the world's Provenance page at https://console.wazoo.dev. Changes made while it is off are never recorded.",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
 }
 
 export async function runListWorlds(deps: McpDeps): Promise<unknown> {
+  // Cleanup must not fail a read; the next call tries again.
+  await purgeExpired(deps.env).catch(() => undefined);
   // Control-plane list, scoped to the caller (memory#159): the data-plane
   // GET /worlds with a broad key would list every user's worlds.
   const rows = await db(deps.env)
     .prepare(
-      "SELECT * FROM worlds WHERE user_uid = ? AND state != 'deleted' ORDER BY create_time DESC",
+      "SELECT w.*,d.description FROM worlds w LEFT JOIN mcp_world_descriptions d USING(world_id) WHERE user_uid = ? AND state != 'deleted' ORDER BY create_time DESC",
     )
     .bind(deps.userUid)
     .all<WorldRow>();
-  return { worlds: (rows.results ?? []).map(worldResource) };
+  return {
+    worlds: (rows.results ?? []).map((row) => ({
+      ...worldResource(row),
+      ...(row.description ? { description: row.description } : {}),
+    })),
+  };
 }

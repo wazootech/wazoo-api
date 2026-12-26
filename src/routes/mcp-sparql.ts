@@ -22,7 +22,7 @@ Each triple pattern is read on its own, using only the constants written in it. 
 - After QUERY_TIMEOUT or QUERY_TOO_LARGE, add a constant or split the query. Do not resend it.`;
 
 /** sparqlQueryInput is the world and the query that wazoo_sparql_query runs. */
-export const sparqlQueryInput = z.object({
+export const sparqlQueryInput = z.strictObject({
   worldId: worldIdSchema.describe("World ID to query"),
   query: z.string().describe("SPARQL query string"),
 });
