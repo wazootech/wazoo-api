@@ -10,7 +10,8 @@ import {
 import {
   worldsApiBase,
   worldsAdminClient,
-  worldsApiErrorDetail,
+  worldsApiToolError,
+  type WorldAnswer,
 } from "./worlds-client";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
@@ -86,12 +87,6 @@ function revoke(deps: McpDeps, keyUid: string) {
   );
 }
 
-/** WorldAnswer is a data-plane answer, and whether it leaves out results. */
-interface WorldAnswer {
-  body: unknown;
-  truncated: boolean;
-}
-
 /** Runs one data-plane call, then revokes its key whether or not it worked. */
 async function askWorld(
   deps: McpDeps,
@@ -134,16 +129,6 @@ async function callWorld(
   ...args: Parameters<typeof askWorld>
 ): Promise<unknown> {
   return (await askWorld(...args)).body;
-}
-
-interface WorldsApiFailure {
-  error?: unknown;
-  response?: Response;
-}
-
-function worldsApiToolError(res: WorldsApiFailure, fallback: string): Error {
-  const detail = worldsApiErrorDetail(res);
-  return new Error(`${fallback}: ${detail.code} ${detail.message}`);
 }
 
 /** SearchArgs selects the owned world for a Worlds API search. */
