@@ -18,8 +18,15 @@ Each triple pattern is read on its own, using only the constants written in it. 
 - Do not send a path with a variable at both ends. It starts at every item in the world and can time out, also with + or *. In place of ?a ex:reportsTo+ ?b, send ?a ex:reportsTo ?b and follow the links yourself.
 - For missing facts, use MINUS with a shared variable: ?task a ex:Task MINUS { ?task ex:due ?due }. Keep patterns that belong together in one MINUS. NOT EXISTS reads the whole world.
 - Only the default graph is searched unless you write GRAPH <name>. GRAPH ?g reads the whole world: use it once, to find the graph.
-- LIMIT and COUNT do not reduce what is read. At most 1,000 rows come back, with no warning. If you need more, COUNT first, then page with ORDER BY, LIMIT and OFFSET.
+- LIMIT and COUNT do not reduce what is read. At most 1,000 rows come back. If there are more, a second text after the JSON says so. Then narrow the query, or page with LIMIT, OFFSET and an ORDER BY that gives each row its own place, such as all selected variables.
 - After QUERY_TIMEOUT or QUERY_TOO_LARGE, add a constant or split the query. Do not resend it.`;
+
+/**
+ * SPARQL_TRUNCATED_NOTICE follows the JSON when worlds-api left out results. It
+ * is a text of its own, so that the first text stays the JSON clients parse.
+ */
+export const SPARQL_TRUNCATED_NOTICE =
+  "INCOMPLETE: this query has more rows than the ones returned. Do not treat them as the whole answer. Narrow the query, or read every row in pages: use LIMIT 1000, OFFSET 0 and an ORDER BY that gives each row its own place, such as all selected variables. Raise OFFSET by 1000 until a page has fewer than 1,000 rows.";
 
 /** sparqlQueryInput is the world and the query that wazoo_sparql_query runs. */
 export const sparqlQueryInput = z.object({
