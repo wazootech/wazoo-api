@@ -60,3 +60,18 @@ export function worldsApiError(result: {
 }): string {
   return worldsApiErrorDetail(result).message;
 }
+
+/** worldsApiToolError keeps the worlds-api error code for MCP callers. */
+export function worldsApiToolError(
+  result: { error?: unknown; response?: Response },
+  fallback: string,
+): Error {
+  const detail = worldsApiErrorDetail(result);
+  return new Error(`${fallback}: ${detail.code} ${detail.message}`);
+}
+
+/** WorldAnswer is a worlds-api answer, and whether it leaves out results. */
+export interface WorldAnswer {
+  body: unknown;
+  truncated: boolean;
+}

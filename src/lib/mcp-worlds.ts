@@ -10,7 +10,8 @@ import {
 import {
   worldsApiBase,
   worldsAdminClient,
-  worldsApiErrorDetail,
+  worldsApiToolError,
+  type WorldAnswer,
 } from "./worlds-client";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
@@ -87,12 +88,12 @@ function revoke(deps: McpDeps, keyUid: string) {
 }
 
 /** Runs one data-plane call, then revokes its key whether or not it worked. */
-async function callWorld(
+async function askWorld(
   deps: McpDeps,
   worldId: string,
   route: "search" | "sparql" | "provenance",
   body: unknown,
-): Promise<unknown> {
+): Promise<WorldAnswer> {
   const world = await ownedWorld(deps.env, deps.userUid, worldId);
   if (world?.state !== "active") throw new Error("World not found");
   const key = await scopedWorldCredential(deps, worldId);
@@ -114,20 +115,20 @@ async function callWorld(
         "Query failed",
       );
     }
-    return await res.json();
+    return {
+      body: await res.json(),
+      truncated: res.headers.get("X-Results-Truncated") === "true",
+    };
   } finally {
     if (key.uid) deps.waitUntil(revoke(deps, key.uid));
   }
 }
 
-interface WorldsApiFailure {
-  error?: unknown;
-  response?: Response;
-}
-
-function worldsApiToolError(res: WorldsApiFailure, fallback: string): Error {
-  const detail = worldsApiErrorDetail(res);
-  return new Error(`${fallback}: ${detail.code} ${detail.message}`);
+/** callWorld is askWorld for the routes that never report missing results. */
+async function callWorld(
+  ...args: Parameters<typeof askWorld>
+): Promise<unknown> {
+  return (await askWorld(...args)).body;
 }
 
 /** SearchArgs selects the owned world for a Worlds API search. */
@@ -146,11 +147,12 @@ export async function runSearchWorlds(
   });
 }
 
+/** runSparqlQuery queries an owned world and says if results were left out. */
 export async function runSparqlQuery(
   deps: McpDeps,
   args: { worldId: string; query: string },
-): Promise<unknown> {
-  return callWorld(deps, args.worldId, "sparql", { query: args.query });
+): Promise<WorldAnswer> {
+  return askWorld(deps, args.worldId, "sparql", { query: args.query });
 }
 
 /** runProvenance reads recorded events for a subject in an owned world. */
