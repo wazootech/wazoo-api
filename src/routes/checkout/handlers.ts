@@ -4,16 +4,17 @@ import { requireScope, resolveUser, respond } from "../../lib/http";
 import { userPlan } from "../../lib/plans";
 import { stripePost } from "../../lib/stripe";
 import { checkoutRoute, portalRoute } from "./routes";
-import { notConfigured, consoleUrl, billingRow } from "./shared";
+import {
+  billingRow,
+  checkoutSettings,
+  consoleUrl,
+  notConfigured,
+} from "./shared";
 
 export function registerCheckoutRoutes(app: OpenAPIHono<AppEnv>) {
   app.openapi(checkoutRoute, async (c) => {
     requireScope(c, "users.write");
     const user = await resolveUser(c);
-    const base = consoleUrl(c);
-    if (!c.env.STRIPE_SECRET_KEY || !c.env.STRIPE_PRICE_ID || !base) {
-      return notConfigured(c);
-    }
     const row = await billingRow(c, user.uid);
     if (!row) return notConfigured(c);
 
@@ -34,12 +35,15 @@ export function registerCheckoutRoutes(app: OpenAPIHono<AppEnv>) {
       );
     }
 
+    const settings = checkoutSettings(c);
+    if (!settings) return notConfigured(c);
+    const { price, base } = settings;
     const session = await stripePost<{ url?: string }>(
       c.env,
       "/v1/checkout/sessions",
       {
         mode: "subscription",
-        line_items: [{ price: c.env.STRIPE_PRICE_ID, quantity: 1 }],
+        line_items: [{ price, quantity: 1 }],
         client_reference_id: user.uid,
         // Reuse the Stripe customer when there is one, so a returning user does
         // not create a duplicate; otherwise let Stripe create it from the email.

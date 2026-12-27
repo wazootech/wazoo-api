@@ -12,6 +12,8 @@ export type Bindings = {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_ID?: string;
+  /** "true" lets people start a Pro checkout. Existing plans don't need it. */
+  PRO_CHECKOUT_ENABLED?: string;
   /** Console origin Stripe returns the user to. Unset turns checkout off. */
   CONSOLE_URL?: string;
   RESEND_API_KEY?: string;
@@ -55,6 +57,7 @@ export function bindingsFromProcessEnv(): Bindings {
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "STRIPE_PRICE_ID",
+    "PRO_CHECKOUT_ENABLED",
     "CONSOLE_URL",
     "RESEND_API_KEY",
     "OTP_FROM_ADDRESS",
