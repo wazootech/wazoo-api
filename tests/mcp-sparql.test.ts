@@ -79,6 +79,9 @@ it("gives agents the query rules that keep results right", async () => {
 
 it("adds nothing to a complete answer", async () => {
   expect(await query(answer)).toEqual({ content: [json] });
+  expect(await query(answer, { "X-Results-Truncated": "false" })).toEqual({
+    content: [json],
+  });
 });
 
 it("says after the unchanged JSON that rows are missing, and what to do", async () => {
