@@ -85,6 +85,13 @@ Optional Stripe variables:
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRICE_ID`
 
+`PRO_CHECKOUT_ENABLED` in `wrangler.toml` decides whether people on the Free plan
+can start a Pro checkout. Only the text `"true"` allows it. It is `"false"` during
+the alpha, because paid plans are not available yet. The API then reports
+`checkoutAvailable: false`, so the Console shows no upgrade button. People who
+already pay keep their plan and can manage or cancel it, and Stripe's webhooks
+still work. To open paid plans, set it to `"true"` and merge.
+
 ## How many worlds an account can have
 
 Accounts created since `WORLD_LIMIT_SINCE` can have `NEW_ACCOUNT_MAX_WORLDS`
