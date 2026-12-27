@@ -27,6 +27,8 @@ describe("the ways back to an active world (wazoo-api#248)", () => {
   let remote: Record<string, "active" | "deleted">;
   let calls: string[];
   let loseReply: boolean;
+  /** Runs when a restore arrives. */
+  let beforeRestore: () => Promise<void> | void;
   /** How worlds-api refuses a restore. */
   let refusal: { status: number; error: object } | undefined;
   /** The 404s of worlds-api, for a restore and for a read. */
@@ -37,14 +39,15 @@ describe("the ways back to an active world (wazoo-api#248)", () => {
     db.exec(sql);
     db.close();
   }
-  function stateOf(n: number) {
+  function read(n: number) {
     const db = new DatabaseSync((h.env.DB as TestD1).path);
     const row = db
-      .prepare("SELECT state FROM worlds WHERE world_id = ?")
-      .get(id(n)) as { state: string };
+      .prepare("SELECT state, purge_status FROM worlds WHERE world_id = ?")
+      .get(id(n)) as { state: string; purge_status: string };
     db.close();
-    return row.state;
+    return row;
   }
+  const stateOf = (n: number) => read(n).state;
   function seed(n: number, state: string, inWorldsApi = state) {
     remote[id(n)] = inWorldsApi === "deleted" ? "deleted" : "active";
     run(
@@ -77,6 +80,7 @@ describe("the ways back to an active world (wazoo-api#248)", () => {
     remote = {};
     calls = [];
     loseReply = false;
+    beforeRestore = () => {};
     refusal = undefined;
     notFound = {
       restore: json404("Deleted world not found"),
@@ -84,12 +88,13 @@ describe("the ways back to an active world (wazoo-api#248)", () => {
     };
     h.env.NEW_ACCOUNT_MAX_WORLDS = "1";
     h.env.WORLD_LIMIT_SINCE = "2000-01-01T00:00:00Z";
-    h.worldsApiMock.mockImplementation((input, init) => {
+    h.worldsApiMock.mockImplementation(async (input, init) => {
       const { method, url } = requestFromCall(input, init);
       const [, world = "", action = ""] =
         /worlds\/([^/]+)\/?(.*)$/.exec(url) ?? [];
       calls.push(`${method} ${action}`.trim());
       if (action === "undelete") {
+        await beforeRestore();
         if (refusal) return Response.json(refusal, { status: refusal.status });
         if (remote[world] !== "deleted") return notFound.restore();
         remote[world] = "active";
@@ -133,6 +138,96 @@ describe("the ways back to an active world (wazoo-api#248)", () => {
       "FAILED_PRECONDITION",
     ]);
     expect(stateOf(1)).toBe("deleted");
+  });
+
+  /** The statement that marks a world active here before its restore. */
+  const hold = "SET purge_status = ?, update_time = ?";
+  /** Runs `change` just before the first statement that contains `sql`. */
+  function before(sql: string, change: () => void) {
+    const d1 = h.env.DB as TestD1;
+    const prepare = d1.prepare.bind(d1);
+    const spy = vi.spyOn(d1, "prepare").mockImplementation((text) => {
+      if (text.includes(sql)) {
+        spy.mockRestore();
+        change();
+      }
+      return prepare(text);
+    });
+  }
+
+  it("counts a restore of a world that is recorded as deleted just before it", async () => {
+    const record = () =>
+      run(
+        `UPDATE worlds SET state = 'deleted', purge_status = 'pending', update_time = '2026-12-26T00:00:00.000Z' WHERE world_id = '${id(1)}'`,
+      );
+    seed(1, "active", "deleted");
+    before(hold, record);
+    expect(await restore(1)).toEqual([200, undefined]);
+    expect(stateOf(1)).toBe("active");
+
+    // Its place was free, and someone took it.
+    run("DELETE FROM worlds");
+    seed(1, "active", "deleted");
+    before(hold, () => {
+      record();
+      seed(2, "active");
+    });
+    expect(await restore(1)).toEqual([429, "RESOURCE_EXHAUSTED"]);
+    expect(remote[id(1)]).toBe("deleted");
+  });
+
+  it("asks to try again when the world changed otherwise", async () => {
+    seed(1, "active", "deleted");
+    before(hold, () =>
+      run("UPDATE worlds SET update_time = '2026-12-26T00:00:00.000Z'"),
+    );
+    expect(await restore(1)).toEqual([409, "WORLD_BUSY"]);
+    expect(remote[id(1)]).toBe("deleted");
+  });
+
+  it("refuses a delete or a second restore while a restore runs", async () => {
+    seed(1, "deleted");
+    const busy = [409, "WORLD_BUSY"];
+    beforeRestore = async () => {
+      expect(await call("DELETE", id(1))).toEqual(busy);
+      expect(await restore(1)).toEqual(busy);
+    };
+    expect(await restore(1)).toEqual([200, undefined]);
+    expect(calls.filter((c) => /DELETE|undelete/.test(c))).toHaveLength(1);
+    expect(await call("DELETE", id(1))).toEqual([200, undefined]);
+    expect(stateOf(1)).toBe("deleted");
+  });
+
+  it("says so when a restore starts during a delete", async () => {
+    seed(1, "active");
+    before("SELECT world_id, state", () =>
+      run(
+        `UPDATE worlds SET purge_status = 'restoring', update_time = '${new Date().toISOString()}'`,
+      ),
+    );
+    expect(await call("DELETE", id(1))).toEqual([409, "WORLD_BUSY"]);
+  });
+
+  it.each([
+    [200, "active"],
+    [502, "deleted"],
+  ])(
+    "ends a restore of a world renamed meanwhile: %s",
+    async (status, state) => {
+      seed(1, "deleted");
+      if (status === 502) refusal = { status: 500, error: {} };
+      beforeRestore = () => run("UPDATE worlds SET update_time = '2999'");
+      expect((await restore(1))[0]).toBe(status);
+      expect(read(1)).toEqual({ state, purge_status: "none" });
+    },
+  );
+
+  it("keeps a suspension that arrives while a restore fails", async () => {
+    seed(1, "deleted");
+    refusal = { status: 500, error: { code: "INTERNAL" } };
+    beforeRestore = () => run("UPDATE worlds SET state = 'suspended'");
+    expect((await restore(1))[0]).toBe(502);
+    expect(read(1)).toEqual({ state: "suspended", purge_status: "none" });
   });
 
   it("restores a world when the reply of worlds-api was lost", async () => {

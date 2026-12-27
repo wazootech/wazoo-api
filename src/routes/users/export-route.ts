@@ -45,6 +45,12 @@ export const exportRoute = createRoute({
                 description:
                   "The database and the Worker's address that Wazoo stored for each Cloudflare account that was ever connected.",
               }),
+            cloudflareDatabaseCopies: z
+              .array(z.object({ id: z.string(), name: z.string() }))
+              .openapi({
+                description:
+                  "Copies of the Wazoo database that Wazoo stored after a sign-in at Cloudflare found them while the original was gone or empty. Empty when none are stored.",
+              }),
             worlds: z.array(
               z.object({
                 id: z.string(),

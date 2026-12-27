@@ -18,7 +18,8 @@ export const DEFAULT_PLAN: PlanName = "free";
 /**
  * Daily rows written per plan. A stored quad costs about 13 rows, or about 18 if
  * its object is text, and long text costs more. With inference on, an asserted
- * quad costs about 13 more, and so does each quad inferred from it. These are
+ * quad costs about 13 more, and so does each quad inferred from it. Provenance
+ * costs about 2 for each quad written or removed. These are
  * placeholders pending the owner's numbers; override per deployment with
  * PLAN_FREE_DAILY_ROW_WRITES and PLAN_PRO_DAILY_ROW_WRITES.
  */

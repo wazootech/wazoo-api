@@ -1,13 +1,15 @@
 import type { Bindings } from "../env";
 import { isTableMissing } from "./cloudflare/sign-ins";
 import { db, now } from "./db";
+import { ERASE_NAME } from "./deleted-worlds";
 
 /** How long a user is told that an access may still be open. */
 const NOTE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * NAMES_KEPT_BEFORE leaves the worlds alone whose restore time ended before this
- * job came. Erasing their names too is a decision of its own.
+ * job came. Erasing their names too is a decision of its own. It does not hold for
+ * ERASE_NAME: worlds-api may tell us only later that such a time was earlier.
  */
 export const NAMES_KEPT_BEFORE = "2027-01-01T00:00:00.000Z";
 
@@ -36,8 +38,9 @@ export async function cleanUpPrivateData(env: Bindings): Promise<void> {
     notesUntil,
   ).catch(unlessMissing);
   await run(
-    "UPDATE worlds SET display_name = world_id WHERE state = 'deleted' AND expire_time >= ? AND expire_time <= ? AND display_name != world_id",
+    "UPDATE worlds SET display_name = world_id WHERE state = 'deleted' AND (expire_time >= ? OR purge_status = ?) AND expire_time <= ? AND display_name != world_id",
     NAMES_KEPT_BEFORE,
+    ERASE_NAME,
     time,
   );
 }

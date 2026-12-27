@@ -26,6 +26,10 @@ export type ConnectionRow = {
 /** Database is one that we made in the user's account. */
 export type Database = { id: string; name: string };
 
+/** copiesIn returns the copies that we stored, whatever the problem is now. */
+export const copiesIn = (row: ConnectionRow): Database[] =>
+  JSON.parse(row.database_copies) as Database[];
+
 /** ResourcesRow is what we created in one Cloudflare account. */
 export type ResourcesRow = {
   account_id: string;

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { recordDeletion } from "../src/lib/deleted-worlds";
 import { NAMES_KEPT_BEFORE } from "../src/lib/privacy-cleanup";
 import { ACCOUNT_A, ACCOUNT_B, reply } from "./helpers/cloudflare-fake";
 import { CLOUDFLARE } from "./helpers/cloudflare-harness";
@@ -102,6 +103,38 @@ describe("what a user is told and what is erased", () => {
     h.run("DROP TABLE cloudflare_sign_ins; DROP TABLE cloudflare_open_access");
     await hourly();
     expect((await s.status()).accessUnconfirmedTime).toBeNull();
+  });
+
+  it("erases the name also when worlds-api corrects its restore time to an earlier one", async () => {
+    const world = (id: string) =>
+      h.rows<{ world_id: string; update_time: string; purge_status: string }>(
+        `SELECT * FROM worlds WHERE world_id = '${id}'`,
+      )[0]!;
+    const start = Date.parse(NAMES_KEPT_BEFORE);
+    const day = 24 * HOUR_MS;
+    const correct = async (id: string, expires: number) => {
+      h.run(`INSERT INTO worlds (world_id, user_uid, display_name, state, expire_time)
+        VALUES ('${id}', '${h.user.uid}', 'Quokka', 'deleted', '2999-01-01T00:00:00.000Z')`);
+      const deleteTime = new Date(expires - 30 * day).toISOString();
+      const expireTime = new Date(expires).toISOString();
+      const dates = { deleteTime, expireTime };
+      await recordDeletion(h.env, h.user.uid, world(id), dates);
+    };
+    await correct("w_over", start - 20 * day);
+    await correct("w_soon", start - day);
+    const names = () =>
+      h
+        .rows<{ n: string }>(
+          "SELECT display_name AS n FROM worlds ORDER BY world_id",
+        )
+        .map(({ n }) => n);
+    vi.useFakeTimers({ now: start - 2 * day, toFake: ["Date"] });
+    await hourly();
+    expect(names()).toEqual(["w_over", "Quokka"]);
+    vi.setSystemTime(start);
+    await hourly();
+    vi.useRealTimers();
+    expect(names()).toEqual(["w_over", "w_soon"]);
   });
 
   it("erases the name of a deleted world after its restore time", async () => {
