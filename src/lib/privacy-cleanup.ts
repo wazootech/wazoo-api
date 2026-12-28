@@ -13,15 +13,19 @@ const NOTE_MS = 30 * 24 * 60 * 60 * 1000;
  */
 export const NAMES_KEPT_BEFORE = "2027-01-01T00:00:00.000Z";
 
+/** The most limit entries that one run deletes. The next run deletes more. */
+export const MAX_LIMITS_DELETED = 10_000;
+
 /**
  * cleanUpPrivateData deletes sign-ins that nobody finished, old notes of an
  * access, and the names of worlds that can't be restored any more, for which
- * their ID takes its place.
+ * their ID takes its place. It also deletes the entries of rate limits that
+ * ended, whose keys can hold an IP address, a hash of an email or a user ID.
  */
 export async function cleanUpPrivateData(env: Bindings): Promise<void> {
   const time = now();
   const notesUntil = new Date(Date.now() - NOTE_MS).toISOString();
-  const run = (sql: string, ...values: string[]) =>
+  const run = (sql: string, ...values: (string | number)[]) =>
     db(env)
       .prepare(sql)
       .bind(...values)
@@ -42,5 +46,12 @@ export async function cleanUpPrivateData(env: Bindings): Promise<void> {
     NAMES_KEPT_BEFORE,
     ERASE_NAME,
     time,
+  );
+  // As in rateLimit, an entry still counts in the millisecond that it ends. One
+  // that ended counts as no entry there, so deleting it changes no limit.
+  await run(
+    "DELETE FROM rate_limit_entries WHERE key IN (SELECT key FROM rate_limit_entries WHERE reset_at_ms < ? LIMIT ?)",
+    Date.now(),
+    MAX_LIMITS_DELETED,
   );
 }
