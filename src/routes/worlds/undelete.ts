@@ -2,14 +2,15 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { db, first, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
+import { isRestoring } from "../../lib/deleted-worlds";
 import {
   holdPlatformSuspension,
   requireNoPlatformSuspension,
 } from "../../lib/platform-suspension";
-import { isRestoring } from "../../lib/deleted-worlds";
-import { quotaStatus, worldLimitError } from "../../lib/quota";
+import { quotaStatus } from "../../lib/quota";
 import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
+import { worldLimitError } from "../../lib/world-limit-error";
 import {
   claimRestore,
   endRestore,
