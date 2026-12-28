@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bindings } from "../src/env";
 import { deleteWorkosUser, findWorkosUser } from "../src/lib/workos-users";
+import { findSignInRecord } from "../src/routes/users/sign-in-record";
 import { FakeWorkos, page, user, WORKOS_KEY } from "./helpers/workos-fake";
 
 const EMAIL = "ada+wazoo@example.com";
@@ -136,4 +137,15 @@ describe("deleteWorkosUser", () => {
     await deleteWorkosUser(env, ID);
     expect(redirect).toBe("manual");
   });
+});
+
+it("asks WorkOS nothing when another request already deleted the account", async () => {
+  const first = async () => null;
+  const DB = { prepare: () => ({ bind: () => ({ first }) }) };
+  const found = await findSignInRecord(
+    { env: { ...env, DB } } as never,
+    "gone",
+  );
+  expect(found).toEqual({ id: null });
+  expect(workos.calls).toEqual([]);
 });

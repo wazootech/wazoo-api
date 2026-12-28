@@ -29,16 +29,15 @@ const user = (id: string, email: string, last_sign_in_at?: string) => ({
   last_sign_in_at,
 });
 
+const exported = (emails: unknown[], success = true) => [
+  { success, results: emails.map((email) => ({ email })) },
+];
+
 /** Runs the script with a fake WorkOS that serves two users at a time. */
-async function compare(emails: unknown[], users: object[], status = 200) {
+async function compare(accountsJson: unknown, users: unknown[], status = 200) {
   const accounts = join(dir, "accounts.json");
   const output = join(dir, "candidates.json");
-  writeFileSync(
-    accounts,
-    JSON.stringify([
-      { success: true, results: emails.map((email) => ({ email })) },
-    ]),
-  );
+  writeFileSync(accounts, JSON.stringify(accountsJson));
   const fake = join(dir, "fake.mjs");
   writeFileSync(
     fake,
@@ -50,7 +49,7 @@ async function compare(emails: unknown[], users: object[], status = 200) {
       const end = start + 2;
       const after = end < users.length ? String(end) : null;
       return Response.json(
-        { data: users.slice(start, end), list_metadata: { after } },
+        users.length ? { data: users.slice(start, end), list_metadata: { after } } : {},
         { status: ${status} },
       );
     };`,
@@ -71,6 +70,7 @@ async function compare(emails: unknown[], users: object[], status = 200) {
   };
 }
 
+const ada = exported(["ada@example.com"]);
 const users = [
   user("user_1", "ada@example.com"),
   user("user_2", "gone@example.com", LONG_AGO),
@@ -78,7 +78,10 @@ const users = [
 ];
 
 it("lists users without an account, and names nobody", async () => {
-  const { failed, text, file } = await compare([" Ada@Example.com"], users);
+  const { failed, text, file } = await compare(
+    exported([" Ada@Example.com"]),
+    users,
+  );
   expect(failed).toBe(false);
   expect(JSON.parse(file ?? "")).toEqual([
     { id: "user_2", createdAt: LONG_AGO, lastSignInAt: LONG_AGO },
@@ -90,19 +93,34 @@ it("lists users without an account, and names nobody", async () => {
 });
 
 it("does not replace an earlier list", async () => {
-  await compare(["ada@example.com"], users);
-  const again = await compare(["ada@example.com"], users);
+  await compare(ada, users);
+  const again = await compare(ada, users);
   expect(again.failed).toBe(true);
   expect(again.text).toContain("EEXIST");
 });
 
-it.each<[string, unknown[], object[], number, string]>([
-  ["no accounts", [], users, 200, "has no list of emails"],
-  ["an account without an email", [null], users, 200, "no list of emails"],
-  ["another environment", ["x@example.com"], users, 200, "another environment"],
-  ["a failed page", ["ada@example.com"], users, 403, "WorkOS answered 403"],
-])("lists nobody with %s", async (_, emails, all, status, message) => {
-  const { failed, text, file } = await compare(emails, all, status);
+it.each<[string, unknown, object[], number, string]>([
+  ["an empty export", exported([]), users, 200, "no list of emails"],
+  [
+    "a failed export",
+    exported(["ada@example.com"], false),
+    users,
+    200,
+    "emails",
+  ],
+  ["another file", {}, users, 200, "TypeError"],
+  [
+    "an account without an email",
+    exported(["ada@example.com", null]),
+    users,
+    200,
+    "no list of emails",
+  ],
+  ["another environment", exported(["x@a.test"]), users, 200, "environment"],
+  ["a failed page", ada, users, 403, "WorkOS answered 403"],
+  ["a page without users", ada, [], 200, "unexpected answer"],
+])("lists nobody with %s", async (_, accounts, all, status, message) => {
+  const { failed, text, file } = await compare(accounts, all, status);
   expect(failed).toBe(true);
   expect(text).toContain(message);
   expect(file).toBeNull();
