@@ -37,7 +37,7 @@ export const finishSignInRoute = createRoute({
   operationId: "finishCloudflareSignIn",
   summary: "Finish a Cloudflare sign-in and set up the connection",
   description:
-    "Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. The answer can also have the state DATABASE_CHANGED, or `oldWorkers` that are left. If the request is dropped, `getCloudflareConnection` says how it went: SETTING_UP lasts 2 minutes at most. After an answer was lost, it lasts that long even when the setup already failed. Wazoo's access to the Cloudflare account ends when the setup ends, also after an error; `accessNotice` says when that could not be confirmed. Any error can be tried again with a new sign-in, without duplicates, but a limit of the Cloudflare plan has to be over first.",
+    "Creates or updates the database, the search index if allowed, and the small Worker. This can take over a minute. The answer can also have the state DATABASE_CHANGED, `oldWorkers` that are left, or CLOUDFLARE_WORKER_UPDATING in `problem` when the Worker from before an update still answered after a minute. If the request is dropped, `getCloudflareConnection` says how it went: SETTING_UP lasts 2 minutes at most. After an answer was lost, it lasts that long even when the setup already failed. Wazoo's access to the Cloudflare account ends when the setup ends, also after an error; `accessNotice` says when that could not be confirmed. Any error can be tried again with a new sign-in, without duplicates, but a limit of the Cloudflare plan has to be over first.",
   "x-mint": { metadata: { title: "Finish Cloudflare sign-in" } },
   request: { body: jsonBody(FinishSignInBodySchema) },
   responses: {

@@ -35,9 +35,13 @@ export type Prepared = {
     file: string;
     content: string;
     sha256: string;
+    version: string;
     compatibilityDate: string;
   };
 };
+
+/** Uploaded is what a Worker says about itself once it is the one we uploaded. */
+export type Uploaded = { version: string; vectors: boolean };
 
 /** Our code for each worlds-api code that says something about the user's side. */
 const CODES: Record<string, ConnectErrorCode> = {
