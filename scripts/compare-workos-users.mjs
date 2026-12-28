@@ -4,9 +4,14 @@
  * Lists WorkOS users that have no Wazoo account, for a person to check.
  * Read-only: it sends GET requests to WorkOS and deletes nothing.
  *
- * A listed user is only a candidate. It can be a deleted account from before
- * account deletion covered WorkOS, or someone who signed in at WorkOS but never
- * finished signing up.
+ * A listed user is only a candidate. It can be:
+ *   - a deleted account from before account deletion covered WorkOS;
+ *   - someone who signed in at WorkOS but never finished signing up, or finished
+ *     after the export;
+ *   - someone with an account, whose email was changed at WorkOS.
+ *
+ * So check a recent `lastSignInAt` with care, and compare the email that the
+ * dashboard shows with a fresh list of our accounts before deleting anyone.
  *
  *   1. Export our emails. The file holds personal data: delete it afterwards.
  *      npx wrangler d1 execute wazoo-api --remote --json \
@@ -20,7 +25,8 @@
  *   WORKOS_API_KEY   the key of wazoo-api
  *
  * Someone who was active at WorkOS after the export is not listed, because they
- * can have signed up since.
+ * can have signed up since. The time of the export is the file's modification
+ * time, so don't edit or copy the file.
  */
 
 import { readFile, stat, writeFile } from "node:fs/promises";
@@ -85,6 +91,11 @@ console.log(`${matched} WorkOS users have an account`);
 if (matched === 0)
   throw new Error(
     "No WorkOS user has an account. The key is probably for another environment.",
+  );
+
+if (without.length > matched)
+  console.warn(
+    "Warning: most WorkOS users have no account. Check that the export is the whole production database.",
   );
 
 const candidates = without

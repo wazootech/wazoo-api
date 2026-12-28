@@ -61,7 +61,7 @@ async function compare(accountsJson: unknown, users: unknown[], status = 200) {
     ["--import", pathToFileURL(fake).href, ...args],
     { env: { PATH, SystemRoot, WORKOS_API_KEY: KEY } },
   ).then(
-    ({ stdout }) => ({ failed: false, text: stdout }),
+    ({ stdout, stderr }) => ({ failed: false, text: stdout + stderr }),
     (error: { stderr: string }) => ({ failed: true, text: error.stderr }),
   );
   return {
@@ -75,6 +75,7 @@ const users = [
   user("user_1", "ada@example.com"),
   user("user_2", "gone@example.com", LONG_AGO),
   user("user_3", "new@example.com", LATER),
+  { ...user("user_4", "newer@example.com"), created_at: LATER },
 ];
 
 it("lists users without an account, and names nobody", async () => {
@@ -86,10 +87,17 @@ it("lists users without an account, and names nobody", async () => {
   expect(JSON.parse(file ?? "")).toEqual([
     { id: "user_2", createdAt: LONG_AGO, lastSignInAt: LONG_AGO },
   ]);
-  expect(text).toContain("1 accounts, 3 WorkOS users");
-  expect(text).toContain("1 were active since the export");
+  expect(text).toContain("1 accounts, 4 WorkOS users");
+  expect(text).toContain("2 were active since the export");
   expect(text + file).not.toContain("@");
   expect(text).not.toContain("user_");
+});
+
+it("warns when most users have no account, and only then", async () => {
+  const warning = "most WorkOS users have no account";
+  expect((await compare(ada, users)).text).toContain(warning);
+  rmSync(join(dir, "candidates.json"));
+  expect((await compare(ada, users.slice(0, 2))).text).not.toContain(warning);
 });
 
 it("does not replace an earlier list", async () => {

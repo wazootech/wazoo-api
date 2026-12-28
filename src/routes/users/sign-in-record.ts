@@ -25,7 +25,12 @@ export async function findSignInRecord(
   // Another request finished the deletion.
   if (!user) return { id: null };
   const found = await findWorkosUser(c.env, user.email);
-  if (found.ok) return { id: found.id };
+  if (found.ok) {
+    // Many of these mean that the key is for another WorkOS environment.
+    if (!found.id)
+      console.warn("account deletion: WorkOS has no user with this email");
+    return { id: found.id };
+  }
   return refuse(
     c,
     `could not find the WorkOS user (${found.reason})`,
@@ -56,6 +61,6 @@ export async function deleteSignInRecord(
   return refuse(
     c,
     `could not delete the WorkOS user (${deleted.reason})`,
-    "Your worlds were marked for deletion, but we could not confirm that your sign-in record was deleted, so your account still exists. Please try again in a few minutes. If it keeps failing, contact us at https://wazoo.dev/meet.",
+    "Your worlds were marked for deletion and any subscription was canceled, but we could not confirm that your sign-in record was deleted, so your account still exists. Please try again in a few minutes. If it keeps failing, contact us at https://wazoo.dev/meet.",
   );
 }

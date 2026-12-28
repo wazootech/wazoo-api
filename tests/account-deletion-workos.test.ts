@@ -138,6 +138,7 @@ describe("deleting an account deletes the WorkOS user", () => {
     expect(workos.calls).toEqual([`GET ${EMAIL}`, `DELETE ${ID}`]);
     expect([...workos.users.keys()]).toEqual(["user_01BOB"]);
     expect(steps).toEqual(["api.stripe.com", "localhost", "api.workos.com"]);
+    expect(logged).toEqual([]);
     expect(account(ada.uid)).toBeUndefined();
   });
 
@@ -155,6 +156,7 @@ describe("deleting an account deletes the WorkOS user", () => {
     const ada = await signIn();
     expect((await deleteAccount(ada)).status).toBe(204);
     expect(workos.calls).toEqual([`GET ${EMAIL}`]);
+    expect(logged).toEqual([expect.stringMatching(/^[^@]*no user[^@]*$/)]);
     expect(account(ada.uid)).toBeUndefined();
   });
 
