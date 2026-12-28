@@ -130,10 +130,23 @@ the default. Worlds in a user's own Cloudflare account do not count.
 Reading embedding provider credentials requires `users.write`. The list and
 detail endpoints expose a fingerprint and the last four characters of the key.
 
-Account deletion cancels Stripe billing first to avoid charging a deleted user.
-If the Worlds API then fails, new world creation stays blocked. The plan can
-still show Pro until Stripe delivers its webhook. Retry deletion. A missing
-Stripe subscription counts as canceled.
+`DELETE /v1/users/me` deletes an account in this order:
+
+1. Find the person's WorkOS user by email. WorkOS must answer with exactly one
+   user with that email, or none.
+1. Cancel Stripe billing, to avoid charging a deleted user. A missing
+   subscription counts as canceled.
+1. Mark the worlds deleted. New worlds stay blocked from here on.
+1. Delete the WorkOS user. One that is already gone counts as deleted.
+1. Delete our row. It holds the only copy of the email that step 1 needs.
+
+A failed step stops the deletion with an error, and the person can retry. Until
+Stripe delivers its webhook, the plan can still show Pro. Without
+`WORKOS_API_KEY`, as on previews, nobody can delete an account.
+
+To find WorkOS users whose account was deleted before step 4 existed, see
+[`scripts/compare-workos-users.mjs`](scripts/compare-workos-users.mjs). It
+deletes nothing.
 
 ## Health checks
 

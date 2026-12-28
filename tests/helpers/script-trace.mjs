@@ -18,7 +18,9 @@ globalThis.fetch = async (input, init = {}) => {
   const extras = [init.redirect, init.signal && "timeout"].filter(Boolean);
   appendFileSync(
     process.env.SCRIPT_TRACE,
-    [method, url.href, headers, init.body, ...extras].filter(Boolean).join(" ") + "\n",
+    [method, url.href, headers, init.body, ...extras]
+      .filter(Boolean)
+      .join(" ") + "\n",
   );
   const fault = faults[`${method} ${url.host}${url.pathname}`];
   if (fault === 0) throw new TypeError("fetch failed");
