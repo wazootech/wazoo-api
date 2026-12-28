@@ -10,8 +10,10 @@
  *     after the export;
  *   - someone with an account, whose email was changed at WorkOS.
  *
- * So check a recent `lastSignInAt` with care, and compare the email that the
- * dashboard shows with a fresh list of our accounts before deleting anyone.
+ * Before deleting anyone, compare the email that the dashboard shows with a fresh
+ * list of our accounts. That does not find someone whose email was changed at
+ * WorkOS, so ask everyone with a recent `lastSignInAt` first. When unsure, delete
+ * nobody.
  *
  *   1. Export our emails. The file holds personal data: delete it afterwards.
  *      npx wrangler d1 execute wazoo-api --remote --json \
