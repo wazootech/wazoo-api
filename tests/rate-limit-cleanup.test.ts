@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { MAX_LIMITS_DELETED } from "../src/lib/privacy-cleanup";
+import { ENDED_LIMITS } from "../src/lib/ended-limits";
 import { rateLimit } from "../src/lib/ratelimit";
 import { api, useWorldsHarness } from "./helpers/worlds-harness";
 
@@ -65,16 +65,38 @@ it("keeps blocking someone over a limit that has not ended", async () => {
 });
 
 it("deletes a limited number in one run, and the rest in the next", async () => {
+  const most = ENDED_LIMITS.atOnce * ENDED_LIMITS.statements;
   await h.env.DB.prepare(
     `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i <= ?)
      INSERT INTO rate_limit_entries (key, reset_at_ms) SELECT 'old:' || i, 1 FROM n`,
   )
-    .bind(MAX_LIMITS_DELETED)
+    .bind(most)
     .run();
   await rateLimit(h.env, "new", 1, HOUR_MS);
-  expect(await keys()).toHaveLength(MAX_LIMITS_DELETED + 2);
+  expect(await keys()).toHaveLength(most + 2);
   await hourlyAt(0);
   expect(await keys()).toHaveLength(2);
   await hourlyAt(0);
   expect(await keys()).toEqual(["new"]);
+});
+
+it("deletes once when little ended, also when another job fails", async () => {
+  await rateLimit(h.env, "old", 1, 1);
+  const original = h.env.DB.prepare.bind(h.env.DB);
+  let deletes = 0;
+  const prepare = vi.spyOn(h.env.DB, "prepare").mockImplementation((sql) => {
+    if (sql.startsWith("UPDATE worlds")) throw new Error("busy");
+    const statement = original(sql);
+    if (!sql.startsWith("DELETE FROM rate_limit_entries")) return statement;
+    const bind: typeof statement.bind = (...values) => {
+      // db() also binds nothing, for statements that it doesn't run.
+      if (values.length) deletes++;
+      return statement.bind(...values);
+    };
+    return { ...statement, bind } as typeof statement;
+  });
+  await expect(hourlyAt(2)).rejects.toThrow("busy");
+  prepare.mockRestore();
+  expect(deletes).toBe(1);
+  expect(await keys()).toEqual([]);
 });

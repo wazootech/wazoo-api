@@ -280,4 +280,4 @@ automatic reset. Their 429 responses recommend a minimum 60-second backoff.
 Resolve the quota before retrying.
 
 An hourly job deletes the counters whose window has ended, because their keys
-hold IP addresses and hashes of emails.
+hold IP addresses, hashes of emails and user IDs.
