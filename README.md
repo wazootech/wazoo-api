@@ -278,3 +278,6 @@ reaches zero, wait for that window to end. On a verification 429, wait at
 least the number of seconds in `Retry-After`. World and usage quotas have no
 automatic reset. Their 429 responses recommend a minimum 60-second backoff.
 Resolve the quota before retrying.
+
+An hourly job deletes the counters whose window has ended, because their keys
+hold IP addresses, hashes of emails and user IDs.
