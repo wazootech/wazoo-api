@@ -81,6 +81,10 @@ export const CreateWorldBodySchema = z
     email: email.optional(),
     displayName: nonEmptyString,
     region: z.string().optional().default("auto"),
+    provenance: z.boolean().optional().openapi({
+      description:
+        "Whether the World records when each fact was written or removed, by which API key and from what source. When omitted, the default of the Worlds API applies.",
+    }),
   })
   .strict()
   .openapi("CreateWorldRequest", {

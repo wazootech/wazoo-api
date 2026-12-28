@@ -92,9 +92,8 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       res = await createWorld({
         client,
         auth: mintedKey.token,
-        body: {
-          displayName: world.displayName,
-        },
+        // Without provenance, the data plane's default applies.
+        body: { displayName: world.displayName, provenance: body.provenance },
       });
     } finally {
       if (mintedKey.uid) await revokeProvisioningKey(c.env, mintedKey.uid);

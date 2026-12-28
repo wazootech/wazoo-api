@@ -21,6 +21,8 @@ API_BASE_URL = "https://api.wazoo.dev"
 CONSOLE_URL = "https://console.wazoo.dev"
 WORLDS_API_URL = "https://data.wazoo.dev"
 WAZOO_ENV = "prod"
+# Whether people on the Free plan can start a Pro checkout. See README.md.
+PRO_CHECKOUT_ENABLED = "false"
 OTP_FROM_ADDRESS = "Wazoo <noreply@mail.wazoo.dev>"
 # Who hears that the database of worlds-api is filling up.
 ALERT_EMAIL = "ethan@wazoo.dev"

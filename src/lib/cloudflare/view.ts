@@ -4,6 +4,7 @@ import { connectErrorMessage } from "./errors";
 import { accessUnconfirmedTime } from "./open-access";
 import { status } from "./status";
 import {
+  copiesIn,
   databaseIn,
   isSettingUp,
   lostIn,
@@ -109,7 +110,7 @@ export async function connectionView(
       message: connectErrorMessage(problem),
       // Saved together with this problem, so they are never from an earlier one.
       ...(problem === "CLOUDFLARE_DATABASE_UNCLEAR" && {
-        databaseCopies: JSON.parse(row.database_copies) as Database[],
+        databaseCopies: copiesIn(row),
       }),
     },
     accountId: row.account_id,
