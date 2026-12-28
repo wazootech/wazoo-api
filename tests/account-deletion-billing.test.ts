@@ -16,6 +16,7 @@ import type { Bindings } from "../src/env";
 import { sha256Hex } from "../src/lib/crypto";
 
 import { createTestD1, type TestD1 } from "./helpers/d1-test-adapter";
+import { FakeWorkos, WORKOS_KEY } from "./helpers/workos-fake";
 
 const ADMIN_TOKEN = "wzp_test-admin-token";
 const STRIPE_KEY = "sk_test_fake_key";
@@ -90,6 +91,7 @@ describe("account deletion cancels the Stripe subscription", () => {
       WAZOO_ENV: "test",
       STRIPE_SECRET_KEY: STRIPE_KEY,
       STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+      WORKOS_API_KEY: WORKOS_KEY,
     };
   });
 
@@ -97,12 +99,15 @@ describe("account deletion cancels the Stripe subscription", () => {
     calls = [];
     worldsStatus = 200;
     stripeStatus = 200;
+    const workos = new FakeWorkos();
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const req =
           input instanceof Request ? input : new Request(String(input), init);
         const url = new URL(req.url);
+        const workosAnswer = await workos.answer(req);
+        if (workosAnswer) return workosAnswer;
         calls.push({
           host: url.hostname,
           method: req.method,
