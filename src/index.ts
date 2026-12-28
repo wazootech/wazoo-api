@@ -18,6 +18,7 @@ import { fillStorageIds } from "./lib/cloudflare/storage-ids";
 import { registerCloudflareRoutes } from "./routes/cloudflare";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
+import { deleteEndedLimits } from "./lib/ended-limits";
 import { runHourlyJobs } from "./lib/hourly-jobs";
 import { cleanUpPrivateData } from "./lib/privacy-cleanup";
 import { repeatSuspensions } from "./lib/repeat-suspensions";
@@ -109,6 +110,7 @@ export default Object.assign(app, {
       alertOnDatabaseSize,
       repeatSuspensions,
       cleanUpPrivateData,
+      deleteEndedLimits,
       finishGivenUp,
       fillStorageIds,
     ]),
