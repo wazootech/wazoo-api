@@ -1,0 +1,46 @@
+# Runs the console's user journeys against this pull request's code, with
+# stand-ins for every provider, so no account or secret is needed. The console
+# and worlds-api are taken from their main branches, which is what production runs.
+name: journeys
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The harness reads these during setup and again during the tests.
+      WAZOO_API_DIR: ../api
+      WORLDS_API_REF: main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: api
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: wazootech/wazoo-console
+          path: console
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: console/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: console/.node-version
+          cache: pnpm
+          cache-dependency-path: |
+            api/pnpm-lock.yaml
+            console/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: api
+      - run: pnpm install --frozen-lockfile
+        working-directory: console
+      - run: pnpm run journeys:setup
+        working-directory: console
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: console
+      - run: pnpm run test:journeys
+        working-directory: console
