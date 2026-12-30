@@ -1,0 +1,8 @@
+# Not deployed by CI. Deploy it once by hand: see real/README.md.
+name = "wazoo-e2e-mailbox"
+main = "worker.ts"
+compatibility_date = "2026-10-01"
+
+[[kv_namespaces]]
+binding = "MAIL"
+id = "replace-with-the-namespace-id"

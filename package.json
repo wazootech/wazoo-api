@@ -17,8 +17,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "format": "prettier \"src/**/*.ts\" \"tests/**/*.ts\" --write",
-    "format:check": "prettier \"src/**/*.ts\" \"tests/**/*.ts\" --check",
+    "format": "prettier \"src/**/*.ts\" \"tests/**/*.ts\" \"real/**/*.ts\" --write",
+    "format:check": "prettier \"src/**/*.ts\" \"tests/**/*.ts\" \"real/**/*.ts\" --check",
     "lint": "eslint . --max-warnings 0",
     "test:coverage": "vitest run --coverage"
   },
@@ -34,6 +34,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@cloudflare/workers-types": "^5.20260831.1",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.1.1",
