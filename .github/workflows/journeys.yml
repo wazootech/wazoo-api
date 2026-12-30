@@ -12,6 +12,10 @@ jobs:
   journeys:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The harness reads these during setup and again during the tests.
+      WAZOO_API_DIR: ../api
+      WORLDS_API_REF: main
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,9 +40,6 @@ jobs:
         working-directory: console
       - run: pnpm run journeys:setup
         working-directory: console
-        env:
-          WAZOO_API_DIR: ../api
-          WORLDS_API_REF: main
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: console
       - run: pnpm run test:journeys
