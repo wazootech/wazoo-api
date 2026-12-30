@@ -3,8 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { deleteAccount, request, signUp, type Send } from "../real/account";
-import { findCode } from "../real/mailbox";
+import {
+  deleteAccount,
+  ensureDeleted,
+  request,
+  signUp,
+  type Send,
+} from "../real/account";
 import app from "../src/index";
 import type { Bindings } from "../src/env";
 import { createTestD1 } from "./helpers/d1-test-adapter";
@@ -63,12 +68,28 @@ describe("the real-provider account flow, against the app", () => {
     expect((await me()).status).toBe(401);
   });
 
-  it("finds the code in the subject or body, not in the headers", () => {
-    const text = "Date: 100000\r\nMessage-ID: 222222\r\n\r\nUse 654321 now";
-    expect(findCode({ subject: "Sign in", text })).toBe("654321");
-    expect(findCode({ subject: "111111 is your code", text })).toBe("111111");
-    expect(findCode({ subject: "Hello", text: "A: 333333\n\nnone" })).toBe(
-      undefined,
+  it("cleans up after a failure, trying again when WorkOS does not answer", async () => {
+    workos.users.set("user_local2", "e2e-left@example.com");
+    const token = await signUp(
+      send,
+      async () => "123456",
+      "e2e-left@example.com",
+    );
+    let failures = 1;
+    workos.before = () =>
+      failures-- > 0 ? new Response("{}", { status: 500 }) : undefined;
+    await ensureDeleted(send, token, 0);
+    expect(workos.users.size).toBe(0);
+    const me = await send("/v1/users/me", request("GET", undefined, token));
+    expect(me.status).toBe(401);
+    // Already gone, so there is nothing to do.
+    await ensureDeleted(send, token, 0);
+  });
+
+  it("says so when the account could not be deleted", async () => {
+    const down: Send = async () => new Response("{}", { status: 503 });
+    await expect(ensureDeleted(down, "wzp_x", 0)).rejects.toThrow(
+      "was not deleted",
     );
   });
 });

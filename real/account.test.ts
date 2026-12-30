@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   deleteAccount,
+  ensureDeleted,
   expectJson,
   request,
   signUp,
@@ -19,7 +20,10 @@ const {
   ANTHROPIC_API_KEY: agentKey,
 } = process.env;
 
-const send: Send = (path, init) => fetch(API + path, init);
+/** Without a limit, one stuck request would use up the time to clean up. */
+const limited = (url: string, init: RequestInit) =>
+  fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
+const send: Send = (path, init) => limited(API + path, init);
 
 /** A new World holding one made-up word that a model can't guess. */
 async function worldWith(token: string, word: string) {
@@ -37,7 +41,7 @@ async function worldWith(token: string, word: string) {
   const key = (await expectJson<{ token: { token: string } }>(minted, 201))
     .token.token;
   const data = `<urn:e2e:lamp> <http://www.w3.org/2000/01/rdf-schema#label> "${word}" .`;
-  const imported = await fetch(
+  const imported = await limited(
     `${DATA}/worlds/${world.id}/import`,
     request("POST", { data, contentType: "application/n-triples" }, key),
   );
@@ -45,29 +49,33 @@ async function worldWith(token: string, word: string) {
   return world.id;
 }
 
-describe.skipIf(!url || !secret || !domain)("a real new account", () => {
+describe.skipIf(!url)("a real new account", () => {
   it("signs up by email, serves an agent and is deleted", async () => {
-    const email = `e2e-${randomUUID()}@${domain}`;
-    const token = await signUp(send, mailbox(url!, secret!), email);
-    try {
-      expect(
-        (await send("/v1/users/me", request("GET", undefined, token))).ok,
-      ).toBe(true);
-      if (agentKey) {
-        const word = `zorble${randomUUID().slice(0, 8)}`;
-        const world = await worldWith(token, word);
-        const { answer, tools } = await askAgent(
-          `${API}/mcp`,
-          token,
-          `In the world ${world}, what is the label of <urn:e2e:lamp>? Answer with the label only.`,
-        );
-        expect(tools.length).toBeGreaterThan(0);
-        expect(answer).toContain(word);
-      }
-    } finally {
-      await deleteAccount(send, token);
+    // Skipping here would make a half-finished setup look like a pass.
+    if (!url || !secret || !domain) {
+      throw new Error("set E2E_MAILBOX_TOKEN and E2E_MAILBOX_DOMAIN too");
     }
-    const after = await send("/v1/users/me", request("GET", undefined, token));
-    expect(after.status).toBe(401);
+    const email = `e2e+${randomUUID()}@${domain}`;
+    const token = await signUp(send, mailbox(url, secret), email);
+    // Unlike `finally`, this also runs when the test runs out of time.
+    onTestFinished(() => ensureDeleted(send, token));
+
+    const me = () => send("/v1/users/me", request("GET", undefined, token));
+    expect((await me()).status).toBe(200);
+    if (agentKey) {
+      const word = `zorble${randomUUID().slice(0, 8)}`;
+      const world = await worldWith(token, word);
+      const { answer, tools } = await askAgent(
+        `${API}/mcp`,
+        token,
+        `In the world ${world}, what is the label of <urn:e2e:lamp>? Answer with the label only.`,
+      );
+      expect(tools.length).toBeGreaterThan(0);
+      expect(answer).toContain(word);
+    } else {
+      console.warn("ANTHROPIC_API_KEY is not set: the agent was not tested");
+    }
+    await deleteAccount(send, token);
+    expect((await me()).status).toBe(401);
   });
 });

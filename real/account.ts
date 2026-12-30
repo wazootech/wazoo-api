@@ -62,3 +62,27 @@ export async function deleteAccount(send: Send, token: string): Promise<void> {
   );
   if (!done.ok) throw new Error(`deletion answered ${done.status}`);
 }
+
+/**
+ * ensureDeleted deletes the account unless it is already gone, which its token
+ * being refused shows. It tries again when a provider does not answer.
+ */
+export async function ensureDeleted(
+  send: Send,
+  token: string,
+  pauseMs = 5_000,
+): Promise<void> {
+  let failure: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((done) => setTimeout(done, pauseMs));
+    try {
+      const me = await send("/v1/users/me", request("GET", undefined, token));
+      if (me.status === 401) return;
+      await deleteAccount(send, token);
+      return;
+    } catch (error) {
+      failure = error;
+    }
+  }
+  throw new Error("the test account was not deleted", { cause: failure });
+}
