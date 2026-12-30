@@ -215,6 +215,9 @@ importers:
       globals:
         specifier: ^17.13.0
         version: 17.13.0
+      postal-mime:
+        specifier: ^4.3.1
+        version: 4.3.1
       prettier:
         specifier: ^3.9.5
         version: 3.9.5
@@ -1429,6 +1432,10 @@ packages:
 
   postal-mime@2.7.4:
     resolution: {integrity: sha512-0WdnFQYUrPGGTFu1uOqD2s7omwua8xaeYGdO6rb88oD5yJ/4pPHDA4sdWqfD8wQVfCny563n/HQS7zTFft+f/g==}
+
+  postal-mime@4.3.1:
+    resolution: {integrity: sha512-O254tjdWcKUUEtZ6M0/PlXnxIoPMjDMfOnxiKS6Ag8/BPqPQUFuZ7O6HJRG8/0fItz6pZH5pwL/2w28osfe2fQ==}
+    engines: {node: '>=20'}
 
   postcss@8.5.20:
     resolution: {integrity: sha512-lW616l85ucIQL+FocMmL7pQFPqBmwejrCMg+iPxyImlrANNJG9NHq/RkyCZopDhd8C3LA03PHRJDjkbGu8vvug==}
@@ -2720,6 +2727,8 @@ snapshots:
   picomatch@4.0.5: {}
 
   postal-mime@2.7.4: {}
+
+  postal-mime@4.3.1: {}
 
   postcss@8.5.20:
     dependencies:

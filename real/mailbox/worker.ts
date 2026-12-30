@@ -16,36 +16,43 @@ type Env = {
 
 type Email = {
   to: string;
-  headers: Headers;
   raw: ReadableStream;
+  rawSize: number;
   setReject(reason: string): void;
 };
 
+/** The addresses the test makes: `e2e+<uuid>@<domain>`. */
+const TEST_ADDRESS = /^e2e\+[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}@/;
+/** Far more than a sign-in email needs. */
+const MAX_BYTES = 256 * 1024;
+
+async function digest(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).join();
+}
+
 const worker = {
   async email(message: Email, env: Env): Promise<void> {
-    // Only the test's own addresses are ever stored.
-    if (!message.to.startsWith("e2e-"))
-      return message.setReject("Unknown user");
-    const subject = message.headers.get("subject") ?? "";
-    const text = await new Response(message.raw).text();
-    await env.MAIL.put(
-      message.to.toLowerCase(),
-      JSON.stringify({ subject, text }),
-      { expirationTtl: 600 },
-    );
+    const address = message.to.toLowerCase();
+    if (!TEST_ADDRESS.test(address)) return message.setReject("Unknown user");
+    if (message.rawSize > MAX_BYTES) return message.setReject("Too large");
+    const raw = await new Response(message.raw).text();
+    await env.MAIL.put(address, raw, { expirationTtl: 600 });
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {
-    const allowed = `Bearer ${env.MAILBOX_TOKEN}`;
-    if (
-      !env.MAILBOX_TOKEN ||
-      request.headers.get("authorization") !== allowed
-    ) {
-      return new Response(null, { status: 401 });
-    }
+    if (!env.MAILBOX_TOKEN) return new Response(null, { status: 401 });
+    // Digests, so that the time this takes says nothing about the token.
+    const [given, wanted] = await Promise.all([
+      digest(request.headers.get("authorization") ?? ""),
+      digest(`Bearer ${env.MAILBOX_TOKEN}`),
+    ]);
+    if (given !== wanted) return new Response(null, { status: 401 });
     const address = new URL(request.url).searchParams.get("address") ?? "";
-    const found = await env.MAIL.get(address.toLowerCase());
-    return found ? new Response(found) : new Response(null, { status: 404 });
+    const found = address && (await env.MAIL.get(address.toLowerCase()));
+    return found
+      ? new Response(found, { headers: { "content-type": "text/plain" } })
+      : new Response(null, { status: 404 });
   },
 };
 
