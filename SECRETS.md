@@ -6,7 +6,8 @@ The canonical source for every runtime secret is the
 [Infisical](https://infisical.com) project `wazoo-n-jx-j`. That project's
 topology — its environments, folder layout, live inventory, the Cloudflare
 Worker syncs, and the rule for where a new secret goes — is recorded in the
-private ops home, `wazootech/ops` (`wiki/Infisical_(vault).md`); this file
+private company wiki, `wazootech/brain.wazoo.dev`
+(`wiki/Infisical_(Vault).md`); this file
 records only how wazoo-api consumes it.
 
 - There is no `dev` environment in the vault. Local development brings its own
@@ -83,7 +84,7 @@ dashboard.
 ## §5 — Provenance gaps
 
 Measured 2026-10-18. The Worker bindings were cleaned up in the folder
-migration (tracker [wazootech/memory#57](https://github.com/wazootech/memory/issues/57)):
+migration (tracker [wazootech/brain.wazoo.dev#57](https://github.com/wazootech/brain.wazoo.dev/issues/57)):
 `CLOUDFLARE_API_TOKEN` and `WORKOS_COOKIE_PASSWORD`, which this service never
 reads, were deleted from both Workers, and the console Workers lost their own
 unused bindings. One gap remains. `OTP_FROM_ADDRESS` is not a secret and is configured in
