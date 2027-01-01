@@ -9,16 +9,14 @@ const executionCtx = {
 } as unknown as ExecutionContext;
 
 describe("POST /v1/auth/workos-session (retired path)", () => {
-  it("308-redirects to /v1/auth/workos so method and body survive", async () => {
+  it("falls through to normal API authentication without redirecting", async () => {
     const res = await app.request(
       "/v1/auth/workos-session",
       { method: "POST", body: JSON.stringify({ email: "a@b.test" }) },
       env,
       executionCtx,
     );
-    expect(res.status).toBe(308);
-    expect(
-      new URL(res.headers.get("location") ?? "", "http://x").pathname,
-    ).toBe("/v1/auth/workos");
+    expect(res.status).toBe(401);
+    expect(res.headers.has("location")).toBe(false);
   });
 });

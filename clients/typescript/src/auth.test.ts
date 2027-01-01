@@ -3,7 +3,6 @@ import { test } from "node:test";
 import {
   client,
   createClient,
-  createWorkosSession,
   getHealth,
   login,
   type LoginRequest,
@@ -65,21 +64,6 @@ test("mintWorkosSession posts to /v1/auth/workos", async () => {
   const result = await mintWorkosSession({ body });
   assert.equal(result.data?.expiresAt, "2026-11-11T00:00:00Z");
   assert.equal(captured[0].url, "https://api.example.test/v1/auth/workos");
-});
-
-// Deprecated path: the API answers it with a 308 to /v1/auth/workos.
-test("createWorkosSession posts to /v1/auth/workos-session", async () => {
-  const { captured } = stubClient(
-    { token: "wzp_x", expiresAt: "2026-11-11T00:00:00Z" },
-    201,
-  );
-  const body: WorkosSessionRequest = { email: "a@example.com" };
-  const result = await createWorkosSession({ body });
-  assert.equal(result.data?.expiresAt, "2026-11-11T00:00:00Z");
-  assert.equal(
-    captured[0].url,
-    "https://api.example.test/v1/auth/workos-session",
-  );
 });
 
 // Deno reads `client` in a RequestInit as a Deno.HttpClient and rejects
