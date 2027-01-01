@@ -2,7 +2,7 @@ import { getWorld, undeleteWorld } from "@wazootech/worlds-client";
 import type { Bindings } from "../../env";
 import type { Database } from "../../lib/db";
 import { RESTORING } from "../../lib/deleted-worlds";
-import { roomForWorld, storageLocationOf } from "../../lib/storage-location";
+import { roomForWorld } from "../../lib/world-limit";
 import { worldsAdminClient } from "../../lib/worlds-client";
 import { restoreRefusal, type RestoreRefusal } from "./restore-refusal";
 import type { WorldRow } from "./shared";
@@ -23,11 +23,7 @@ export async function claimRestore(
   const room =
     maxWorlds === undefined
       ? undefined
-      : roomForWorld(
-          world.user_uid,
-          storageLocationOf(world.storage_location),
-          maxWorlds,
-        );
+      : roomForWorld(world.user_uid, maxWorlds);
   const { changes } = await database
     .prepare(
       "UPDATE worlds SET state = 'active', suspended_by_platform = 0, purge_status = ?, delete_time = NULL, expire_time = NULL, update_time = ? WHERE user_uid = ? AND world_id = ? AND state = 'deleted'" +

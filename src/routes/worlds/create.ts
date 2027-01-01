@@ -13,8 +13,6 @@ import { syncPlanBudget, userPlan } from "../../lib/plans";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
 import { worldId as worldIdSchema } from "../../lib/schemas";
-import { readStorageId } from "../../lib/storage-id";
-import { storageLocationOf } from "../../lib/storage-location";
 import { provisioningError } from "../../lib/world-provisioning-error";
 import { insertWorldRow } from "./insert";
 import { rollbackProvisioning, revokeProvisioningKey } from "./rollback";
@@ -37,7 +35,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       throw new HTTPException(409, { message: "Account deletion in progress" });
     const quota = await quotaStatus(c, user.uid);
     if (!isAdmin(c) && quota.state === "THROTTLED") {
-      return worldLimitError(c, quota, user.uid);
+      return worldLimitError(c, quota);
     }
 
     // Without this limit, someone could fill and delete worlds without end. So
@@ -108,12 +106,6 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       return failed("worlds-api did not return a canonical world ID");
     const canonicalWorldId = parsedWorld.data.id;
 
-    const storageLocation = storageLocationOf(parsedWorld.data.storageLocation);
-    const storageId =
-      storageLocation === "CLOUDFLARE"
-        ? await readStorageId(c.env, canonicalWorldId)
-        : undefined;
-
     // The count above is only a fast path. This conditional insert is the
     // atomic gate: it re-counts inside the same statement (wazoo-api#150).
     const inserted = await insertWorldRow(database, {
@@ -121,8 +113,6 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
       userUid: user.uid,
       displayName: world.displayName,
       region: world.region,
-      storageLocation,
-      storageId,
       now: world.now,
       maxWorlds: isAdmin(c) ? undefined : await maxWorldsOf(c, user.uid),
     });
@@ -136,11 +126,7 @@ export function registerCreateWorld(app: OpenAPIHono<AppEnv>) {
         throw new HTTPException(409, {
           message: "Account deletion in progress",
         });
-      return worldLimitError(
-        c,
-        await quotaStatus(c, user.uid, storageLocation ?? "WAZOO"),
-        user.uid,
-      );
+      return worldLimitError(c, await quotaStatus(c, user.uid));
     }
 
     if (isAdmin(c) && quota.state !== "OK" && quota.state !== "WARN") {

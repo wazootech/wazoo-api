@@ -85,6 +85,15 @@ first, then prod). Until it runs, new accounts fail with a 500; existing users
 can still sign in. A "duplicate column name" error means that statement is
 already applied. Existing users keep `NULL` and are never asked.
 
+## Connecting your own Cloudflare (removed)
+
+Connecting a Cloudflare account was removed on 2027-01-01
+([worlds-api#331](https://github.com/wazootech/worlds-api/issues/331#issuecomment-8240867725)).
+The `cloudflare_*` tables and `worlds.storage_location` and `worlds.storage_id` are
+left in existing databases, unused, and `schema.sql` no longer creates them. Deleting
+a user still deletes their rows. Skip the `cloudflare-*` and `world-storage-location`
+files below on a new database.
+
 ## 2026-12-23-cloudflare-connections.sql
 
 Adds `cloudflare_sign_ins`, `cloudflare_connections` and `cloudflare_resources`,

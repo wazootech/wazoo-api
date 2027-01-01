@@ -1,10 +1,6 @@
 import type { Bindings } from "../env";
-import { isTableMissing } from "./cloudflare/sign-ins";
 import { db, now } from "./db";
 import { ERASE_NAME } from "./deleted-worlds";
-
-/** How long a user is told that an access may still be open. */
-const NOTE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * NAMES_KEPT_BEFORE leaves the worlds alone whose restore time ended before this
@@ -14,33 +10,14 @@ const NOTE_MS = 30 * 24 * 60 * 60 * 1000;
 export const NAMES_KEPT_BEFORE = "2027-01-01T00:00:00.000Z";
 
 /**
- * cleanUpPrivateData deletes sign-ins that nobody finished, old notes of an
- * access, and the names of worlds that can't be restored any more, for which
- * their ID takes its place.
+ * cleanUpPrivateData deletes the names of worlds that can't be restored any
+ * more, for which their ID takes its place.
  */
 export async function cleanUpPrivateData(env: Bindings): Promise<void> {
-  const time = now();
-  const notesUntil = new Date(Date.now() - NOTE_MS).toISOString();
-  const run = (sql: string, ...values: string[]) =>
-    db(env)
-      .prepare(sql)
-      .bind(...values)
-      .run();
-  const unlessMissing = (error: unknown) => {
-    if (!isTableMissing(error)) throw error;
-  };
-  await run(
-    "DELETE FROM cloudflare_sign_ins WHERE expire_time <= ?",
-    time,
-  ).catch(unlessMissing);
-  await run(
-    "DELETE FROM cloudflare_open_access WHERE start_time <= ?",
-    notesUntil,
-  ).catch(unlessMissing);
-  await run(
-    "UPDATE worlds SET display_name = world_id WHERE state = 'deleted' AND (expire_time >= ? OR purge_status = ?) AND expire_time <= ? AND display_name != world_id",
-    NAMES_KEPT_BEFORE,
-    ERASE_NAME,
-    time,
-  );
+  await db(env)
+    .prepare(
+      "UPDATE worlds SET display_name = world_id WHERE state = 'deleted' AND (expire_time >= ? OR purge_status = ?) AND expire_time <= ? AND display_name != world_id",
+    )
+    .bind(NAMES_KEPT_BEFORE, ERASE_NAME, now())
+    .run();
 }
