@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { all, db } from "./db";
+import { syncDeletedWorlds } from "./deleted-worlds";
 import { respond } from "./http";
 import { MAX_WORLDS, maxWorldsOf } from "./world-limit";
 import {
@@ -29,6 +30,7 @@ async function worldUse(
   location?: StorageLocation,
 ) {
   const next = location ?? (await nextStorageLocation(c.env, userUid));
+  await syncDeletedWorlds(c.env, userUid);
   const { total, ours } = await worldCounts(db(c.env), userUid);
   const use = (quantity: number, limitQuantity: number) => ({
     quantity,
@@ -73,22 +75,6 @@ export async function quotaStatus(
     };
   }
   return { state: "OK", usagePercent, limitQuantity };
-}
-
-/** worldLimitMessage says how many worlds an account can have, and what makes room. */
-export function worldLimitMessage({ limitQuantity }: QuotaStatus): string {
-  return limitQuantity === 1
-    ? "Your account can have 1 World. Delete it to make room for another."
-    : `Your account can have ${limitQuantity} Worlds. Delete one to make room for another.`;
-}
-
-/** worldLimitError refuses one more world, saying what makes room for it. */
-export function worldLimitError(c: Context<AppEnv>, quota: QuotaStatus) {
-  return quotaError(c, worldLimitMessage(quota), {
-    ...quota,
-    state: "THROTTLED",
-    reason: "MAX_WORLDS_EXCEEDED",
-  });
 }
 
 export function quotaError(

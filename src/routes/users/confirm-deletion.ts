@@ -8,6 +8,7 @@ import { deleteNamespaceWorlds } from "@wazootech/worlds-client";
 import { worldsAdminClient } from "@/lib/worlds-client";
 import { setupRunning } from "./cloudflare";
 import { requireUserToken } from "./shared";
+import { deleteSignInRecord, findSignInRecord } from "./sign-in-record";
 
 import { confirmDeletionRoute } from "./confirm-deletion-route";
 
@@ -58,6 +59,9 @@ export function registerConfirmDeletion(app: OpenAPIHono<AppEnv>) {
     // A running setup could still give us a key after the account is gone.
     const running = await setupRunning(c, userUid);
     if (running) return running;
+
+    const signIn = await findSignInRecord(c, userUid);
+    if (signIn instanceof Response) return signIn;
 
     // Stop billing before anything is destroyed: a Pro user must never be
     // charged for an account that no longer exists. A failed cancel blocks the
@@ -120,6 +124,11 @@ export function registerConfirmDeletion(app: OpenAPIHono<AppEnv>) {
         502,
       );
     }
+
+    // Before our row goes, because the email in it is the only way to find the
+    // WorkOS user again on a retry.
+    const refused = await deleteSignInRecord(c, userUid, signIn.id);
+    if (refused) return refused;
 
     // Hard-delete the user. FK cascades remove their worlds mirror rows
     // (worlds.user_uid), platform tokens (platform_api_tokens.user_uid), and

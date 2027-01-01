@@ -1,11 +1,13 @@
-import { callWorld } from "./mcp-call";
+import { askWorld, callWorld } from "./mcp-call";
 import { purgeExpired } from "./mcp-tokens";
 import type { AppEnv } from "../env";
 import { db } from "./db";
+import { syncDeletedWorlds } from "./deleted-worlds";
 import type {
   ProvenanceRequest,
   SearchRequest,
 } from "@wazootech/worlds-client";
+import type { WorldAnswer } from "./worlds-client";
 import { worldResource, type WorldRow } from "../routes/worlds/shared";
 
 /**
@@ -44,11 +46,12 @@ export async function runSearchWorlds(
   });
 }
 
+/** runSparqlQuery queries an owned world and says if results were left out. */
 export async function runSparqlQuery(
   deps: McpDeps,
   args: { worldId: string; query: string },
-): Promise<unknown> {
-  return callWorld(deps, args.worldId, "sparql", { query: args.query });
+): Promise<WorldAnswer> {
+  return askWorld(deps, args.worldId, "sparql", { query: args.query });
 }
 
 /** runProvenance reads recorded events for a subject in an owned world. */
@@ -75,6 +78,7 @@ export async function runListWorlds(deps: McpDeps): Promise<unknown> {
   await purgeExpired(deps.env).catch(() => undefined);
   // Control-plane list, scoped to the caller (memory#159): the data-plane
   // GET /worlds with a broad key would list every user's worlds.
+  await syncDeletedWorlds(deps.env, deps.userUid);
   const rows = await db(deps.env)
     .prepare(
       "SELECT w.*,d.description FROM worlds w LEFT JOIN mcp_world_descriptions d USING(world_id) WHERE user_uid = ? AND state != 'deleted' ORDER BY create_time DESC",

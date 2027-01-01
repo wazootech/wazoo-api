@@ -7,7 +7,8 @@ import { recordAdminAudit } from "../../lib/audit";
 import { db, now } from "../../lib/db";
 import { isAdmin, requireScope, respond } from "../../lib/http";
 import { limitAccountStorage } from "../../lib/account-storage";
-import { quotaStatus, worldLimitError } from "../../lib/quota";
+import { quotaStatus } from "../../lib/quota";
+import { worldLimitError } from "../../lib/world-limit-error";
 import { isNewAccount, maxWorldsOf } from "../../lib/world-limit";
 import { createApiKey, createWorld } from "@wazootech/worlds-client";
 import { worldsAdminClient, worldsApiError } from "../../lib/worlds-client";
@@ -47,7 +48,7 @@ export async function provisionWorld(
     throw new HTTPException(409, { message: "Account deletion in progress" });
   const quota = await quotaStatus(c, user.uid);
   if (!isAdmin(c) && quota.state === "THROTTLED") {
-    return worldLimitError(c, quota);
+    return worldLimitError(c, quota, user.uid);
   }
 
   // Without this limit, someone could fill and delete worlds without end. So
@@ -94,7 +95,8 @@ export async function provisionWorld(
       auth: mintedKey.token,
       body: {
         displayName: world.displayName,
-        ...(initialize && { provenance: true }),
+        // Without provenance, the data plane's default applies.
+        provenance: initialize ? true : body.provenance,
       },
     });
     if (res.error) return provisioningError(c, res);
@@ -147,6 +149,7 @@ export async function provisionWorld(
     return worldLimitError(
       c,
       await quotaStatus(c, user.uid, storageLocation ?? "WAZOO"),
+      user.uid,
     );
   }
 

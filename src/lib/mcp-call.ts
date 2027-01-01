@@ -3,8 +3,12 @@ import { db, first } from "./db";
 import type { McpDeps } from "./mcp-worlds";
 import type { WorldRow } from "../routes/worlds/shared";
 import { createApiKey, deleteApiKey } from "@wazootech/worlds-client";
-import { worldsApiToolError } from "./mcp-result";
-import { worldsAdminClient, worldsApiBase } from "./worlds-client";
+import {
+  worldsAdminClient,
+  worldsApiBase,
+  worldsApiToolError,
+  type WorldAnswer,
+} from "./worlds-client";
 import { INTERNAL_WORLD_KEY_TTL_SECONDS } from "./world-token-policy";
 type Scope = "data:read" | "data:write";
 
@@ -42,16 +46,16 @@ function revoke(deps: McpDeps, keyUid: string) {
 }
 
 /**
- * callWorld runs one data-plane call, then revokes its key whether or not it
+ * askWorld runs one data-plane call, then revokes its key whether or not it
  * worked. No key is minted unless the caller owns the world and it is active.
  */
-export async function callWorld(
+export async function askWorld(
   deps: McpDeps,
   worldId: string,
   route: "search" | "sparql" | "provenance" | "mcp",
   body: unknown,
   scope: Scope = "data:read",
-): Promise<unknown> {
+): Promise<WorldAnswer> {
   // Same predicate as /v1/worlds/{worldId} (worlds/shared.ts worldForUser):
   // every worlds query carries user_uid; a valid worldId alone grants nothing.
   const world = await first<WorldRow>(
@@ -79,8 +83,18 @@ export async function callWorld(
         scope === "data:write" ? "Write failed" : "Query failed",
       );
     }
-    return await res.json();
+    return {
+      body: await res.json(),
+      truncated: res.headers.get("X-Results-Truncated") === "true",
+    };
   } finally {
     if (key.uid) deps.waitUntil(revoke(deps, key.uid));
   }
+}
+
+/** callWorld is askWorld for the routes that never report missing results. */
+export async function callWorld(
+  ...args: Parameters<typeof askWorld>
+): Promise<unknown> {
+  return (await askWorld(...args)).body;
 }

@@ -8,6 +8,7 @@ import type { Bindings } from "../../src/env";
 import type { CloudflareConnection } from "../../src/routes/cloudflare/schemas";
 import { CLIENT, FakeSignIn } from "./cloudflare-fake";
 import { createTestD1, type TestD1 } from "./d1-test-adapter";
+import { FakeWorkos, WORKOS_KEY } from "./workos-fake";
 
 const ADMIN_TOKEN = "wzp_test-admin-token";
 export const CLOUDFLARE = "/v1/users/me/cloudflare";
@@ -131,12 +132,14 @@ export function useCloudflareHarness(
       WORLDS_API_ADMIN_KEY: "test",
       WAZOO_PLATFORM_ADMIN_TOKEN: ADMIN_TOKEN,
       WAZOO_ENV: "test",
+      WORKOS_API_KEY: WORKOS_KEY,
       CONSOLE_URL: "https://console.wazoo.dev",
       CLOUDFLARE_CONNECT_ENABLED: "true",
       CLOUDFLARE_OAUTH_CLIENT_ID: CLIENT.id,
       CLOUDFLARE_OAUTH_CLIENT_SECRET: CLIENT.secret,
     };
     h.signIn = new FakeSignIn();
+    const workos = new FakeWorkos();
     h.waiting = [];
     h.logged = [];
     for (const level of ["log", "warn", "error"] as const) {
@@ -147,9 +150,9 @@ export function useCloudflareHarness(
     vi.stubGlobal("fetch", async (input: RequestInfo, init?: RequestInit) => {
       const req = new Request(input, init);
       const url = new URL(req.url);
-      return url.hostname === "dash.cloudflare.com"
-        ? h.signIn.handle(req, url.pathname)
-        : other(req, url);
+      if (url.hostname === "dash.cloudflare.com")
+        return h.signIn.handle(req, url.pathname);
+      return (await workos.answer(req)) ?? other(req, url);
     });
     h.user = await h.session("owner@example.com");
   });

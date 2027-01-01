@@ -18,6 +18,7 @@ import { fillStorageIds } from "./lib/cloudflare/storage-ids";
 import { registerCloudflareRoutes } from "./routes/cloudflare";
 import { corsOrigin } from "./lib/cors-origin";
 import { errorHandler, requireAuth } from "./lib/http";
+import { deleteEndedLimits } from "./lib/ended-limits";
 import { runHourlyJobs } from "./lib/hourly-jobs";
 import { cleanUpPrivateData } from "./lib/privacy-cleanup";
 import { repeatSuspensions } from "./lib/repeat-suspensions";
@@ -33,9 +34,18 @@ app.use(
       corsOrigin(origin, (c.env as AppEnv["Bindings"] | undefined)?.WAZOO_ENV),
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
+    exposeHeaders: ["RateLimit-Policy", "RateLimit", "Retry-After"],
     maxAge: 86400,
   }),
 );
+
+// Capacity quotas have no reset time. Advise a minimum backoff without
+// overriding a timed limiter's more precise retry interval.
+app.use("*", async (c, next) => {
+  await next();
+  if (c.res.status === 429 && !c.res.headers.has("Retry-After"))
+    c.header("Retry-After", "60");
+});
 
 app.onError(errorHandler);
 app.notFound((c) =>
@@ -100,6 +110,7 @@ export default Object.assign(app, {
       alertOnDatabaseSize,
       repeatSuspensions,
       cleanUpPrivateData,
+      deleteEndedLimits,
       finishGivenUp,
       fillStorageIds,
     ]),

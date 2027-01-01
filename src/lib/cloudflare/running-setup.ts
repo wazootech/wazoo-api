@@ -39,7 +39,12 @@ export async function startSetup(
       .run();
     if (changes === 0) throw new ConnectError("CLOUDFLARE_SETUP_INTERRUPTED");
   };
-  const save = (values: Partial<ConnectionRow>) => {
+  const save = (changes: Partial<ConnectionRow>) => {
+    const { problem } = changes;
+    // Copies belong to one problem. With any other result, their names go.
+    const isOver =
+      problem !== undefined && problem !== "CLOUDFLARE_DATABASE_UNCLEAR";
+    const values = isOver ? { ...changes, database_copies: "[]" } : changes;
     const columns = Object.keys(values).map((column) => `${column} = ?`);
     return write(
       `UPDATE cloudflare_connections SET ${columns.join(", ")} WHERE ${CURRENT}`,

@@ -1,10 +1,10 @@
 import { importWorld } from "@wazootech/worlds-client";
-import { worldsAdminClient } from "../lib/worlds-client";
-import { worldsApiToolError } from "../lib/mcp-result";
+import { worldsAdminClient, worldsApiToolError } from "../lib/worlds-client";
 import type { Context } from "hono";
 import * as z from "zod/v4";
 import type { AppEnv } from "../env";
-import { quotaStatus, worldLimitMessage } from "../lib/quota";
+import { quotaStatus } from "../lib/quota";
+import { worldLimitMessage } from "../lib/world-limit-error";
 import { isAdmin } from "../lib/http";
 import { applyDrop, saveDescription } from "./mcp-lifecycle";
 import { previewWorld, requireChangeScope } from "./mcp-preview";
@@ -32,7 +32,7 @@ export async function prepare(c: Ctx, deps: WriteDeps, input: Change) {
   if (input.kind === "create") {
     const quota = await quotaStatus(c, deps.userUid);
     if (!isAdmin(c) && quota.state === "THROTTLED")
-      throw new Error(worldLimitMessage(quota));
+      throw new Error(await worldLimitMessage(c.env, quota, deps.userUid));
     const added = shapes(input);
     if (JSON.stringify(input).length > 48000)
       throw new Error("Schema too large");

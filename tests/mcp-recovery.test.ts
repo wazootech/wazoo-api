@@ -80,6 +80,35 @@ it("finishes a stranded delete at preview without issuing a token", async () => 
   ).toEqual({ state: "deleted", delete_time: null, expire_time: null });
 });
 
+it("takes the dates of a stranded delete from worlds-api", async () => {
+  const { worldId } = await strand(() =>
+    Response.json(notFound, { status: 404 }),
+  );
+  const normal = h.worldsApiMock.getMockImplementation() as typeof fetch;
+  const dates = {
+    deleteTime: "2026-12-01T00:00:00.000Z",
+    expireTime: "2026-12-31T00:00:00.000Z",
+  };
+  h.worldsApiMock.mockImplementation(async (input, init) =>
+    requestFromCall(input, init).url.includes("/deleted-worlds")
+      ? Response.json({ worlds: [{ id: worldId, ...dates }] })
+      : normal(input, init),
+  );
+  await prepare("wazoo_delete_world", { worldId });
+  expect(
+    await h.env.DB.prepare(
+      "SELECT state,purge_status,delete_time,expire_time FROM worlds WHERE world_id=?",
+    )
+      .bind(worldId)
+      .first(),
+  ).toEqual({
+    state: "deleted",
+    purge_status: "erase_name",
+    delete_time: dates.deleteTime,
+    expire_time: dates.expireTime,
+  });
+});
+
 it.each([
   ["a 5xx", () => Response.json(notFound, { status: 503 })],
   ["an auth error", () => Response.json(notFound, { status: 401 })],

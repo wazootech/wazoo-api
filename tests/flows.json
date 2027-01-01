@@ -1,0 +1,211 @@
+[
+  {
+    "flow": "The service says it is up",
+    "routes": ["GET /health", "GET /ready"],
+    "tests": ["tests/health-readiness.test.ts"]
+  },
+  {
+    "flow": "Read the API's description",
+    "routes": ["GET /openapi.json"],
+    "tests": ["tests/openapi-doc.test.ts", "tests/storage-location.test.ts"]
+  },
+  {
+    "flow": "Sign up and sign in by email",
+    "routes": [
+      "POST /v1/auth/login",
+      "POST /v1/auth/verify",
+      "GET /v1/auth/countries"
+    ],
+    "tests": [
+      "tests/email-signup.test.ts",
+      "tests/signup-country.test.ts",
+      "tests/real-account-flow.test.ts"
+    ],
+    "journeys": ["sign-in"],
+    "needsPerson": "Whether the email really arrives is checked by real/account.test.ts, once its mailbox is set up."
+  },
+  {
+    "flow": "Sign in and out through the Console",
+    "routes": [
+      "POST /v1/auth/workos",
+      "POST /v1/auth/workos-session",
+      "POST /v1/auth/logout"
+    ],
+    "tests": [
+      "tests/auth-workos-redirect.test.ts",
+      "tests/age-gate.test.ts",
+      "tests/session-expiry.test.ts",
+      "tests/console-logout.test.ts"
+    ],
+    "journeys": ["sign-in"],
+    "needsPerson": "WorkOS's own sign-in page is only stood in for."
+  },
+  {
+    "flow": "API tokens and their scopes",
+    "routes": [
+      "GET /v1/auth/api-tokens",
+      "POST /v1/auth/api-tokens",
+      "POST /v1/auth/api-tokens/{tokenName}",
+      "DELETE /v1/auth/api-tokens/{tokenName}",
+      "GET /v1/auth/api-tokens/validate"
+    ],
+    "tests": [
+      "tests/token-scopes.test.ts",
+      "tests/token-mint-clamp.test.ts",
+      "tests/tenant-route-isolation.test.ts"
+    ],
+    "journeys": ["account"]
+  },
+  {
+    "flow": "Delete an account",
+    "routes": ["DELETE /v1/users/me", "POST /v1/users/me/deletion"],
+    "tests": [
+      "tests/account-deletion.test.ts",
+      "tests/account-deletion-workos.test.ts",
+      "tests/account-deletion-billing.test.ts",
+      "tests/real-account-flow.test.ts"
+    ],
+    "journeys": ["account"],
+    "needsPerson": "Deleting a real account is checked by real/account.test.ts, once its mailbox is set up."
+  },
+  {
+    "flow": "Export an account",
+    "routes": ["GET /v1/users/me/export"],
+    "tests": ["tests/usage-export.test.ts"],
+    "journeys": ["account"]
+  },
+  {
+    "flow": "See the account",
+    "routes": ["GET /v1/users/me"],
+    "tests": ["tests/real-account-flow.test.ts"],
+    "journeys": ["account"]
+  },
+  {
+    "flow": "Embedding keys",
+    "routes": [
+      "GET /v1/users/me/embedding-providers",
+      "PUT /v1/users/me/embedding-providers/{provider}",
+      "GET /v1/users/me/embedding-providers/{provider}",
+      "DELETE /v1/users/me/embedding-providers/{provider}"
+    ],
+    "tests": [
+      "tests/embedding-providers.test.ts",
+      "tests/tenant-route-isolation.test.ts"
+    ],
+    "journeys": ["embedding-key"],
+    "needsPerson": "A real provider key. The check for it is in wazootech/worlds-api#438, once that is merged and set up."
+  },
+  {
+    "flow": "World keys",
+    "routes": [
+      "GET /v1/worlds/{worldId}/auth/tokens",
+      "POST /v1/worlds/{worldId}/auth/tokens",
+      "DELETE /v1/worlds/{worldId}/auth/tokens/{tokenUid}"
+    ],
+    "tests": [
+      "tests/world-token-issuance.test.ts",
+      "tests/world-token-revoke-binding.test.ts",
+      "tests/world-key-suspension.test.ts",
+      "tests/tenant-route-isolation.test.ts"
+    ],
+    "journeys": ["clients"]
+  },
+  {
+    "flow": "Usage and limits",
+    "routes": [
+      "GET /v1/worlds/{worldId}/usage",
+      "POST /v1/worlds/{worldId}/usage",
+      "GET /v1/worlds/{worldId}/limits"
+    ],
+    "tests": [
+      "tests/world-usage.test.ts",
+      "tests/usage-record.test.ts",
+      "tests/tenant-route-isolation.test.ts"
+    ],
+    "journeys": ["account"]
+  },
+  {
+    "flow": "Pay for a plan",
+    "routes": [
+      "GET /v1/worlds/{worldId}/billing",
+      "GET /v1/worlds/{worldId}/billing/invoices",
+      "POST /v1/worlds/{worldId}/billing/cancel",
+      "POST /v1/worlds/{worldId}/billing/openPortal",
+      "GET /v1/users/me/plan",
+      "POST /v1/users/me/billing/checkout",
+      "POST /v1/users/me/billing/portal",
+      "POST /v1/stripe/webhook"
+    ],
+    "tests": [
+      "tests/checkout.test.ts",
+      "tests/checkout-webhook.test.ts",
+      "tests/billing-cancel.test.ts",
+      "tests/plans-read.test.ts",
+      "tests/tenant-route-isolation.test.ts"
+    ],
+    "journeys": ["billing"],
+    "needsPerson": "Stripe is stood in for. No automated check uses Stripe's test mode."
+  },
+  {
+    "flow": "Create and manage Worlds",
+    "routes": [
+      "GET /v1/worlds",
+      "POST /v1/worlds",
+      "GET /v1/worlds/{worldId}",
+      "PATCH /v1/worlds/{worldId}",
+      "DELETE /v1/worlds/{worldId}",
+      "POST /v1/worlds/{worldId}/undelete"
+    ],
+    "tests": [
+      "tests/storage-location.test.ts",
+      "tests/world-restore.test.ts",
+      "tests/deleted-worlds.test.ts",
+      "tests/tenant-route-isolation.test.ts",
+      "tests/world-provenance.test.ts",
+      "tests/world-limit.test.ts",
+      "tests/platform-suspension.test.ts"
+    ],
+    "journeys": ["worlds"]
+  },
+  {
+    "flow": "Connect a Cloudflare account",
+    "routes": [
+      "GET /v1/users/me/cloudflare",
+      "DELETE /v1/users/me/cloudflare",
+      "POST /v1/users/me/cloudflare/sign-in",
+      "POST /v1/users/me/cloudflare/finish",
+      "POST /v1/users/me/cloudflare/recheck",
+      "POST /v1/users/me/cloudflare/start-empty"
+    ],
+    "tests": [
+      "tests/cloudflare-setup.test.ts",
+      "tests/cloudflare-sign-in.test.ts",
+      "tests/cloudflare-leave.test.ts",
+      "tests/cloudflare-restored.test.ts"
+    ],
+    "journeys": ["cloudflare", "cloudflare-access"],
+    "needsPerson": "Cloudflare's real consent screen, and a real account: connecting, disconnecting, reconnecting and restoring a deleted database run against a stand-in."
+  },
+  {
+    "flow": "Read Worlds from an AI agent over MCP",
+    "routes": ["ALL /mcp"],
+    "tests": [
+      "tests/mcp.test.ts",
+      "tests/mcp-ownership.test.ts",
+      "tests/mcp-credential.test.ts",
+      "tests/mcp-search.test.ts",
+      "tests/mcp-sparql.test.ts",
+      "tests/mcp-provenance.test.ts"
+    ],
+    "journeys": ["clients"],
+    "needsPerson": "A real model is used by real/account.test.ts, once set up with an API key."
+  },
+  {
+    "flow": "Administer the platform",
+    "routes": [
+      "GET /v1/admin/audit-events",
+      "PUT /v1/admin/users/{userUid}/plan"
+    ],
+    "tests": ["tests/admin-audit-events.test.ts", "tests/plans.test.ts"]
+  }
+]

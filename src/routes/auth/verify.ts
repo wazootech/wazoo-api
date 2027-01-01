@@ -2,7 +2,7 @@ import { issueSessionToken } from "./session-token";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../../env";
 import { findOrCreateUser, redeemCode } from "./verify-helpers";
-import { rateLimit } from "../../lib/ratelimit";
+import { authIpRateLimit } from "../../lib/ratelimit";
 import { respond } from "../../lib/http";
 import { readEmail } from "../../lib/email-address";
 import { emailRateLimit } from "../../lib/email-rate-limit";
@@ -26,8 +26,7 @@ export function registerVerify(app: OpenAPIHono<AppEnv>) {
       );
     }
 
-    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-    if (await rateLimit(c.env, `verify:ip:${ip}`, 10, 60_000)) {
+    if (await authIpRateLimit(c, "verify", 10, 60_000)) {
       return respond(
         c,
         {

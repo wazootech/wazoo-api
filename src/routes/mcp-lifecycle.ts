@@ -1,6 +1,7 @@
 import { getWorld } from "@wazootech/worlds-client";
 import * as z from "zod/v4";
 import { db, now } from "../lib/db";
+import { ERASE_NAME, syncDeletedWorlds } from "../lib/deleted-worlds";
 import { callWorld } from "../lib/mcp-call";
 import type { WriteDeps } from "../lib/mcp-tokens";
 import type { WorldRow } from "./worlds/shared";
@@ -102,9 +103,10 @@ async function markDeleted(
 ) {
   const write = await db(deps.env)
     .prepare(
-      "UPDATE worlds SET state='deleted', purge_status='pending',delete_time=?,expire_time=?,update_time=? WHERE user_uid=? AND world_id=? AND state='active' AND update_time=?",
+      "UPDATE worlds SET state='deleted', purge_status=?,delete_time=?,expire_time=?,update_time=? WHERE user_uid=? AND world_id=? AND state='active' AND update_time=?",
     )
     .bind(
+      ERASE_NAME,
       dates?.deletedAt ?? null,
       dates?.expireAt ?? null,
       dates?.deletedAt ?? now(),
@@ -115,4 +117,6 @@ async function markDeleted(
     .run();
   if (write.changes !== 1)
     throw new Error("World changed. Check its current state.");
+  // A recovered deletion has no dates yet, and its name is erased by them.
+  if (!dates) await syncDeletedWorlds(deps.env, deps.userUid, { worldId: id });
 }

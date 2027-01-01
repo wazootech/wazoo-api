@@ -134,6 +134,7 @@ export function useCheckoutHarness() {
     STRIPE_SECRET_KEY: "sk_test_x",
     STRIPE_PRICE_ID: "price_pro",
     STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    PRO_CHECKOUT_ENABLED: "true",
     CONSOLE_URL: "https://console-qa.wazoo.dev/",
   });
   let env: Bindings & { DB: TestD1 };

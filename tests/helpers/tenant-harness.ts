@@ -7,6 +7,7 @@ import { sha256Hex } from "../../src/lib/crypto";
 import { SESSION_DEFAULT_SCOPES } from "../../src/lib/scopes";
 import { createTestD1, type TestD1 } from "./d1-test-adapter";
 import { usageReply } from "./usage-harness";
+import { FakeWorkos, WORKOS_KEY } from "./workos-fake";
 import { requestFromCall } from "./worlds-harness";
 
 // Fixtures for tests/tenant-route-isolation.test.ts: two users in one fresh
@@ -99,6 +100,7 @@ export async function seed(): Promise<Bindings> {
     WORLDS_API_ADMIN_KEY: "test",
     WAZOO_PLATFORM_ADMIN_TOKEN: ADMIN_TOKEN,
     WAZOO_ENV: "test",
+    WORKOS_API_KEY: WORKOS_KEY,
     WORLD_LIMIT_SINCE: "2100-01-01T00:00:00Z",
   };
 }
@@ -130,6 +132,8 @@ export async function worldsApi(input: RequestInfo | URL, init?: RequestInit) {
       status,
       headers: { "content-type": "application/json" },
     });
+  const workosAnswer = await new FakeWorkos().answer(req);
+  if (workosAnswer) return workosAnswer;
   const url = new URL(req.url);
   if (url.pathname === "/api-keys" && req.method === "POST") {
     const { ttlSeconds } = (await req.json()) as { ttlSeconds: number };

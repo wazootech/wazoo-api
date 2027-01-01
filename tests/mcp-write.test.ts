@@ -99,6 +99,8 @@ describe("MCP writes", () => {
   });
   it("rejects expired and foreign previews before dispatch", async () => {
     const { token } = await prepare("wazoo_create_world", { name: "Research" });
+    // The preview counts worlds, which asks worlds-api which ones are deleted.
+    h.worldsApiMock.mockClear();
     const row = await h.env.DB.prepare(
       "SELECT client_uid FROM mcp_changes WHERE used_at IS NULL LIMIT 1",
     ).first<{ client_uid: string }>();

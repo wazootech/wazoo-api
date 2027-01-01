@@ -1,6 +1,8 @@
 import type { Context } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../../env";
 import { db, first, type UserRef } from "../../lib/db";
+import { syncDeletedWorlds } from "../../lib/deleted-worlds";
 import { resolveUser, respond } from "../../lib/http";
 import { storageLocationOf } from "../../lib/storage-location";
 
@@ -16,6 +18,7 @@ export interface WorldRow extends Record<string, unknown> {
   update_time?: string;
   delete_time?: string | null;
   expire_time?: string | null;
+  purge_status?: string;
 }
 
 export function worldResource(row: WorldRow) {
@@ -56,6 +59,24 @@ export async function worldForUser(
       .bind(userUid, worldId),
   );
 }
+
+/** syncedWorldForUser is worldForUser, after checking whether the world was deleted with its own token. */
+export async function syncedWorldForUser(
+  c: Context<AppEnv>,
+  userUid: string,
+  worldId: string,
+) {
+  await syncDeletedWorlds(c.env, userUid, { worldId });
+  return worldForUser(c, userUid, worldId);
+}
+
+/** worldBusy refuses a request because another one restores or changes the world. */
+export const worldBusy = () =>
+  new HTTPException(409, {
+    message:
+      "Another request is restoring or changing this World. Try again in a few minutes.",
+    cause: "WORLD_BUSY",
+  });
 
 export function notFound(c: Context<AppEnv>) {
   return respond(

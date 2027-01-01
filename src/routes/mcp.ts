@@ -15,7 +15,11 @@ import {
 import { requireScope } from "../lib/http";
 import * as z from "zod/v4";
 import { searchInput } from "./mcp-search";
-import { SPARQL_QUERY_DESCRIPTION, sparqlQueryInput } from "./mcp-sparql";
+import {
+  SPARQL_QUERY_DESCRIPTION,
+  SPARQL_TRUNCATED_NOTICE,
+  sparqlQueryInput,
+} from "./mcp-sparql";
 
 import { registerWriteTools } from "./mcp-write";
 import { toolResult, toolError } from "../lib/mcp-result";
@@ -49,7 +53,12 @@ function buildServer(c: Context<AppEnv>, deps: McpDeps): McpServer {
     },
     async ({ worldId, query }) => {
       try {
-        return toolResult(await runSparqlQuery(deps, { worldId, query }));
+        const answer = await runSparqlQuery(deps, { worldId, query });
+        const result = toolResult(answer.body);
+        if (answer.truncated) {
+          result.content.push({ type: "text", text: SPARQL_TRUNCATED_NOTICE });
+        }
+        return result;
       } catch (error) {
         return toolError(error);
       }
