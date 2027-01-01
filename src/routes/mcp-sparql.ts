@@ -27,7 +27,7 @@ export const SPARQL_TRUNCATED_NOTICE =
   "INCOMPLETE: this query has more rows than the ones returned. Do not treat them as the whole answer. Narrow the query, or read every row in pages: use LIMIT 1000, OFFSET 0 and an ORDER BY that gives each row its own place, such as all selected variables. Raise OFFSET by 1000 until a page has fewer than 1,000 rows. If your query has its own ORDER BY, keep it first and add the other variables after it. Start at your own OFFSET, and stop once you have as many rows as your own LIMIT.";
 
 /** sparqlQueryInput is the world and the query that wazoo_sparql_query runs. */
-export const sparqlQueryInput = z.object({
+export const sparqlQueryInput = z.strictObject({
   worldId: worldIdSchema.describe("World ID to query"),
   query: z.string().describe("SPARQL query string"),
 });

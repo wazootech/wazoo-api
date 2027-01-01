@@ -22,26 +22,34 @@ async function canConnectForMore(
 }
 
 /**
- * worldLimitError refuses one more world, saying what makes room for it. Pass
- * `creatorUid` only for a new world: a restored one goes back to where it was,
- * so connecting Cloudflare doesn't help it.
+ * worldLimitMessage says how many worlds an account can have, and what makes
+ * room for another. Pass `creatorUid` only for a new world: a restored one goes
+ * back to where it was, so connecting Cloudflare doesn't help it.
  */
-export async function worldLimitError(
-  c: Context<AppEnv>,
+export async function worldLimitMessage(
+  env: AppEnv["Bindings"],
   quota: QuotaStatus,
   creatorUid?: string,
-) {
+): Promise<string> {
   const remove =
     quota.limitQuantity === 1
       ? "Your account can have 1 World. Delete it to make room for another."
       : `Your account can have ${quota.limitQuantity} Worlds. Delete one to make room for another.`;
   const canConnect =
     creatorUid !== undefined &&
-    (await canConnectForMore(c.env, creatorUid, quota));
-  const message = canConnect
+    (await canConnectForMore(env, creatorUid, quota));
+  return canConnect
     ? `${remove} To have up to ${MAX_WORLDS}, connect your own Cloudflare account in the Console, under Settings.`
     : remove;
-  return quotaError(c, message, {
+}
+
+/** worldLimitError refuses one more world with {@link worldLimitMessage}. */
+export async function worldLimitError(
+  c: Context<AppEnv>,
+  quota: QuotaStatus,
+  creatorUid?: string,
+) {
+  return quotaError(c, await worldLimitMessage(c.env, quota, creatorUid), {
     ...quota,
     state: "THROTTLED",
     reason: "MAX_WORLDS_EXCEEDED",
