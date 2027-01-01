@@ -8,7 +8,6 @@ import {
   requireNoPlatformSuspension,
 } from "../../lib/platform-suspension";
 import { quotaStatus } from "../../lib/quota";
-import { storageLocationOf } from "../../lib/storage-location";
 import { maxWorldsOf } from "../../lib/world-limit";
 import { worldLimitError } from "../../lib/world-limit-error";
 import {
@@ -92,11 +91,7 @@ export function registerUndeleteWorld(app: OpenAPIHono<AppEnv>) {
       );
     }
     requireNoPlatformSuspension(c, existing);
-    const quota = await quotaStatus(
-      c,
-      user.uid,
-      storageLocationOf(existing.storage_location) ?? "WAZOO",
-    );
+    const quota = await quotaStatus(c, user.uid);
     const claimed = await claimRestore(
       database,
       existing,

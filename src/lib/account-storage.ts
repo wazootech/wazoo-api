@@ -6,7 +6,6 @@ import { worldsAdminClient } from "./worlds-client";
  * What a new account can store in all its worlds together: two full worlds.
  * worlds-api counts a deleted world for 30 days, until it erases the data. So
  * someone can delete a full world and fill another one, but not without end.
- * Worlds in a user's own Cloudflare account do not count.
  */
 export const NEW_ACCOUNT_STORAGE_BYTES = 75_000_000;
 

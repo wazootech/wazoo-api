@@ -6,7 +6,6 @@ import { requireScope, respond } from "@/lib/http";
 import { stripeDelete } from "@/lib/stripe";
 import { deleteNamespaceWorlds } from "@wazootech/worlds-client";
 import { worldsAdminClient } from "@/lib/worlds-client";
-import { setupRunning } from "./cloudflare";
 import { requireUserToken } from "./shared";
 import { deleteSignInRecord, findSignInRecord } from "./sign-in-record";
 
@@ -57,9 +56,6 @@ export function registerConfirmDeletion(app: OpenAPIHono<AppEnv>) {
     }
 
     // A running setup could still give us a key after the account is gone.
-    const running = await setupRunning(c, userUid);
-    if (running) return running;
-
     const signIn = await findSignInRecord(c, userUid);
     if (signIn instanceof Response) return signIn;
 
@@ -101,11 +97,6 @@ export function registerConfirmDeletion(app: OpenAPIHono<AppEnv>) {
       .bind(userUid)
       .run();
 
-    // No new setup can start now. This finds one that started since the check above.
-    const started = await setupRunning(c, userUid);
-    if (started) return started;
-
-    // Also deletes the keys of the user's Cloudflare connection.
     // Mark every world for this user (namespace) deleted in worlds-api so the
     // purge sweep destroys the underlying databases after the grace period.
     const worldsRes = await deleteNamespaceWorlds({

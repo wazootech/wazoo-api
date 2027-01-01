@@ -100,13 +100,6 @@ invalid value uses the default in
 [`src/lib/world-limit.ts`](src/lib/world-limit.ts), which is also where the limit
 of an account is decided. An account over its limit keeps its worlds.
 
-These limits are about worlds on our storage. All of the worlds of an account
-together, wherever they are stored, are limited to 10. `storageLocation` in a
-world says where it is; it is absent when worlds-api did not say, and that counts as ours.
-While an account is connected to its own Cloudflare, new worlds go there, so only
-the 10 matter for them. When our limit refuses a new world, the error also
-mentions connecting Cloudflare, if that is turned on for the user.
-
 A deleted world does not count, but restoring it does. Admin tokens, which
 `health:beta` uses, can go past the limit; `POST /v1/worlds` audits it.
 
@@ -124,7 +117,7 @@ A deleted world counts for 30 days, until `worlds-api` erases it. `POST
 /v1/worlds` sets this limit in `worlds-api` before it creates a world, and
 creates none if that fails. A limit that was chosen for the account stays, also
 when it was cleared with `null`. Admin tokens skip this, so health checks keep
-the default. Worlds in a user's own Cloudflare account do not count.
+the default.
 
 ## Credential access and account deletion
 
@@ -178,9 +171,7 @@ The control plane uses Cloudflare D1. Apply `schema.sql` through the approved D1
 
 Platform tokens use the `wzp_` prefix. Global admin tokens must be manually seeded with `kind = 'ADMIN'`, `user_uid = NULL`, and a scope containing `admin`.
 
-Supported scopes include `users.read`, `users.write`, `worlds.read`, `worlds.write`, `usage.read`, `billing.read`, `cloudflare.write` (connect or disconnect the
-user's own Cloudflare account; console sessions have it, API tokens only when
-asked for), and `admin`.
+Supported scopes include `users.read`, `users.write`, `worlds.read`, `worlds.write`, `usage.read`, `billing.read`, and `admin`.
 
 ## Deployment
 

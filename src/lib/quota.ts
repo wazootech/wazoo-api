@@ -3,12 +3,7 @@ import type { AppEnv } from "../env";
 import { all, db } from "./db";
 import { syncDeletedWorlds } from "./deleted-worlds";
 import { respond } from "./http";
-import { MAX_WORLDS, maxWorldsOf } from "./world-limit";
-import {
-  nextStorageLocation,
-  worldCounts,
-  type StorageLocation,
-} from "./storage-location";
+import { countWorlds, maxWorldsOf } from "./world-limit";
 
 export type QuotaStatus = {
   state: "OK" | "WARN" | "THROTTLED" | "SUSPENDED";
@@ -18,45 +13,24 @@ export type QuotaStatus = {
   limitQuantity?: number;
 };
 
-/**
- * worldUse is how many worlds an account has against how many it can have. The
- * limit of the account is about the worlds on our storage, and MAX_WORLDS about
- * all of them. For one more world on our storage, it returns the one that is
- * closer to being reached. For one stored elsewhere, only MAX_WORLDS matters.
- */
-async function worldUse(
-  c: Context<AppEnv>,
-  userUid: string,
-  location?: StorageLocation,
-) {
-  const next = location ?? (await nextStorageLocation(c.env, userUid));
+/** worldUse is how many worlds an account has against how many it can have. */
+async function worldUse(c: Context<AppEnv>, userUid: string) {
   await syncDeletedWorlds(c.env, userUid);
-  const { total, ours } = await worldCounts(db(c.env), userUid);
-  const use = (quantity: number, limitQuantity: number) => ({
+  const quantity = await countWorlds(db(c.env), userUid);
+  const limitQuantity = await maxWorldsOf(c, userUid);
+  return {
     quantity,
     limitQuantity,
     usagePercent: usagePercentOf(quantity, limitQuantity),
-  });
-  const all = use(total, MAX_WORLDS);
-  if (next === "CLOUDFLARE") return all;
-  const stored = use(ours, await maxWorldsOf(c, userUid));
-  return stored.usagePercent > all.usagePercent ? stored : all;
+  };
 }
 
-/**
- * quotaStatus says how close an account is to the number of worlds it can have.
- * It is about a world stored in `location`, by default where the next one goes.
- */
+/** quotaStatus says how close an account is to the number of worlds it can have. */
 export async function quotaStatus(
   c: Context<AppEnv>,
   userUid: string,
-  location?: StorageLocation,
 ): Promise<QuotaStatus & { limitQuantity: number }> {
-  const { quantity, limitQuantity, ...use } = await worldUse(
-    c,
-    userUid,
-    location,
-  );
+  const { quantity, limitQuantity, ...use } = await worldUse(c, userUid);
   const usagePercent = Math.min(100, use.usagePercent);
   if (quantity >= limitQuantity) {
     return {

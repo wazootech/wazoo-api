@@ -1,0 +1,12 @@
+# Removed on purpose with connecting your own Cloudflare account (worlds-api#331).
+DELETE /v1/users/me/cloudflare API path removed without deprecation
+GET /v1/users/me/cloudflare API path removed without deprecation
+POST /v1/users/me/cloudflare/finish API path removed without deprecation
+POST /v1/users/me/cloudflare/recheck API path removed without deprecation
+POST /v1/users/me/cloudflare/sign-in API path removed without deprecation
+POST /v1/users/me/cloudflare/start-empty API path removed without deprecation
+POST /v1/users/me/deletion removed the required property `cloudflareConnection` from the response with the `201` status
+GET /v1/users/me/export removed the required property `cloudflareConnection` from the response with the `200` status
+GET /v1/users/me/export removed the required property `cloudflareDatabaseCopies` from the response with the `200` status
+GET /v1/users/me/export removed the required property `cloudflareResources` from the response with the `200` status
+GET /v1/users/me/export removed the required property `worlds/items/storageLocation` from the response with the `200` status
