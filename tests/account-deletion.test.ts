@@ -8,6 +8,7 @@ import type { Bindings } from "../src/env";
 
 import { createTestD1, type TestD1 } from "./helpers/d1-test-adapter";
 import { usageReply } from "./helpers/usage-harness";
+import { FakeWorkos, WORKOS_KEY } from "./helpers/workos-fake";
 
 const ADMIN_TOKEN = "wzp_test-admin-token";
 const TEST_EMAIL = "delete-me@example.com";
@@ -22,6 +23,7 @@ function makeBindings(dbPath: string): TestBindings {
     WORLDS_API_ADMIN_KEY: "test",
     WAZOO_PLATFORM_ADMIN_TOKEN: ADMIN_TOKEN,
     WAZOO_ENV: "test",
+    WORKOS_API_KEY: WORKOS_KEY,
   };
 }
 
@@ -103,12 +105,19 @@ describe("account deletion and data export (wazoo-api#26)", () => {
     seed.close();
 
     // Stub the worlds-api namespace calls: usage for the export, and delete.
-    worldsApiFetch = vi.fn(async (input: Request) =>
-      Response.json(
-        input.url.includes("/usage")
-          ? usageReply([])
-          : { deletedWorlds: 1, revokedKeys: 0 },
-      ),
+    const workos = new FakeWorkos();
+    worldsApiFetch = vi.fn(
+      async (input: Request | string, init?: RequestInit) => {
+        const req = new Request(input, init);
+        return (
+          (await workos.answer(req)) ??
+          Response.json(
+            req.url.includes("/usage")
+              ? usageReply([])
+              : { deletedWorlds: 1, revokedKeys: 0 },
+          )
+        );
+      },
     );
     vi.stubGlobal("fetch", worldsApiFetch);
   });

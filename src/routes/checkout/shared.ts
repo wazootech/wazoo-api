@@ -35,6 +35,18 @@ export function consoleUrl(c: Context<AppEnv>): string | null {
   return url && /^https?:\/\//.test(url) ? url : null;
 }
 
+/**
+ * checkoutSettings returns what a new Pro checkout needs, or null while nobody
+ * can start one: the switch is off, or Stripe or the console URL is not set.
+ */
+export function checkoutSettings(c: Context<AppEnv>) {
+  const { PRO_CHECKOUT_ENABLED, STRIPE_SECRET_KEY, STRIPE_PRICE_ID } = c.env;
+  const base = consoleUrl(c);
+  if (PRO_CHECKOUT_ENABLED !== "true") return null;
+  if (!STRIPE_SECRET_KEY || !STRIPE_PRICE_ID || !base) return null;
+  return { price: STRIPE_PRICE_ID, base };
+}
+
 export type UserBillingRow = {
   uid: string;
   email: string;

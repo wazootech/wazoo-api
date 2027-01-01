@@ -26,6 +26,10 @@ export type ConnectionRow = {
 /** Database is one that we made in the user's account. */
 export type Database = { id: string; name: string };
 
+/** copiesIn returns the copies that we stored, whatever the problem is now. */
+export const copiesIn = (row: ConnectionRow): Database[] =>
+  JSON.parse(row.database_copies) as Database[];
+
 /** ResourcesRow is what we created in one Cloudflare account. */
 export type ResourcesRow = {
   account_id: string;
@@ -109,6 +113,9 @@ export async function readConnection(
 
 /** UNFINISHED marks a "start empty" whose worlds may still be in our list. */
 export const UNFINISHED = "CLOUDFLARE_START_EMPTY_UNFINISHED";
+
+/** UPDATING marks an update whose old Worker still answered. The worlds work. */
+export const UPDATING = "CLOUDFLARE_WORKER_UPDATING";
 
 /** isUnfinished says whether worlds that the user gave up may still be listed. */
 export const isUnfinished = (row?: ConnectionRow): boolean =>

@@ -85,6 +85,13 @@ Optional Stripe variables:
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRICE_ID`
 
+`PRO_CHECKOUT_ENABLED` in `wrangler.toml` decides whether people on the Free plan
+can start a Pro checkout. Only the text `"true"` allows it. It is `"false"` during
+the alpha, because paid plans are not available yet. The API then reports
+`checkoutAvailable: false`, so the Console shows no upgrade button. People who
+already pay keep their plan and can manage or cancel it, and Stripe's webhooks
+still work. To open paid plans, set it to `"true"` and merge.
+
 ## How many worlds an account can have
 
 Accounts created since `WORLD_LIMIT_SINCE` can have `NEW_ACCOUNT_MAX_WORLDS`
@@ -97,13 +104,20 @@ These limits are about worlds on our storage. All of the worlds of an account
 together, wherever they are stored, are limited to 10. `storageLocation` in a
 world says where it is; it is absent when worlds-api did not say, and that counts as ours.
 While an account is connected to its own Cloudflare, new worlds go there, so only
-the 10 matter for them.
+the 10 matter for them. When our limit refuses a new world, the error also
+mentions connecting Cloudflare, if that is turned on for the user.
 
 A deleted world does not count, but restoring it does. Admin tokens, which
 `health:beta` uses, can go past the limit; `POST /v1/worlds` audits it.
 
 A deleted world can only be restored, not patched. Restoring goes through
 `POST /v1/worlds/{worldId}/undelete`, which counts it.
+
+A world token can delete its world in `worlds-api` directly. So before we list or
+count worlds, or show, delete or restore one, we ask `worlds-api` which of them
+are deleted and take over its dates
+([`src/lib/deleted-worlds.ts`](src/lib/deleted-worlds.ts)). If it does not
+answer, nothing changes: a world stays listed and keeps its place.
 
 The worlds of a new account can store 75 MB together, twice what one world can.
 A deleted world counts for 30 days, until `worlds-api` erases it. `POST
@@ -117,10 +131,23 @@ the default. Worlds in a user's own Cloudflare account do not count.
 Reading embedding provider credentials requires `users.write`. The list and
 detail endpoints expose a fingerprint and the last four characters of the key.
 
-Account deletion cancels Stripe billing first to avoid charging a deleted user.
-If the Worlds API then fails, new world creation stays blocked. The plan can
-still show Pro until Stripe delivers its webhook. Retry deletion. A missing
-Stripe subscription counts as canceled.
+`DELETE /v1/users/me` deletes an account in this order:
+
+1. Find the person's WorkOS user by email. WorkOS must answer with exactly one
+   user with that email, or none.
+1. Cancel Stripe billing, to avoid charging a deleted user. A missing
+   subscription counts as canceled.
+1. Mark the worlds deleted. New worlds stay blocked from here on.
+1. Delete the WorkOS user. One that is already gone counts as deleted.
+1. Delete our row. It holds the only copy of the email that step 1 needs.
+
+A failed step stops the deletion with an error, and the person can retry. Until
+Stripe delivers its webhook, the plan can still show Pro. Without
+`WORKOS_API_KEY`, as on previews, nobody can delete an account.
+
+To find WorkOS users whose account was deleted before step 4 existed, see
+[`scripts/compare-workos-users.mjs`](scripts/compare-workos-users.mjs). It
+deletes nothing.
 
 ## Health checks
 
@@ -243,3 +270,28 @@ GitHub Actions checks pull requests and `main`. It holds no Cloudflare or Infisi
 Docker Compose is not a supported runtime for this service because D1 is a
 Cloudflare-managed binding. Use Wrangler for local development and D1 schema
 initialization.
+
+## Authentication rate limits
+
+Requests with the required fields count toward separate per-IP windows.
+`POST /v1/auth/login` allows five requests per minute. It always returns the same
+acknowledgment, so it does not reveal which emails are in use. `POST /v1/auth/verify` allows ten
+attempts per minute. Further attempts return 429.
+
+The headers follow [IETF HTTPAPI draft 12](https://www.ietf.org/archive/id/draft-ietf-httpapi-ratelimit-headers-12.html).
+
+```http
+RateLimit-Policy: "verify";q=10;w=60
+RateLimit: "verify";a=0;w=17
+Retry-After: 17
+```
+
+The policy gives the request quota and window in seconds. The second header
+gives available requests and seconds left in this window. When availability
+reaches zero, wait for that window to end. On a verification 429, wait at
+least the number of seconds in `Retry-After`. World and usage quotas have no
+automatic reset. Their 429 responses recommend a minimum 60-second backoff.
+Resolve the quota before retrying.
+
+An hourly job deletes the counters whose window has ended, because their keys
+hold IP addresses, hashes of emails and user IDs.

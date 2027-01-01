@@ -10,6 +10,7 @@ import {
   setUserPlan,
   userPlan,
 } from "../../lib/plans";
+import { checkoutSettings } from "../checkout/shared";
 import { getPlanRoute, setPlanRoute } from "./routes";
 
 export function registerPlanRoutes(app: OpenAPIHono<AppEnv>) {
@@ -25,13 +26,10 @@ export function registerPlanRoutes(app: OpenAPIHono<AppEnv>) {
         .prepare("SELECT stripe_customer_id FROM users WHERE uid = ?")
         .bind(user.uid),
     ).catch(() => null);
-    const billingOn = Boolean(
-      c.env.STRIPE_SECRET_KEY && c.env.STRIPE_PRICE_ID && c.env.CONSOLE_URL,
-    );
     return respond(c, {
       plan,
       billing: {
-        checkoutAvailable: billingOn && plan === "free",
+        checkoutAvailable: plan === "free" && checkoutSettings(c) !== null,
         portalAvailable: Boolean(
           c.env.STRIPE_SECRET_KEY && row?.stripe_customer_id,
         ),

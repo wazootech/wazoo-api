@@ -34,7 +34,7 @@ export const undeleteRoute = createRoute({
     },
     409: {
       description:
-        "The World can't be restored as things are now (code WORLD_RESTORE_BLOCKED). The message says why.",
+        "The World can't be restored as things are now (code WORLD_RESTORE_BLOCKED), or another request is restoring or changing it (code WORLD_BUSY). The message says why.",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     410: {

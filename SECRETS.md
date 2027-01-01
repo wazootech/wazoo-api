@@ -6,7 +6,8 @@ The canonical source for every runtime secret is the
 [Infisical](https://infisical.com) project `wazoo-n-jx-j`. That project's
 topology — its environments, folder layout, live inventory, the Cloudflare
 Worker syncs, and the rule for where a new secret goes — is recorded in the
-private ops home, `wazootech/ops` (`wiki/Infisical_(vault).md`); this file
+private company wiki, `wazootech/brain.wazoo.dev`
+(`wiki/Infisical_(Vault).md`); this file
 records only how wazoo-api consumes it.
 
 - There is no `dev` environment in the vault. Local development brings its own
@@ -35,7 +36,7 @@ records only how wazoo-api consumes it.
 | --- |---|---|---|---|
 | `WORLDS_API_ADMIN_KEY` | prod, preview | via sync | own value | Platform→data-plane admin key (`wzw_` prefix). Sent **as a bearer token** by `src/lib/worlds-client.ts:16` when wazoo-api calls worlds-api. worlds-api's `authorize()` accepts it, bypassing `api_keys`. |
 | `WAZOO_PLATFORM_ADMIN_TOKEN` | prod, preview | via sync | own value | Platform→platform admin credential (`wzp_` prefix). Authenticated **into** wazoo-api via `src/routes/auth/workos.ts` — the `Authorization: Bearer` token checked for admin route access. |
-| `WORKOS_API_KEY` | prod (preview: pending staging keys) | via sync | own value | WorkOS SSO API key (`sk_` prefix). Used in `src/routes/auth/login.ts` and `src/routes/auth/verify.ts` to exchange auth codes and refresh sessions. |
+| `WORKOS_API_KEY` | prod (preview: pending staging keys) | via sync | own value | WorkOS SSO API key (`sk_` prefix). Used in `src/routes/auth/login.ts` and `src/routes/auth/verify.ts` to exchange auth codes and refresh sessions, and in `src/lib/workos-users.ts` to find and delete the user of a deleted account. It must belong to the same WorkOS environment as the Console's key and be allowed to read and delete users. Never give previews or local setups the prod key: deleting an account there would delete the prod user. |
 | `WORKOS_CLIENT_ID` | prod (preview: pending staging keys) | via sync | own value | WorkOS OIDC client identifier. Used alongside `WORKOS_API_KEY` in `src/routes/auth/verify.ts`. |
 | `RESEND_API_KEY` | prod (`/wazoo-api`) | ⚠️ see provenance gap | n/a | Resend API key (`re_` prefix). Used in `src/lib/email.ts:14` for transactional email. **The prod binding has no vault source** (see §5). |
 | `CLOUDFLARE_OAUTH_CLIENT_ID`, `CLOUDFLARE_OAUTH_CLIENT_SECRET` | prod | via sync | unset | Our OAuth client at Cloudflare, for users who connect their own account. Used in `src/lib/cloudflare/oauth.ts`, only when `CLOUDFLARE_CONNECT_ENABLED` or `CLOUDFLARE_CONNECT_USERS` allows it. |
@@ -83,7 +84,7 @@ dashboard.
 ## §5 — Provenance gaps
 
 Measured 2026-10-18. The Worker bindings were cleaned up in the folder
-migration (tracker [wazootech/memory#57](https://github.com/wazootech/memory/issues/57)):
+migration (tracker [wazootech/brain.wazoo.dev#57](https://github.com/wazootech/brain.wazoo.dev/issues/57)):
 `CLOUDFLARE_API_TOKEN` and `WORKOS_COOKIE_PASSWORD`, which this service never
 reads, were deleted from both Workers, and the console Workers lost their own
 unused bindings. One gap remains. `OTP_FROM_ADDRESS` is not a secret and is configured in

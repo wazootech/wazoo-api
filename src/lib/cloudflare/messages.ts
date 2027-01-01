@@ -75,6 +75,10 @@ export const ERRORS = {
     502,
     "The Wazoo Worker in Cloudflare is out of date. Sign in again to update it.",
   ],
+  CLOUDFLARE_WORKER_UPDATING: [
+    502,
+    "Your worlds work, but the update is not finished: the old Wazoo Worker in Cloudflare still answers. Check again in a few minutes. If this goes on, sign in again to repeat the update.",
+  ],
   ...DATABASE_ERRORS,
   ...PLAN_LIMITS,
   CLOUDFLARE_CHECK_FAILED: [

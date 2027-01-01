@@ -1,7 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { WorkOS } from "@workos-inc/node";
 import type { AppEnv } from "../../env";
-import { rateLimit } from "../../lib/ratelimit";
+import { authIpRateLimit } from "../../lib/ratelimit";
 import { readEmail } from "../../lib/email-address";
 import { emailRateLimit } from "../../lib/email-rate-limit";
 
@@ -14,8 +14,7 @@ export function registerLogin(app: OpenAPIHono<AppEnv>) {
       return c.json({ ok: true });
     }
 
-    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-    if (await rateLimit(c.env, `login:ip:${ip}`, 5, 60_000)) {
+    if (await authIpRateLimit(c, "login", 5, 60_000)) {
       return c.json({ ok: true });
     }
 

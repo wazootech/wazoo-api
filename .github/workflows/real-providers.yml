@@ -1,0 +1,27 @@
+# The tests in real/, which use production and real providers.
+name: real-providers
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 13 * * 1"
+permissions:
+  contents: read
+jobs:
+  account:
+    if: vars.E2E_MAILBOX_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run --config vitest.real.config.ts
+        env:
+          E2E_MAILBOX_URL: ${{ vars.E2E_MAILBOX_URL }}
+          E2E_MAILBOX_DOMAIN: ${{ vars.E2E_MAILBOX_DOMAIN }}
+          E2E_MAILBOX_TOKEN: ${{ secrets.E2E_MAILBOX_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

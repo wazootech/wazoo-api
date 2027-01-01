@@ -160,11 +160,11 @@ describe("MCP world scoping (wazoo-api#159)", () => {
         { status: 500 },
       );
     });
-    const result = (await runSparqlQuery(depsFor(h.env, userUid), {
+    const result = await runSparqlQuery(depsFor(h.env, userUid), {
       worldId,
       query: "SELECT * WHERE { ?s ?p ?o }",
-    })) as { results: unknown[] };
-    expect(result.results).toEqual([]);
+    });
+    expect(result).toEqual({ body: { results: [] }, truncated: false });
     expect(seen).toEqual([
       { path: `/worlds/${worldId}/sparql`, auth: "Bearer wzw_scoped-key" },
     ]);

@@ -203,6 +203,10 @@ export type CreateWorldRequest = {
     email?: string;
     displayName: string;
     region?: string;
+    /**
+     * Whether the World records when each fact was written or removed, by which API key and from what source. When omitted, the default of the Worlds API applies.
+     */
+    provenance?: boolean;
 };
 
 export type UpdateWorldRequest = {
@@ -333,7 +337,7 @@ export type UserPlan = {
      */
     plan: 'free' | 'pro';
     /**
-     * Database rows the user's worlds may write per UTC day, shared across all of them. A stored quad costs about 13 rows, or about 18 if its object is text, and long text costs more. With inference on, an asserted quad costs about 13 more, and so does each quad inferred from it. Null if the data plane could not be reached.
+     * Database rows the user's worlds may write per UTC day, shared across all of them. A stored quad costs about 13 rows, or about 18 if its object is text, and long text costs more. With inference on, an asserted quad costs about 13 more, and so does each quad inferred from it. In a World that keeps provenance, each quad written or removed costs about 2 more. Null if the data plane could not be reached.
      */
     dailyRowWrites: number | null;
     /**
@@ -757,6 +761,13 @@ export type ExportUserMeResponses = {
             databaseId: string | null;
             workerAddress: string | null;
         }>;
+        /**
+         * Copies of the Wazoo database that Wazoo stored after a sign-in at Cloudflare found them while the original was gone or empty. Empty when none are stored.
+         */
+        cloudflareDatabaseCopies: Array<{
+            id: string;
+            name: string;
+        }>;
         worlds: Array<{
             id: string;
             displayName: string;
@@ -1118,6 +1129,10 @@ export type DeleteWorldErrors = {
             message: string;
         };
     };
+    /**
+     * Another request is restoring or changing the World (code WORLD_BUSY). Try again in a few minutes.
+     */
+    409: ErrorResponse;
 };
 
 export type DeleteWorldError = DeleteWorldErrors[keyof DeleteWorldErrors];
@@ -1245,7 +1260,7 @@ export type UndeleteWorldErrors = {
         };
     };
     /**
-     * The World can't be restored as things are now (code WORLD_RESTORE_BLOCKED). The message says why.
+     * The World can't be restored as things are now (code WORLD_RESTORE_BLOCKED), or another request is restoring or changing it (code WORLD_BUSY). The message says why.
      */
     409: ErrorResponse;
     /**
