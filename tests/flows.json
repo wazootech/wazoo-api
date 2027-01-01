@@ -28,7 +28,6 @@
     "flow": "Sign in and out through the Console",
     "routes": [
       "POST /v1/auth/workos",
-      "POST /v1/auth/workos-session",
       "POST /v1/auth/logout"
     ],
     "tests": [
